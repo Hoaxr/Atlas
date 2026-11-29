@@ -1801,6 +1801,23 @@ const MIGRATIONS = [
         console.warn('[DB] Migration 59 warning:', err.message);
       }
     }
+  },
+  {
+    id: 60,
+    name: 'add_subtitle_tracks_hash_and_error_columns',
+    run: (db) => {
+      const cols = [
+        ['file_hash', 'TEXT DEFAULT NULL'],
+        ['error_message', 'TEXT DEFAULT NULL'],
+      ];
+      for (const [col, colType] of cols) {
+        if (!hasColumn('subtitle_tracks', col)) {
+          try {
+            db.exec(`ALTER TABLE subtitle_tracks ADD COLUMN ${col} ${colType};`);
+          } catch { /* ignore */ }
+        }
+      }
+    }
   }
 ];
 

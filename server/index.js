@@ -605,8 +605,11 @@ app.get('/api/images/:type/:tmdbId/poster', async (req, res) => {
     const row = db.prepare(`SELECT poster_path FROM ${table} WHERE tmdb_id = ?`).get(tmdbId);
     let tmdbPath = row?.poster_path || null;
 
-    if (!tmdbPath && typeof req.query.path === 'string' && /^\/[a-zA-Z0-9_.-]+$/.test(req.query.path)) {
-      tmdbPath = req.query.path;
+    if (!tmdbPath && typeof req.query.path === 'string') {
+      const cleanPath = req.query.path.startsWith('/') ? req.query.path : `/${req.query.path}`;
+      if (/^\/[a-zA-Z0-9_.-]+$/.test(cleanPath)) {
+        tmdbPath = cleanPath;
+      }
     }
 
     if (!tmdbPath) {
@@ -677,7 +680,13 @@ app.get('/api/images/:type/:tmdbId/backdrop', async (req, res) => {
   }
 
   try {
-    let tmdbPath = (typeof req.query.path === 'string' && /^\/[a-zA-Z0-9_.-]+$/.test(req.query.path)) ? req.query.path : null;
+    let tmdbPath = null;
+    if (typeof req.query.path === 'string') {
+      const cleanPath = req.query.path.startsWith('/') ? req.query.path : `/${req.query.path}`;
+      if (/^\/[a-zA-Z0-9_.-]+$/.test(cleanPath)) {
+        tmdbPath = cleanPath;
+      }
+    }
 
     if (!tmdbPath) {
       // Fallback: look up from TMDB

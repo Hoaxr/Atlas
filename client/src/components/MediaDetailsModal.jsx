@@ -357,15 +357,15 @@ export default function MediaDetailsModal({
                     </div>
                     {details.poster_path ? (
                       <img
-                        src={isInLibrary
+                        src={details.id
                           ? posterUrl(mediaType === 'movie' ? 'movies' : 'shows', details.id, details.poster_path)
                           : tmdbImgUrl(details.poster_path)}
                         alt={title}
                         onError={(e) => {
                           const target = e.currentTarget;
-                          if (details.poster_path && !target.dataset.fallback) {
+                          if (!target.dataset.fallback && details.poster_path) {
                             target.dataset.fallback = 'true';
-                            target.src = `https://image.tmdb.org/t/p/w500${details.poster_path}`;
+                            target.src = tmdbImgUrl(details.poster_path);
                           } else {
                             target.style.display = 'none';
                           }

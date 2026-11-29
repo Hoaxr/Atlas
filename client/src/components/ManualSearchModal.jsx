@@ -111,8 +111,9 @@ const getResolutionBadge = (res) => {
   }
 };
 
-export default function ManualSearchModal({ mediaId, mediaType, season, title, onClose, onGrabbed }) {
+export default function ManualSearchModal({ mediaId, mediaType, season, title, seasonCount, onClose, onGrabbed }) {
   const [results, setResults] = useState([]);
+  const [availableSeasons, setAvailableSeasons] = useState(seasonCount ? Array.from({ length: seasonCount }, (_, i) => i + 1) : []);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [grabbing, setGrabbing] = useState(null);
@@ -123,13 +124,14 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
 
   // Filter & sort states
   const [filterText, setFilterText] = useState('');
+  const [selectedSeason, setSelectedSeason] = useState('all');
   const [selectedQuality, setSelectedQuality] = useState('all');
   const [selectedIndexer, setSelectedIndexer] = useState('all');
   const [selectedProtocol, setSelectedProtocol] = useState('all');
   const [hideZeroSeeders, setHideZeroSeeders] = useState(true);
   const [sortBy, setSortBy] = useState('seeders');
   const [sortOrder, setSortOrder] = useState('desc');
-  const [openDropdown, setOpenDropdown] = useState(null); // 'sort' | 'quality' | 'indexer' | 'protocol' | null
+  const [openDropdown, setOpenDropdown] = useState(null); // 'sort' | 'quality' | 'indexer' | 'protocol' | 'season' | null
 
   useEffect(() => {
     if (!openDropdown) return;
@@ -206,6 +208,9 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
       .then(res => {
         if (res.data.status === 'success') {
           setResults(res.data.data || []);
+          if (Array.isArray(res.data.seasons) && res.data.seasons.length > 0) {
+            setAvailableSeasons(res.data.seasons);
+          }
         } else {
           setError(res.data.message || 'Search returned no results.');
         }
@@ -237,7 +242,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
     setGrabbing(grabKey);
     try {
       const payload = mediaType === 'show'
-        ? { torrentUrl: result.link }
+        ? { torrentUrl: result.link, title: result.title, season: result.season || result.parsed?.season }
         : { link: result.link, title: result.title };
       await api.post(grabEndpoint, payload);
       customAlert(`Download started: ${result.title}`, 'success');
@@ -268,9 +273,13 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
       const isMagnet = (r.link || '').startsWith('magnet:');
       const isUsenet = r.protocol === 'usenet' || (r.link || '').toLowerCase().includes('.nzb');
       const isCam = Boolean(r.isCam || parsed.isCam);
+      const seasonVal = r.season || parsed.season;
+      const isComplete = Boolean(parsed.isComplete || r.season === 'Complete');
       return {
         ...r,
         parsed,
+        season: seasonVal,
+        isComplete,
         isFreeleech,
         isMagnet,
         isUsenet,
@@ -278,6 +287,18 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
       };
     });
   }, [results, mediaType]);
+
+  const showSeasons = useMemo(() => {
+    if (mediaType !== 'show') return [];
+    const seasonsSet = new Set(availableSeasons || []);
+    for (const r of enrichedResults) {
+      if (typeof r.season === 'number') seasonsSet.add(r.season);
+    }
+    const numSeasons = Array.from(seasonsSet).filter(s => typeof s === 'number').sort((a, b) => a - b);
+    const hasComplete = seasonsSet.has('Complete') || enrichedResults.some(r => r.isComplete);
+    if (hasComplete) numSeasons.push('Complete');
+    return numSeasons;
+  }, [mediaType, availableSeasons, enrichedResults]);
 
   const uniqueIndexers = useMemo(() => {
     return Array.from(new Set(results.map(r => r.indexer).filter(Boolean))).sort();
@@ -311,7 +332,16 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
       list = list.filter(r => r.indexer === selectedIndexer);
     }
 
-    // 4. Quality filter
+    // 4. Season filter (for shows with multiple season packs)
+    if (mediaType === 'show' && selectedSeason !== 'all') {
+      if (selectedSeason === 'Complete') {
+        list = list.filter(r => r.isComplete || r.season === 'Complete');
+      } else {
+        list = list.filter(r => r.season === Number(selectedSeason) || r.isComplete);
+      }
+    }
+
+    // 5. Quality filter
     if (selectedQuality !== 'all') {
       if (mediaType === 'album' || mediaType === 'music') {
         if (selectedQuality === 'flac') list = list.filter(r => r.parsed.resolution?.includes('FLAC'));
@@ -378,14 +408,14 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
     });
 
     return list;
-  }, [enrichedResults, hideZeroSeeders, selectedProtocol, selectedIndexer, selectedQuality, filterText, sortBy, sortOrder, mediaType]);
+  }, [enrichedResults, hideZeroSeeders, selectedProtocol, selectedIndexer, selectedQuality, selectedSeason, filterText, sortBy, sortOrder, mediaType]);
 
   const mediaIcon = mediaType === 'movie' ? (
     <Film className="w-5 h-5 text-cyan-400" />
   ) : mediaType === 'album' ? (
     <Music className="w-5 h-5 text-emerald-400" />
   ) : (
-    <Tv className="w-5 h-5 text-purple-400" />
+    <Tv className="w-5 h-5 text-cyan-400" />
   );
 
   return (
@@ -401,7 +431,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
               <div className="flex items-center gap-2">
                 <h2 id="manual-search-title" className="font-bold text-white text-base sm:text-lg">Manual Search</h2>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/50">
-                  {mediaType}
+                  {mediaType === 'show' ? (showSeasons.length === 1 ? 'Season 1 Pack' : 'Season Packs') : mediaType}
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5 truncate" title={title}>{title}</p>
@@ -555,8 +585,34 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
               </div>
             </div>
 
-            {/* Bottom Row: Filters (Quality dropdown, 0-seeders toggle, Indexer dropdown, Protocol dropdown) */}
+            {/* Bottom Row: Filters (Season dropdown, Quality dropdown, 0-seeders toggle, Indexer dropdown, Protocol dropdown) */}
             <div className="flex flex-wrap items-center gap-1.5 py-0.5 text-xs text-slate-400">
+              {/* Season Filter Dropdown (when mediaType is 'show' and multiple seasons available) */}
+              {mediaType === 'show' && showSeasons.length > 1 && (
+                <FilterDropdown
+                  id="season"
+                  value={selectedSeason}
+                  label={
+                    selectedSeason === 'all'
+                      ? `All Seasons (${showSeasons.length})`
+                      : selectedSeason === 'Complete'
+                      ? 'Complete Series'
+                      : `Season ${selectedSeason}`
+                  }
+                  options={[
+                    { id: 'all', label: `All Seasons (${showSeasons.length})` },
+                    ...showSeasons.map((s) => ({
+                      id: s,
+                      label: s === 'Complete' ? 'Complete Series' : `Season ${s}`,
+                    })),
+                  ]}
+                  onChange={setSelectedSeason}
+                  openDropdown={openDropdown}
+                  setOpenDropdown={setOpenDropdown}
+                  isActive={selectedSeason !== 'all'}
+                />
+              )}
+
               {/* Quality Dropdown */}
               <FilterDropdown
                 id="quality"
@@ -631,10 +687,11 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
               )}
 
               {/* Reset active filters if any active */}
-              {(selectedQuality !== 'all' || selectedIndexer !== 'all' || selectedProtocol !== 'all' || !hideZeroSeeders || filterText) && (
+              {(selectedQuality !== 'all' || selectedSeason !== 'all' || selectedIndexer !== 'all' || selectedProtocol !== 'all' || !hideZeroSeeders || filterText) && (
                 <button
                   type="button"
                   onClick={() => {
+                    setSelectedSeason('all');
                     setSelectedQuality('all');
                     setSelectedIndexer('all');
                     setSelectedProtocol('all');
@@ -692,6 +749,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
               <button
                 onClick={() => {
                   setFilterText('');
+                  setSelectedSeason('all');
                   setSelectedQuality('all');
                   setSelectedIndexer('all');
                   setSelectedProtocol('all');
@@ -720,7 +778,9 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
                   r.parsed.codec ||
                   r.parsed.audio ||
                   r.isFreeleech ||
-                  r.isCam
+                  r.isCam ||
+                  r.season ||
+                  r.isComplete
                 );
 
                 return (
@@ -782,6 +842,19 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, o
                     {/* Middle Row: Badges Container (full-width wrapping, never squishes title) */}
                     {hasBadges && (
                       <div className="flex items-center gap-1.5 flex-wrap">
+                        {/* Season / Pack Badge for TV show packs */}
+                        {(r.season || r.isComplete) && (
+                          <span className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                            (r.isComplete || r.season === 'Complete')
+                              ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                              : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+                          }`}>
+                            {(r.isComplete || r.season === 'Complete')
+                              ? 'Complete Series'
+                              : `Season ${r.season} Pack`}
+                          </span>
+                        )}
+
                         {/* Resolution */}
                         {r.parsed.resolution && r.parsed.resolution !== '—' && (
                           <span className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md border ${getResolutionBadge(r.parsed.resolution)}`}>

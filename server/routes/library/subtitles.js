@@ -15,12 +15,14 @@ const fs = require('fs');
 const fsp = require('fs').promises;
 const path = require('path');
 const db = require('../../config/database');
-const { parseSubtitles, serializeSubtitles, readSubtitleFile } = require('../../services/subtitles/parser');
+const { parseSubtitles, serializeSubtitles, readSubtitleFile, isBitmapSubtitleBuffer } = require('../../services/subtitles/parser');
 const translationQueue = require('../../services/subtitles/translationQueue');
 const subtitleSyncService = require('../../services/subtitles/subtitleSyncService');
+const { syncMovieSubtitles, syncEpisodeSubtitles } = require('../../services/subtitles/sync');
 const { CODE_TO_LANG } = require('../../utils/constants');
 const { extractLang, getSubtitlesInDir } = require('./helpers');
 const { parseSubtitleMetadata } = require('../../utils/languages');
+const { SUBTITLE_EXTENSIONS, isBitmapSubtitleExt } = require('../../utils/fileUtils');
 
 /**
  * Helper to resolve media file path and directory securely
@@ -275,6 +277,7 @@ router.get('/tracks/:mediaType/:mediaId', async (req, res, next) => {
         langCode,
         langName: dbTrack?.lang_name || langName,
         format: ext,
+        isBitmap: isBitmapSubtitleExt(file),
         trackType: dbTrack?.track_type || (file.includes('.ai.') || file.includes('.trans.') ? 'translated' : 'downloaded'),
         sourceLang: dbTrack?.source_lang || null,
         provider: dbTrack?.provider || null,
@@ -303,6 +306,32 @@ router.get('/tracks/:mediaType/:mediaId', async (req, res, next) => {
     }
 
     res.json({ status: 'success', data: tracks });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * POST /api/library/subtitles/rescan/:mediaType/:mediaId
+ * Rescan disk for subtitle files and sync DB without a full library scan
+ */
+router.post('/rescan/:mediaType/:mediaId', async (req, res, next) => {
+  try {
+    const { mediaType, mediaId } = req.params;
+    const id = parseInt(mediaId, 10);
+    const resolved = resolveMedia(mediaType, id);
+    if (!resolved) {
+      return res.status(404).json({ status: 'error', message: `${mediaType} not found` });
+    }
+    const langs = mediaType === 'movie'
+      ? await syncMovieSubtitles(id, resolved.filePath)
+      : await syncEpisodeSubtitles(id, resolved.filePath);
+
+    res.json({
+      status: 'success',
+      message: `Subtitle scan complete (${langs.length} language(s) found)`,
+      data: { langs }
+    });
   } catch (err) {
     next(err);
   }
@@ -499,8 +528,11 @@ router.get('/content/:mediaType/:mediaId/:filename', async (req, res, next) => {
   try {
     const { mediaType, mediaId, filename } = req.params;
     const ext = path.extname(filename).toLowerCase();
-    if (!['.srt', '.vtt', '.ass', '.ssa', '.sub'].includes(ext)) {
+    if (!SUBTITLE_EXTENSIONS.has(ext)) {
       return res.status(400).json({ status: 'error', message: 'Invalid subtitle file extension' });
+    }
+    if (isBitmapSubtitleExt(filename)) {
+      return res.status(400).json({ status: 'error', message: 'Bitmap subtitle formats (.sup, .idx) cannot be edited as text.' });
     }
 
     const resolved = resolveMedia(mediaType, mediaId);
@@ -511,6 +543,12 @@ router.get('/content/:mediaType/:mediaId/:filename', async (req, res, next) => {
     const safePath = getSafeFilePath(resolved.dir, filename);
     if (!safePath || !fs.existsSync(safePath)) {
       return res.status(404).json({ status: 'error', message: 'Subtitle file not found' });
+    }
+
+    // Check buffer for binary/bitmap VobSub .sub before attempting text parse
+    const headBuf = await fsp.readFile(safePath);
+    if (isBitmapSubtitleBuffer(headBuf, filename)) {
+      return res.status(400).json({ status: 'error', message: 'Binary VobSub/PGS subtitle files cannot be edited as text.' });
     }
 
     const rawContent = await readSubtitleFile(safePath);
@@ -648,7 +686,7 @@ router.get('/download/:mediaType/:mediaId/:filename', (req, res) => {
   try {
     const { mediaType, mediaId, filename } = req.params;
     const ext = path.extname(filename).toLowerCase();
-    if (!['.srt', '.vtt', '.ass', '.ssa', '.sub'].includes(ext)) {
+    if (!SUBTITLE_EXTENSIONS.has(ext)) {
       return res.status(400).json({ status: 'error', message: 'Invalid subtitle file extension' });
     }
 

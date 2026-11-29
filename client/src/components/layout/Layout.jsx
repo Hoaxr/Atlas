@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, ChevronLeft, X } from 'lucide-react';
 import bdekkerLogo from '../../assets/bdekker-logo.png';
 import AtlasLogo from '../common/AtlasLogo';
@@ -49,6 +49,12 @@ const navSections = [
 export default function Layout() {
   const { onEvent } = useWebSocket(); // Connect to real-time event stream
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Close mobile sidebar automatically on navigation
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
   const [libStats, setLibStats] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('atlas_lib_stats') || 'null') || { movies: 0, shows: 0, artists: 0 };
@@ -430,12 +436,18 @@ export default function Layout() {
 
   useEffect(() => {
     updateScrollState();
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setSidebarOpen(false);
+      }
+      updateScrollState();
+    };
     const timer = setTimeout(updateScrollState, 200);
-    window.addEventListener('resize', updateScrollState);
+    window.addEventListener('resize', handleResize);
     return () => {
       clearTimeout(timer);
       if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
-      window.removeEventListener('resize', updateScrollState);
+      window.removeEventListener('resize', handleResize);
     };
   }, [sidebarOpen]);
 
@@ -447,7 +459,7 @@ export default function Layout() {
           so tapping anywhere outside the open menu, including topbar icons, closes it. */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/50 z-[45] lg:hidden"
+          className="fixed inset-0 bg-black/60 z-[45] lg:hidden backdrop-blur-sm"
           onClick={() => setSidebarOpen(false)}
         />
       )}
@@ -474,7 +486,7 @@ export default function Layout() {
       {/* Sidebar */}
       <aside
         className={clsx(
-          'flex flex-col fixed lg:relative z-40 h-full transition-transform duration-300 ease-in-out lg:transition-none',
+          'flex flex-col fixed inset-y-0 left-0 z-50 lg:relative lg:inset-auto lg:z-30 h-full transition-transform duration-300 ease-in-out lg:transition-none shadow-2xl lg:shadow-none',
           'border-r border-slate-200 dark:border-slate-800/80',
           'bg-slate-50 dark:bg-[#090f1d]',
           // Mobile state
@@ -709,6 +721,7 @@ export default function Layout() {
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onLogout={handleLogout}
           sidebarCollapsed={desktopCollapsed}
+          onToggleSidebar={toggleSidebar}
         />
 
         <main className={clsx("flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden relative z-10", currentTrack && "pb-24")}>

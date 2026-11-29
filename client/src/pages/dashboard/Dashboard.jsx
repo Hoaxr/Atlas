@@ -39,6 +39,7 @@ export default function Dashboard() {
   const [searchMediaId, setSearchMediaId] = useState(null);
   const [searchMediaType, setSearchMediaType] = useState(null);
   const [searchMediaTitle, setSearchMediaTitle] = useState('');
+  const [searchMediaSeasonCount, setSearchMediaSeasonCount] = useState(null);
   
   // Bulk selection
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -1362,20 +1363,20 @@ export default function Dashboard() {
                           paddingRight: `${cardScale.seasonPaddingX}px`,
                           gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
                         }}
-                        className="absolute z-20 flex items-center bg-slate-900/80 backdrop-blur rounded-md border border-purple-500/30 shadow-lg md:group-hover:opacity-0 transition-opacity duration-200"
+                        className="absolute z-20 flex items-center bg-slate-900/80 backdrop-blur rounded-md border border-cyan-500/30 shadow-lg md:group-hover:opacity-0 transition-opacity duration-200"
                       >
                         <Tv 
                           style={{
                             width: `${cardScale.seasonIconSize}px`,
                             height: `${cardScale.seasonIconSize}px`,
                           }}
-                          className="text-purple-400" 
+                          className="text-cyan-400" 
                         />
                         <span 
                           style={{
                             fontSize: `${cardScale.seasonFontSize}px`,
                           }}
-                          className="font-bold text-purple-400 leading-none"
+                          className="font-bold text-cyan-300 leading-none"
                         >
                           {item.season_count}
                         </span>
@@ -1458,6 +1459,7 @@ export default function Dashboard() {
                             setSearchMediaId(item.id);
                             setSearchMediaType(viewMode === 'movies' ? 'movie' : 'show');
                             setSearchMediaTitle(item.title);
+                            setSearchMediaSeasonCount(item.season_count || 1);
                             setSearchModalOpen(true);
                           }}
                           style={{
@@ -1690,9 +1692,10 @@ export default function Dashboard() {
                                 setSearchMediaId(item.id);
                                 setSearchMediaType(viewMode === 'movies' ? 'movie' : 'show');
                                 setSearchMediaTitle(item.title);
+                                setSearchMediaSeasonCount(item.season_count || 1);
                                 setSearchModalOpen(true);
                               }}
-                              className="text-slate-400 hover:text-purple-400 transition-colors p-1"
+                              className="text-slate-400 hover:text-cyan-400 transition-colors p-1"
                               title="Manual Search"
                             >
                               <Search className="w-4 h-4" />
@@ -1767,7 +1770,8 @@ export default function Dashboard() {
           mediaId={searchMediaId}
           mediaType={searchMediaType}
           title={searchMediaTitle}
-          onClose={() => { setSearchModalOpen(false); setSearchMediaId(null); }}
+          seasonCount={searchMediaSeasonCount}
+          onClose={() => { setSearchModalOpen(false); setSearchMediaId(null); setSearchMediaSeasonCount(null); }}
           onGrabbed={refreshLibrary}
         />
       )}

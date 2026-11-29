@@ -1024,11 +1024,6 @@ const importMovie = async (torrent, movie) => {
       subtitleSyncService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
     } catch { /* ignore */ }
 
-    // Auto-download missing subtitles if enabled in settings
-    try {
-      subtitleService.downloadSubtitlesForMovie(movie, null, { force: isRedownload }).catch(() => {});
-    } catch { /* ignore */ }
-
     return true;
 
   } catch (err) {

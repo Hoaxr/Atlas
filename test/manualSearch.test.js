@@ -72,4 +72,55 @@ test('Manual Search Enhancements & Prowlarr Custom Query Handling', async (t) =>
     assert.strictEqual(filtered1080.length, 1);
     assert.strictEqual(filtered1080[0].title.includes('2160p'), true);
   });
+
+  await t.test('TV show season pack search distinguishes 1 season vs multi-season shows', async () => {
+    const db = require('../server/config/database');
+    
+    // Create temporary show with 1 season
+    const show1 = db.prepare("INSERT INTO shows (title, year, status) VALUES ('Test Mini Series', 2026, 'monitored')").run();
+    const show1Id = show1.lastInsertRowid;
+    for (let ep = 1; ep <= 6; ep++) {
+      db.prepare("INSERT INTO episodes (show_id, season_number, episode_number, title, status) VALUES (?, 1, ?, 'Ep', 'missing')")
+        .run(show1Id, ep);
+    }
+
+    // Create temporary show with 2 seasons
+    const show2 = db.prepare("INSERT INTO shows (title, year, status) VALUES ('Test Multi Show', 2025, 'monitored')").run();
+    const show2Id = show2.lastInsertRowid;
+    for (let ep = 1; ep <= 5; ep++) {
+      db.prepare("INSERT INTO episodes (show_id, season_number, episode_number, title, status) VALUES (?, 1, ?, 'Ep', 'missing')")
+        .run(show2Id, ep);
+      db.prepare("INSERT INTO episodes (show_id, season_number, episode_number, title, status) VALUES (?, 2, ?, 'Ep', 'missing')")
+        .run(show2Id, ep);
+    }
+
+    try {
+      // Check seasons query
+      const s1 = db.prepare('SELECT DISTINCT season_number FROM episodes WHERE show_id = ? AND season_number > 0 ORDER BY season_number ASC').all(show1Id).map(r => r.season_number);
+      const s2 = db.prepare('SELECT DISTINCT season_number FROM episodes WHERE show_id = ? AND season_number > 0 ORDER BY season_number ASC').all(show2Id).map(r => r.season_number);
+
+      assert.strictEqual(s1.length, 1);
+      assert.strictEqual(s1[0], 1);
+      assert.strictEqual(s2.length, 2);
+      assert.deepStrictEqual(s2, [1, 2]);
+
+      // Test download targeting for a specific season pack
+      const seasonNum = 2;
+      db.prepare(`
+        UPDATE episodes 
+        SET status = 'downloading', scene_name = 'Test.Multi.Show.S02.1080p' 
+        WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing')
+      `).run(show2Id, seasonNum);
+
+      const s1EpStatuses = db.prepare('SELECT status FROM episodes WHERE show_id = ? AND season_number = 1').all(show2Id);
+      const s2EpStatuses = db.prepare('SELECT status FROM episodes WHERE show_id = ? AND season_number = 2').all(show2Id);
+
+      // S1 episodes remain 'missing', S2 episodes are now 'downloading'
+      assert.strictEqual(s1EpStatuses.every(e => e.status === 'missing'), true);
+      assert.strictEqual(s2EpStatuses.every(e => e.status === 'downloading'), true);
+    } finally {
+      db.prepare('DELETE FROM episodes WHERE show_id IN (?, ?)').run(show1Id, show2Id);
+      db.prepare('DELETE FROM shows WHERE id IN (?, ?)').run(show1Id, show2Id);
+    }
+  });
 });

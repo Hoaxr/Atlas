@@ -499,19 +499,23 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
     const parsedPath = path.parse(episode.file_path);
     const cleanBaseName = parsedPath.name.replace(/\.+$/, '');
     const safeLangCode = (String(langCode || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')) || 'en';
-    const subPath = path.join(parsedPath.dir, `${cleanBaseName}.${safeLangCode}.srt`);
 
     // If a direct URL is provided, download from there (used by SubDL unpack files)
     if (url) {
       const { validateSafeExternalUrl } = require('../../services/imageService');
+      const { validateSubtitleContent } = require('../../services/subtitles/parser');
       await validateSafeExternalUrl(url);
       const srtRes = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
       const cleanContent = decodeSubtitleBuffer(Buffer.from(srtRes.data), { season: episode.season_number, episode: episode.episode_number });
-      if (!cleanContent || cleanContent.length < 10) {
-        return res.status(422).json({ status: 'error', message: 'Downloaded subtitle file is empty or invalid' });
+      const validation = validateSubtitleContent(cleanContent);
+      if (!validation.valid) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      await fsp.writeFile(subPath, cleanContent);
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
+      subtitleService.writeFileAtomic(finalPath, cleanContent);
+      subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: provider || 'SubDL', content: cleanContent, cueCount: validation.cueCount });
       await syncEpisodeSubtitles(episode.id, episode.file_path);
+      subtitleService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
       return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle` });
     }
 
@@ -530,12 +534,17 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
           return res.status(422).json({ status: 'error', message: 'OpenSubtitles did not return a valid download link' });
         }
         const srtRes = await axios.get(downloadRes.data.link, { responseType: 'arraybuffer', headers: { 'User-Agent': 'Atlas/1.0' }, timeout: 30000 });
+        const { validateSubtitleContent } = require('../../services/subtitles/parser');
         const cleanContent = decodeSubtitleBuffer(Buffer.from(srtRes.data), { season: episode.season_number, episode: episode.episode_number });
-        if (!cleanContent || cleanContent.length < 10) {
-          return res.status(422).json({ status: 'error', message: 'Downloaded subtitle file is empty or invalid' });
+        const validation = validateSubtitleContent(cleanContent);
+        if (!validation.valid) {
+          return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
         }
-        await fsp.writeFile(subPath, cleanContent);
+        const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
+        subtitleService.writeFileAtomic(finalPath, cleanContent);
+        subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'OpenSubtitles', content: cleanContent, cueCount: validation.cueCount });
         await syncEpisodeSubtitles(episode.id, episode.file_path);
+        subtitleService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
         return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle` });
       } catch (osErr) {
         const osMsg = osErr.response?.data?.message || osErr.message || 'OpenSubtitles download failed';
@@ -546,7 +555,6 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
 
     // If a SubSource subId is provided, download from the SubSource API
     if (provider === 'SubSource' && req.body.subId) {
-      const epSubPath = subPath;
       const subsourceApiKeyRow = db.prepare("SELECT value FROM settings WHERE key = 'subsourceApiKey'").get();
       if (!subsourceApiKeyRow?.value) {
         return res.status(400).json({ status: 'error', message: 'SubSource API key not set' });
@@ -556,12 +564,17 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
       if (dlRes.status !== 200) {
         return res.status(dlRes.status || 502).json({ status: 'error', message: `SubSource download failed (HTTP ${dlRes.status})` });
       }
+      const { validateSubtitleContent } = require('../../services/subtitles/parser');
       const cleanContent = decodeSubtitleBuffer(Buffer.from(dlRes.data), { season: episode.season_number, episode: episode.episode_number });
-      if (!cleanContent || cleanContent.length < 10) {
-        return res.status(422).json({ status: 'error', message: 'Downloaded subtitle file is empty or invalid' });
+      const validation = validateSubtitleContent(cleanContent);
+      if (!validation.valid) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      await fsp.writeFile(epSubPath, cleanContent);
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
+      subtitleService.writeFileAtomic(finalPath, cleanContent);
+      subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'SubSource', content: cleanContent, cueCount: validation.cueCount });
       await syncEpisodeSubtitles(episode.id, episode.file_path);
+      subtitleService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
       return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle` });
     }
 
@@ -597,22 +610,36 @@ router.delete('/episodes/:id/subs/:code', async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Invalid language code' });
     }
 
-    // Subtitle files live next to the video as <name>.<lang>.srt
+    // Subtitle files live next to the video (e.g. <name>.<lang>.srt, <name>.<lang>.forced.srt, .ass, .vtt, .sup, etc.)
+    const { SUBTITLE_EXTENSIONS } = require('../../utils/fileUtils');
+    const { parseSubtitleMetadata, normalizeLanguageCode } = require('../../utils/languages');
+    const targetLang = normalizeLanguageCode(langCode) || langCode;
     const parsedPath = path.parse(episode.file_path);
-    const candidates = [
-      path.join(parsedPath.dir, `${parsedPath.name}.${langCode}.srt`),
-      path.join(parsedPath.dir, `${parsedPath.name}.${langCode}.ass`),
-      path.join(parsedPath.dir, `${parsedPath.name}.${langCode}.ssa`),
-      path.join(parsedPath.dir, `${parsedPath.name}.${langCode}.vtt`),
-    ];
+    const dirEntries = await fsp.readdir(parsedPath.dir).catch(() => []);
+    const sPad = String(episode.season_number).padStart(2, '0');
+    const ePad = String(episode.episode_number).padStart(2, '0');
+    const epPattern1 = `s${sPad}e${ePad}`.toLowerCase();
+    const epPattern2 = `${episode.season_number}x${ePad}`.toLowerCase();
 
     let deleted = 0;
-    for (const candidate of candidates) {
-      try {
-        await fsp.unlink(candidate);
-        deleted++;
-      } catch (e) {
-        if (e.code !== 'ENOENT') throw e;
+    for (const entry of dirEntries) {
+      const ext = path.extname(entry).toLowerCase();
+      if (!SUBTITLE_EXTENSIONS.has(ext)) continue;
+      const lower = entry.toLowerCase();
+      const belongsToEp = lower.startsWith(parsedPath.name.toLowerCase()) || lower.includes(epPattern1) || lower.includes(epPattern2);
+      if (!belongsToEp) continue;
+      const meta = parseSubtitleMetadata(entry);
+      if (meta.langCode === targetLang || lower.includes(`.${langCode}.`)) {
+        const candidate = path.join(parsedPath.dir, entry);
+        try {
+          await fsp.unlink(candidate);
+          await fsp.unlink(`${candidate}.bak`).catch(() => {});
+          db.prepare('DELETE FROM subtitle_tracks WHERE media_type = ? AND media_id = ? AND filename = ?')
+            .run('episode', episode.id, entry);
+          deleted++;
+        } catch (e) {
+          if (e.code !== 'ENOENT') throw e;
+        }
       }
     }
     if (deleted === 0) {
@@ -653,8 +680,97 @@ router.get('/shows/:id/search', async (req, res, next) => {
     if (!show) return res.status(404).json({ status: 'error', message: 'Show not found' });
 
     const query = req.query.query || req.query.q || null;
-    const results = await indexerService.searchShowPack(show.title, null, null, true, show.tmdb_id, query);
-    res.json({ status: 'success', data: results });
+    const requestedSeason = req.query.season ? parseInt(req.query.season, 10) : null;
+
+    // Check what seasons this show actually has in the database
+    const seasons = db.prepare(`
+      SELECT DISTINCT season_number 
+      FROM episodes 
+      WHERE show_id = ? AND season_number > 0 
+      ORDER BY season_number ASC
+    `).all(show.id).map(r => r.season_number);
+
+    // 1. Explicit custom search query (e.g. user entered custom keywords)
+    if (query && query.trim()) {
+      const results = await indexerService.searchShowPack(show.title, null, null, true, show.tmdb_id, query);
+      return res.json({ status: 'success', data: results, seasons: seasons.length > 0 ? seasons : [1] });
+    }
+
+    // 2. Explicit single season requested via query param
+    if (requestedSeason && !isNaN(requestedSeason)) {
+      const results = await indexerService.searchSeasonPack(show.title, requestedSeason, null, null, true, show.tmdb_id);
+      (results || []).forEach(r => { if (!r.season) r.season = requestedSeason; });
+      return res.json({ status: 'success', data: results || [], seasons: seasons.length > 0 ? seasons : [1] });
+    }
+
+    // 3. Default search on TV show card:
+    // Case A: Show has 1 season -> find the season pack!
+    if (seasons.length <= 1) {
+      const singleSeason = seasons[0] || 1;
+      const [seasonPackRes, showPackRes] = await Promise.allSettled([
+        indexerService.searchSeasonPack(show.title, singleSeason, null, null, true, show.tmdb_id),
+        indexerService.searchShowPack(show.title, null, null, true, show.tmdb_id),
+      ]);
+
+      const packResults = seasonPackRes.status === 'fulfilled' && Array.isArray(seasonPackRes.value) ? seasonPackRes.value : [];
+      const showResults = showPackRes.status === 'fulfilled' && Array.isArray(showPackRes.value) ? showPackRes.value : [];
+
+      packResults.forEach(r => { if (!r.season) r.season = singleSeason; });
+
+      const combined = [...packResults, ...showResults];
+      const seen = new Set();
+      const deduped = [];
+      for (const r of combined) {
+        const key = r.guid || r.link || r.title?.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        if (key && !seen.has(key)) {
+          seen.add(key);
+          deduped.push(r);
+        }
+      }
+      deduped.sort((a, b) => (b.seeders ?? 0) - (a.seeders ?? 0));
+      return res.json({ status: 'success', data: deduped, seasons: seasons.length > 0 ? seasons : [1] });
+    }
+
+    // Case B: Show has multiple seasons -> find multiple season packs!
+    const targetSeasons = seasons.slice(0, 10);
+    const searchPromises = targetSeasons.map(s =>
+      indexerService.searchSeasonPack(show.title, s, null, null, true, show.tmdb_id)
+        .then(resList => {
+          (resList || []).forEach(r => { if (!r.season) r.season = s; });
+          return resList || [];
+        })
+        .catch(err => {
+          console.warn(`[ShowSearch] Season ${s} pack search failed:`, err.message);
+          return [];
+        })
+    );
+
+    // Also include complete show pack search (for multi-season complete releases)
+    searchPromises.push(
+      indexerService.searchShowPack(show.title, null, null, true, show.tmdb_id)
+        .then(resList => {
+          (resList || []).forEach(r => { if (!r.season) r.season = 'Complete'; });
+          return resList || [];
+        })
+        .catch(err => {
+          console.warn(`[ShowSearch] Full show pack search failed:`, err.message);
+          return [];
+        })
+    );
+
+    const resultsNested = await Promise.all(searchPromises);
+    const combined = resultsNested.flat();
+    const seen = new Set();
+    const deduped = [];
+    for (const r of combined) {
+      const key = r.guid || r.link || r.title?.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        deduped.push(r);
+      }
+    }
+    deduped.sort((a, b) => (b.seeders ?? 0) - (a.seeders ?? 0));
+    return res.json({ status: 'success', data: deduped, seasons });
   } catch (err) {
     next(err);
   }
@@ -672,21 +788,59 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
       WHERE show_id = ? AND (status IN ('monitored', 'missing')) AND monitored = 1 
         AND (air_date IS NULL OR date(air_date) <= ${getAiredCutoffSql()})
     `).all(req.params.id);
+
+    if (episodes.length === 0) {
+      return res.json({ status: 'success', message: 'No missing monitored episodes to search for.' });
+    }
+
+    // Group missing episodes by season number
+    const seasonGroups = {};
+    for (const ep of episodes) {
+      if (!seasonGroups[ep.season_number]) seasonGroups[ep.season_number] = [];
+      seasonGroups[ep.season_number].push(ep);
+    }
     
     // Run the search asynchronously in the background so the UI doesn't freeze
     (async () => {
       let sentCount = 0;
-      for (const ep of episodes) {
+
+      // For each season that has missing episodes, search for a season pack first!
+      for (const [seasonStr, epList] of Object.entries(seasonGroups)) {
+        const seasonNum = parseInt(seasonStr, 10);
+        let seasonPackGrabbed = false;
+
         try {
-          const results = await indexerService.searchEpisode(show.title, ep.season_number, ep.episode_number, null, null, false, show.tmdb_id);
-          if (results && results.length > 0) {
-            const bestResult = results.sort((a, b) => b.seeders - a.seeders)[0];
-            await downloadClientService.addTorrent(bestResult.link, 'tv');
-            db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(bestResult.title, ep.id);
+          const seasonPacks = await indexerService.searchSeasonPack(show.title, seasonNum, null, null, false, show.tmdb_id);
+          if (seasonPacks && seasonPacks.length > 0) {
+            const bestPack = seasonPacks.sort((a, b) => (b.seeders || 0) - (a.seeders || 0))[0];
+            await downloadClientService.addTorrent(bestPack.link, 'tv');
+            db.prepare(`
+              UPDATE episodes 
+              SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) 
+              WHERE show_id = ? AND season_number = ? AND (status IN ('monitored', 'missing')) AND monitored = 1
+            `).run(bestPack.title, req.params.id, seasonNum);
             sentCount++;
+            seasonPackGrabbed = true;
           }
-        } catch (e) {
-          console.error(`Auto-search failed for ${show.title} S${ep.season_number}E${ep.episode_number}:`, e.message);
+        } catch (spErr) {
+          console.warn(`[AutoSearch] Season ${seasonNum} pack search failed:`, spErr.message);
+        }
+
+        // If no season pack was available, fall back to episode-by-episode search
+        if (!seasonPackGrabbed) {
+          for (const ep of epList) {
+            try {
+              const results = await indexerService.searchEpisode(show.title, ep.season_number, ep.episode_number, null, null, false, show.tmdb_id);
+              if (results && results.length > 0) {
+                const bestResult = results.sort((a, b) => (b.seeders || 0) - (a.seeders || 0))[0];
+                await downloadClientService.addTorrent(bestResult.link, 'tv');
+                db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(bestResult.title, ep.id);
+                sentCount++;
+              }
+            } catch (e) {
+              console.error(`Auto-search failed for ${show.title} S${ep.season_number}E${ep.episode_number}:`, e.message);
+            }
+          }
         }
       }
       
@@ -695,7 +849,7 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
       }
     })().catch(err => console.error('[auto-search] Background search failed:', err.message));
     
-    res.json({ status: 'success', message: `Search started in the background for ${episodes.length} episodes.` });
+    res.json({ status: 'success', message: `Search started in the background for ${episodes.length} episodes across ${Object.keys(seasonGroups).length} season(s).` });
   } catch (err) {
     next(err);
   }
@@ -710,7 +864,27 @@ router.post('/shows/:id/download', async (req, res, next) => {
     
     await downloadClientService.addTorrent(torrentUrl, 'tv');
     db.prepare("UPDATE shows SET status = 'downloading' WHERE id = ?").run(req.params.id);
-    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE show_id = ? AND (status IN ('monitored', 'missing')) AND monitored = 1").run(req.body.title || null, req.params.id);
+
+    // If season is specified or extracted from the release title, mark only that season's missing episodes as downloading
+    let seasonNumber = req.body.season ? parseInt(req.body.season, 10) : null;
+    if ((!seasonNumber || isNaN(seasonNumber)) && req.body.title) {
+      const match = req.body.title.match(/\bS(\d{1,2})\b/i) || req.body.title.match(/\bSeason\s*(\d{1,2})\b/i);
+      if (match) seasonNumber = parseInt(match[1], 10);
+    }
+
+    if (seasonNumber && !isNaN(seasonNumber)) {
+      db.prepare(`
+        UPDATE episodes 
+        SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) 
+        WHERE show_id = ? AND season_number = ? AND (status IN ('monitored', 'missing')) AND monitored = 1
+      `).run(req.body.title || null, req.params.id, seasonNumber);
+    } else {
+      db.prepare(`
+        UPDATE episodes 
+        SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) 
+        WHERE show_id = ? AND (status IN ('monitored', 'missing')) AND monitored = 1
+      `).run(req.body.title || null, req.params.id);
+    }
     
     res.json({ status: 'success', message: 'Season pack sent to download client' });
   } catch (err) {

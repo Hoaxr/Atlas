@@ -44,8 +44,8 @@ function decodeSubtitleBuffer(input, options = {}) {
   if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4B && AdmZip) {
     try {
       const zip = new AdmZip(buf);
-      const entries = zip.getEntries().filter(e => !e.isDirectory);
-      const subEntries = entries.filter(e => /\.(srt|vtt|ass|ssa|sub|txt)$/i.test(e.entryName));
+      const entries = zip.getEntries().filter(e => !e.isDirectory && !e.entryName.startsWith('__MACOSX'));
+      const subEntries = entries.filter(e => /\.(srt|vtt|ass|ssa|ttml|dfxp|xml|sub|smi|txt)$/i.test(e.entryName));
       const candidates = subEntries.length > 0 ? subEntries : entries;
 
       let subEntry = null;
@@ -82,6 +82,9 @@ function decodeSubtitleBuffer(input, options = {}) {
       }
 
       if (subEntry) {
+        if (subEntry.header && subEntry.header.size > 15 * 1024 * 1024) {
+          throw new Error(`Subtitle archive entry exceeds 15MB safety limit (${subEntry.header.size} bytes)`);
+        }
         const extractedBuf = subEntry.getData();
         return decodeSubtitleBuffer(extractedBuf, options);
       }
@@ -282,20 +285,145 @@ function restoreTags(translatedText, tagMap) {
 }
 
 /**
- * Parses raw SRT, VTT, or ASS/SSA content into an array of structured SubtitleCue objects.
+ * Detects whether a buffer or filename represents a bitmap/image-based subtitle
+ * (PGS .sup, VobSub .idx/.sub) rather than a text-based subtitle.
+ */
+function isBitmapSubtitleBuffer(buf, filename = '') {
+  const ext = String(filename || '').toLowerCase();
+  if (ext.endsWith('.sup') || ext.endsWith('.idx')) return true;
+  if (!Buffer.isBuffer(buf) || buf.length < 4) return false;
+  // PGS (.sup) magic bytes: "PG" (0x50 0x47)
+  if (buf[0] === 0x50 && buf[1] === 0x47) return true;
+  // VobSub (.sub) MPEG-2 Program Stream pack header: 0x00 0x00 0x01 0xBA
+  if (buf[0] === 0x00 && buf[1] === 0x00 && buf[2] === 0x01 && buf[3] === 0xBA) return true;
+  // VobSub text index header
+  if (ext.endsWith('.sub') && buf.slice(0, 64).toString('utf8').includes('# VobSub index file')) return true;
+  return false;
+}
+
+/**
+ * Detects subtitle format from decoded text content.
+ * @returns {'vtt'|'ass'|'ttml'|'sub'|'srt'}
+ */
+function detectSubtitleFormat(cleaned) {
+  if (!cleaned) return 'srt';
+  if (cleaned.startsWith('WEBVTT')) return 'vtt';
+  if (cleaned.includes('[Events]') && cleaned.includes('Dialogue:')) return 'ass';
+  if (/<tt\b/i.test(cleaned) && (/<p\b/i.test(cleaned) || /<div\b/i.test(cleaned))) return 'ttml';
+  if (/^\{\d+\}\{\d+\}/m.test(cleaned)) return 'sub';
+  return 'srt';
+}
+
+/**
+ * Parses TTML time expression (e.g. "00:01:23.456", "00:01:23:12", "83.45s", "83450ms").
+ */
+function parseTtmlTime(expr, fps = 23.976) {
+  if (!expr) return 0;
+  const s = String(expr).trim();
+  if (s.endsWith('ms')) return Math.round(parseFloat(s.slice(0, -2)) || 0);
+  if (s.endsWith('s')) return Math.round((parseFloat(s.slice(0, -1)) || 0) * 1000);
+  if (s.endsWith('m')) return Math.round((parseFloat(s.slice(0, -1)) || 0) * 60000);
+  if (s.endsWith('h')) return Math.round((parseFloat(s.slice(0, -1)) || 0) * 3600000);
+  const frameMatch = s.match(/^(\d{1,2}):(\d{2}):(\d{2}):(\d{1,3})$/);
+  if (frameMatch) {
+    const baseMs = (parseInt(frameMatch[1], 10) * 3600 + parseInt(frameMatch[2], 10) * 60 + parseInt(frameMatch[3], 10)) * 1000;
+    const frameMs = Math.round((parseInt(frameMatch[4], 10) / fps) * 1000);
+    return baseMs + frameMs;
+  }
+  return timestampToMs(s);
+}
+
+/**
+ * Parses raw SRT, VTT, ASS/SSA, TTML/XML, or MicroDVD SUB content into SubtitleCue objects.
  * 
  * @param {Buffer|string} rawInput 
- * @returns {{ cues: Array<object>, format: 'srt'|'vtt'|'ass', header: string }}
+ * @param {object} [options]
+ * @returns {{ cues: Array<object>, format: 'srt'|'vtt'|'ass'|'ttml'|'sub', header: string }}
  */
-function parseSubtitles(rawInput) {
-  const cleaned = decodeSubtitleBuffer(rawInput);
+function parseSubtitles(rawInput, options = {}) {
+  if (Buffer.isBuffer(rawInput) && isBitmapSubtitleBuffer(rawInput, options.filename)) {
+    return { cues: [], format: 'bitmap', header: '' };
+  }
+
+  const cleaned = decodeSubtitleBuffer(rawInput, options);
   if (!cleaned) {
     return { cues: [], format: 'srt', header: '' };
   }
 
-  const isVtt = cleaned.startsWith('WEBVTT');
-  const isAss = cleaned.includes('[Events]') && cleaned.includes('Dialogue:');
-  const format = isVtt ? 'vtt' : (isAss ? 'ass' : 'srt');
+  const format = detectSubtitleFormat(cleaned);
+  const isVtt = format === 'vtt';
+  const isAss = format === 'ass';
+
+  // Handle TTML / XML subtitles
+  if (format === 'ttml') {
+    const cues = [];
+    const pRegex = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+    let m;
+    let cueId = 1;
+    while ((m = pRegex.exec(cleaned)) !== null) {
+      const attrs = m[1] || '';
+      const beginMatch = attrs.match(/\bbegin\s*=\s*["']([^"']+)["']/i);
+      const endMatch = attrs.match(/\bend\s*=\s*["']([^"']+)["']/i);
+      const durMatch = attrs.match(/\bdur\s*=\s*["']([^"']+)["']/i);
+      if (!beginMatch) continue;
+      const startMs = parseTtmlTime(beginMatch[1], options.fps || 23.976);
+      const endMs = endMatch
+        ? parseTtmlTime(endMatch[1], options.fps || 23.976)
+        : (durMatch ? startMs + parseTtmlTime(durMatch[1], options.fps || 23.976) : startMs + 2000);
+      const text = m[2]
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&#39;/g, "'")
+        .trim();
+      if (!text) continue;
+      cues.push({
+        id: cueId++,
+        startTime: msToTimestamp(startMs, 'srt'),
+        endTime: msToTimestamp(endMs, 'srt'),
+        startMs,
+        endMs,
+        settings: '',
+        text,
+        lines: text.split('\n')
+      });
+    }
+    return { cues, format: 'ttml', header: '' };
+  }
+
+  // Handle MicroDVD (.sub) frame-based subtitles: {startFrame}{endFrame}text
+  if (format === 'sub') {
+    const fps = Number(options.fps) || 23.976;
+    const cues = [];
+    let cueId = 1;
+    for (const line of cleaned.split('\n')) {
+      const match = line.trim().match(/^\{(\d+)\}\{(\d+)\}(.*)$/);
+      if (match) {
+        const startFrame = parseInt(match[1], 10);
+        const endFrame = parseInt(match[2], 10);
+        const text = match[3].replace(/\|/g, '\n').replace(/\{[^}]+\}/g, '').trim();
+        // Skip MicroDVD fps header cue like {1}{1}23.976
+        if (startFrame <= 1 && endFrame <= 1 && /^\d+(\.\d+)?$/.test(text)) continue;
+        const startMs = Math.round((startFrame / fps) * 1000);
+        const endMs = Math.round((endFrame / fps) * 1000);
+        cues.push({
+          id: cueId++,
+          startTime: msToTimestamp(startMs, 'srt'),
+          endTime: msToTimestamp(endMs, 'srt'),
+          startMs,
+          endMs,
+          settings: '',
+          text,
+          lines: text.split('\n')
+        });
+      }
+    }
+    return { cues, format: 'sub', header: '' };
+  }
 
   // Handle ASS / SSA subtitles
   if (isAss) {
@@ -438,6 +566,93 @@ function serializeSubtitles(cues, format = 'srt', header = '') {
   return blocks.join('\n\n') + '\n';
 }
 
+/**
+ * Validates decoded subtitle content for structural integrity, timing sanity, and corruption.
+ * Rejects HTML/JSON error pages, empty files, and files with zero valid cues.
+ *
+ * @param {Buffer|string} rawInput
+ * @param {object} [options]
+ * @returns {{ valid: boolean, format: string, cueCount: number, errors: string[], warnings: string[] }}
+ */
+function validateSubtitleContent(rawInput, options = {}) {
+  const errors = [];
+  const warnings = [];
+
+  if (!rawInput || (typeof rawInput === 'string' && !rawInput.trim()) || (Buffer.isBuffer(rawInput) && rawInput.length === 0)) {
+    return { valid: false, format: 'unknown', cueCount: 0, errors: ['Subtitle content is empty'], warnings };
+  }
+
+  if (Buffer.isBuffer(rawInput) && isBitmapSubtitleBuffer(rawInput, options.filename)) {
+    return { valid: true, format: 'bitmap', cueCount: 0, errors: [], warnings: ['Bitmap subtitle track (not text-editable)'] };
+  }
+
+  const text = decodeSubtitleBuffer(rawInput, options).trim();
+  if (!text || text.length < 10) {
+    return { valid: false, format: 'unknown', cueCount: 0, errors: ['Subtitle content is too short or empty'], warnings };
+  }
+
+  const lowerHead = text.slice(0, 512).toLowerCase();
+  if (lowerHead.startsWith('<!doctype html') || lowerHead.startsWith('<html') || lowerHead.includes('<head>') || lowerHead.includes('cloudflare')) {
+    return { valid: false, format: 'html', cueCount: 0, errors: ['Content is an HTML error/challenge page, not a subtitle'], warnings };
+  }
+  if (lowerHead.startsWith('{') && (lowerHead.includes('"error"') || lowerHead.includes('"message"') || lowerHead.includes('"status"'))) {
+    return { valid: false, format: 'json', cueCount: 0, errors: ['Content is a JSON API error response, not a subtitle'], warnings };
+  }
+
+  const { cues, format } = parseSubtitles(text, options);
+  if (!cues || cues.length === 0) {
+    return { valid: false, format, cueCount: 0, errors: ['No valid subtitle cues or timestamps found'], warnings };
+  }
+
+  let invalidTimingCount = 0;
+  let outOfOrderCount = 0;
+  let overlapCount = 0;
+  let longDurationCount = 0;
+  let emptyCueCount = 0;
+
+  let prevStartMs = -1;
+  let prevEndMs = -1;
+
+  for (const cue of cues) {
+    if (cue.startMs < 0 || cue.endMs <= cue.startMs) {
+      invalidTimingCount++;
+    }
+    if (prevStartMs >= 0 && cue.startMs < prevStartMs) {
+      outOfOrderCount++;
+    }
+    if (prevEndMs >= 0 && cue.startMs < prevEndMs) {
+      overlapCount++;
+    }
+    if (cue.endMs - cue.startMs > 30000) {
+      longDurationCount++;
+    }
+    if (!cue.text || !cue.text.trim()) {
+      emptyCueCount++;
+    }
+    prevStartMs = cue.startMs;
+    prevEndMs = Math.max(prevEndMs, cue.endMs);
+  }
+
+  if (invalidTimingCount > 0) warnings.push(`${invalidTimingCount} cue(s) with invalid or zero/negative duration`);
+  if (outOfOrderCount > 0) warnings.push(`${outOfOrderCount} out-of-order timestamp(s)`);
+  if (overlapCount > 0) warnings.push(`${overlapCount} overlapping cue(s)`);
+  if (longDurationCount > 0) warnings.push(`${longDurationCount} cue(s) longer than 30 seconds`);
+  if (emptyCueCount > 0) warnings.push(`${emptyCueCount} empty dialogue cue(s)`);
+
+  // If > 50% of cues have broken timestamps, consider the file corrupted
+  if (invalidTimingCount > cues.length * 0.5) {
+    errors.push('Majority of subtitle cues have corrupted timestamps');
+  }
+
+  return {
+    valid: errors.length === 0,
+    format,
+    cueCount: cues.length,
+    errors,
+    warnings
+  };
+}
+
 module.exports = {
   decodeSubtitleBuffer,
   readSubtitleFile,
@@ -446,5 +661,8 @@ module.exports = {
   protectTags,
   restoreTags,
   parseSubtitles,
-  serializeSubtitles
+  serializeSubtitles,
+  isBitmapSubtitleBuffer,
+  detectSubtitleFormat,
+  validateSubtitleContent
 };

@@ -218,6 +218,25 @@ export function parseRelease(title, mediaType = 'movie') {
   // CAM
   const isCam = /\b(cam|ts|telesync|hdts|hdcam|hc|telecine|tc|workprint|wp|screener|scr|camrip)\b/i.test(t);
 
+  // Season extraction for TV releases
+  let season = null;
+  let isSeasonPack = false;
+  let isComplete = false;
+
+  if (/\bcomplete[._ -]?(series|boxset|collection)?\b/i.test(t) || /\bs\d{1,2}[._ -]s\d{1,2}\b/i.test(t)) {
+    isComplete = true;
+    season = 'Complete';
+  } else {
+    const isSingleEp = /\bs\d{1,2}[._ -]?e\d{1,2}\b/i.test(t) || /\b\d{1,2}x\d{1,2}\b/i.test(t);
+    if (!isSingleEp) {
+      const sMatch = t.match(/\bs(\d{1,2})\b/i) || t.match(/\bseason\s*(\d{1,2})\b/i);
+      if (sMatch) {
+        season = parseInt(sMatch[1], 10);
+        isSeasonPack = true;
+      }
+    }
+  }
+
   return {
     resolution,
     source,
@@ -228,6 +247,9 @@ export function parseRelease(title, mediaType = 'movie') {
     group: parseReleaseGroup(title),
     isCam,
     musicFormat: null,
+    season,
+    isSeasonPack,
+    isComplete,
   };
 }
 

@@ -461,9 +461,9 @@ export default function Discover() {
       setModalAction('details');
     };
 
-    const poster = isInLibrary
+    const poster = tmdbId
       ? (posterUrl(displayType === 'movie' ? 'movies' : 'shows', tmdbId, media.poster_path) || (media.poster_path ? (media.poster_path.startsWith('http') ? media.poster_path : `https://image.tmdb.org/t/p/w500${media.poster_path}`) : null))
-      : (media.poster_path ? (media.poster_path.startsWith('http') ? media.poster_path : `https://image.tmdb.org/t/p/w500${media.poster_path}`) : (tmdbId ? posterUrl(displayType === 'movie' ? 'movies' : 'shows', tmdbId) : null));
+      : (media.poster_path ? (media.poster_path.startsWith('http') ? media.poster_path : `https://image.tmdb.org/t/p/w500${media.poster_path}`) : null);
 
     return (
       <div
@@ -583,21 +583,38 @@ export default function Discover() {
               onError={(e) => {
                 const target = e.currentTarget;
                 const attempts = parseInt(target.dataset.retryCount || '0', 10);
-                if (attempts < 2 && isInLibrary) {
+
+                // Fallback 1: If current src is our local proxy, try direct TMDB CDN
+                if (!target.dataset.triedCdn && media.poster_path) {
+                  target.dataset.triedCdn = 'true';
+                  target.src = media.poster_path.startsWith('http') 
+                    ? media.poster_path 
+                    : `https://image.tmdb.org/t/p/w500${media.poster_path}`;
+                  return;
+                }
+
+                // Fallback 2: Try smaller TMDB CDN size (w342)
+                if (!target.dataset.triedSmall && media.poster_path) {
+                  target.dataset.triedSmall = 'true';
+                  target.src = media.poster_path.startsWith('http') 
+                    ? media.poster_path 
+                    : `https://image.tmdb.org/t/p/w342${media.poster_path}`;
+                  return;
+                }
+
+                // Fallback 3: Retry local proxy with cache-buster
+                if (attempts < 2 && tmdbId) {
                   target.dataset.retryCount = String(attempts + 1);
                   setTimeout(() => {
                     const base = posterUrl(displayType === 'movie' ? 'movies' : 'shows', tmdbId, media.poster_path);
-                    target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                    if (base) {
+                      target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                    }
                   }, 500);
-                } else if (media.poster_path && !target.dataset.fallback) {
-                  target.dataset.fallback = 'true';
-                  target.src = media.poster_path.startsWith('http') ? media.poster_path : `https://image.tmdb.org/t/p/w500${media.poster_path}`;
-                } else if (media.poster_path && !target.dataset.fallbackSmall) {
-                  target.dataset.fallbackSmall = 'true';
-                  target.src = media.poster_path.startsWith('http') ? media.poster_path : `https://image.tmdb.org/t/p/w342${media.poster_path}`;
-                } else {
-                  target.style.display = 'none';
+                  return;
                 }
+
+                target.style.display = 'none';
               }}
               className="w-full h-full object-cover relative z-10"
             />

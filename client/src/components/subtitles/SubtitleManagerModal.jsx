@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { 
   Languages, Download, Trash2, Edit3, Sparkles, 
   Search, X, Loader2, CheckCircle2, AlertTriangle, XCircle,
-  Wrench, Undo2, Tag
+  Wrench, Undo2, Tag, RefreshCw
 } from 'lucide-react';
 import ModalShell from '../shared/ModalShell';
 import api from '../../lib/api';
@@ -24,6 +24,7 @@ export default function SubtitleManagerModal({
   const [loading, setLoading] = useState(true);
   const [deletingFile, setDeletingFile] = useState(null);
   const [verifyingSync, setVerifyingSync] = useState(false);
+  const [rescanning, setRescanning] = useState(false);
   const [repairingFile, setRepairingFile] = useState(null);
 
   // Modals state
@@ -73,8 +74,39 @@ export default function SubtitleManagerModal({
     }
   };
 
-  const handleDownload = (filename) => {
-    window.open(`/api/library/subtitles/download/${mediaType}/${mediaId}/${encodeURIComponent(filename)}`, '_blank');
+  const handleDownload = async (filename) => {
+    try {
+      const res = await api.get(
+        `/library/subtitles/download/${mediaType}/${mediaId}/${encodeURIComponent(filename)}`,
+        { responseType: 'blob' }
+      );
+      const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to download subtitle file', 'error');
+    }
+  };
+
+  const handleRescan = async () => {
+    setRescanning(true);
+    try {
+      const res = await api.post(`/library/subtitles/rescan/${mediaType}/${mediaId}`);
+      if (res.data?.status === 'success') {
+        customAlert(res.data.message || 'Subtitle rescan complete', 'success');
+        await fetchTracks();
+        if (onRefresh) onRefresh();
+      }
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to rescan subtitles', 'error');
+    } finally {
+      setRescanning(false);
+    }
   };
 
   const handleVerifySync = async () => {
@@ -106,7 +138,7 @@ export default function SubtitleManagerModal({
         mediaType,
         mediaId,
         filename: track.filename,
-        offset: track.syncOffset
+        offsetSeconds: track.syncOffset
       });
       if (res.data?.status === 'success') {
         const v = res.data.data?.verification;
@@ -282,6 +314,15 @@ export default function SubtitleManagerModal({
 
             <div className="flex items-center gap-2">
               <button
+                onClick={handleRescan}
+                disabled={rescanning || loading}
+                className="px-3 py-1.5 text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                title="Rescan subtitle files on disk"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${rescanning ? 'animate-spin' : ''}`} />
+                Rescan
+              </button>
+              <button
                 onClick={handleVerifySync}
                 disabled={verifyingSync || loading || tracks.length === 0}
                 className="px-3 py-1.5 text-xs font-medium bg-slate-800 text-slate-200 border border-slate-700 rounded-lg hover:bg-slate-700 transition-colors flex items-center gap-1.5 disabled:opacity-50"
@@ -403,10 +444,16 @@ export default function SubtitleManagerModal({
                             )}
                           </div>
 
-                          <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1">
+                          <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1 flex-wrap">
                             <span>{langFull}</span>
                             <span>•</span>
                             <span>{track.format?.toUpperCase()}</span>
+                            {track.provider && (
+                              <>
+                                <span>•</span>
+                                <span className="text-cyan-400/80">{track.provider}</span>
+                              </>
+                            )}
                             <span>•</span>
                             <span>{formatSize(track.fileSize)}</span>
                             {track.cueCount > 0 && (
@@ -424,6 +471,9 @@ export default function SubtitleManagerModal({
                               </>
                             ) : null}
                           </div>
+                          {track.syncDetails?.message && track.syncStatus && track.syncStatus !== 'in_sync' && track.syncStatus !== 'unknown' && (
+                            <p className="text-[11px] text-amber-400/90 mt-1">{track.syncDetails.message}</p>
+                          )}
                         </div>
                       </div>
 
@@ -489,9 +539,10 @@ export default function SubtitleManagerModal({
                           </button>
                         )}
                         <button
-                          onClick={() => setEditorModalFile(track.filename)}
-                          className="p-2 text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 rounded-lg transition-colors"
-                          title="Preview & Edit Subtitle"
+                          onClick={() => !track.isBitmap && setEditorModalFile(track.filename)}
+                          disabled={track.isBitmap}
+                          className="p-2 text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 rounded-lg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          title={track.isBitmap ? 'Bitmap subtitles (.sup, .idx) cannot be edited as text' : 'Preview & Edit Subtitle'}
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>

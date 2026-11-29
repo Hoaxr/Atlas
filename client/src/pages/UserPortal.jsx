@@ -309,10 +309,17 @@ export default function UserPortal() {
         <div className="aspect-[2/3] relative bg-slate-800">
           {item.poster_path ? (
             <img 
-              src={tmdbImgUrl(item.poster_path)} 
+              src={tmdbId ? posterUrl(isMovie ? 'movies' : 'shows', tmdbId, item.poster_path) : tmdbImgUrl(item.poster_path)} 
               alt={title}
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
               loading="lazy"
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.dataset.triedCdn && item.poster_path) {
+                  target.dataset.triedCdn = 'true';
+                  target.src = tmdbImgUrl(item.poster_path);
+                }
+              }}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-slate-500 text-center p-4">No Image</div>

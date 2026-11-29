@@ -547,7 +547,6 @@ router.post('/:id/download-subs', async (req, res, _next) => {
     const parsedPath = path.parse(movie.file_path);
     const cleanBaseName = parsedPath.name.replace(/\.+$/, '');
     const safeLangCode = (String(langCode || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')) || 'en';
-    const subPath = path.join(parsedPath.dir, `${cleanBaseName}.${safeLangCode}.srt`);
 
     // If an OpenSubtitles fileId is provided, download by file ID
     if ((provider === 'OpenSubtitles' || !provider) && fileId) {
@@ -564,13 +563,18 @@ router.post('/:id/download-subs', async (req, res, _next) => {
           return res.status(422).json({ status: 'error', message: 'OpenSubtitles did not return a valid download link' });
         }
         const srtRes = await axios.get(downloadRes.data.link, { responseType: 'arraybuffer', headers: { 'User-Agent': 'Atlas/1.0' }, timeout: 30000 });
+        const { validateSubtitleContent } = require('../../services/subtitles/parser');
         const cleanContent = decodeSubtitleBuffer(Buffer.from(srtRes.data));
-        if (!cleanContent || cleanContent.length < 10) {
-          return res.status(422).json({ status: 'error', message: 'Downloaded subtitle file is empty or invalid' });
+        const validation = validateSubtitleContent(cleanContent);
+        if (!validation.valid) {
+          return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
         }
-        await fsp.writeFile(subPath, cleanContent);
+        const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
+        subtitleService.writeFileAtomic(finalPath, cleanContent);
+        subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'OpenSubtitles', content: cleanContent, cueCount: validation.cueCount });
         clearDirCache(parsedPath.dir);
         await syncMovieSubtitles(movie.id, movie.file_path);
+        subtitleService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
         return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle via OpenSubtitles` });
       } catch (osErr) {
         const osMsg = osErr.response?.data?.message || osErr.message || 'OpenSubtitles download failed';
@@ -590,28 +594,38 @@ router.post('/:id/download-subs', async (req, res, _next) => {
       if (dlRes.status !== 200) {
         return res.status(dlRes.status || 502).json({ status: 'error', message: `SubSource download failed (HTTP ${dlRes.status})` });
       }
+      const { validateSubtitleContent } = require('../../services/subtitles/parser');
       const cleanContent = decodeSubtitleBuffer(Buffer.from(dlRes.data));
-      if (!cleanContent || cleanContent.length < 10) {
-        return res.status(422).json({ status: 'error', message: 'Downloaded subtitle file is empty or invalid' });
+      const validation = validateSubtitleContent(cleanContent);
+      if (!validation.valid) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      await fsp.writeFile(subPath, cleanContent);
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
+      subtitleService.writeFileAtomic(finalPath, cleanContent);
+      subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'SubSource', content: cleanContent, cueCount: validation.cueCount });
       clearDirCache(parsedPath.dir);
       await syncMovieSubtitles(movie.id, movie.file_path);
+      subtitleService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
       return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle via SubSource` });
     }
 
     // If a direct URL is provided, download from there
     if (url) {
       const { validateSafeExternalUrl } = require('../../services/imageService');
+      const { validateSubtitleContent } = require('../../services/subtitles/parser');
       await validateSafeExternalUrl(url);
       const srtRes = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
       const cleanContent = decodeSubtitleBuffer(Buffer.from(srtRes.data));
-      if (!cleanContent || cleanContent.length < 10) {
-        return res.status(422).json({ status: 'error', message: 'Downloaded subtitle file is empty or invalid' });
+      const validation = validateSubtitleContent(cleanContent);
+      if (!validation.valid) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      await fsp.writeFile(subPath, cleanContent);
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
+      subtitleService.writeFileAtomic(finalPath, cleanContent);
+      subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: provider || 'SubDL', content: cleanContent, cueCount: validation.cueCount });
       clearDirCache(parsedPath.dir);
       await syncMovieSubtitles(movie.id, movie.file_path);
+      subtitleService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
       return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle from URL` });
     }
 

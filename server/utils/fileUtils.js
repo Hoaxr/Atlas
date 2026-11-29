@@ -21,8 +21,13 @@ const AUDIO_EXTENSIONS = new Set([
  * Unified set of recognised subtitle file extensions.
  */
 const SUBTITLE_EXTENSIONS = new Set([
-  '.srt', '.sub', '.vtt', '.ass', '.ssa', '.smi', '.idx',
+  '.srt', '.sub', '.vtt', '.ass', '.ssa', '.smi', '.idx', '.sup', '.ttml', '.dfxp', '.xml',
 ]);
+
+const BITMAP_SUBTITLE_EXTENSIONS = new Set(['.sup', '.idx']);
+
+const isBitmapSubtitleExt = (filename) =>
+  BITMAP_SUBTITLE_EXTENSIONS.has(path.extname(filename || '').toLowerCase());
 
 /**
  * Dangerous executable file extensions (.exe, .bat, scripts, binaries) that must never be treated as media.
@@ -275,10 +280,12 @@ module.exports = {
   VIDEO_EXTENSIONS,
   AUDIO_EXTENSIONS,
   SUBTITLE_EXTENSIONS,
+  BITMAP_SUBTITLE_EXTENSIONS,
   DANGEROUS_EXTENSIONS,
   isVideoFile,
   isAudioFile,
   isSubtitleFile,
+  isBitmapSubtitleExt,
   isDangerousFile,
   findDangerousFiles,
   deleteFolderRecursive,

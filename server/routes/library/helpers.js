@@ -4,14 +4,14 @@ const { LANG_TO_CODE } = require('../../utils/constants');
 // circular dependency: helpers → aiTranslationWorker → helpers (for LANG_CODE).
 
 
-const SUBTITLE_EXTS = ['.srt', '.sub', '.vtt', '.ass', '.ssa', '.smi', '.idx'];
+const { SUBTITLE_EXTENSIONS } = require('../../utils/fileUtils');
 
 const getSubtitlesInDir = async (dir, fsp, pathLib) => {
   try {
     const items = await fsp.readdir(dir);
     return items.filter(item => {
       const ext = pathLib.extname(item).toLowerCase();
-      return SUBTITLE_EXTS.includes(ext);
+      return SUBTITLE_EXTENSIONS.has(ext);
     });
   } catch {
     return [];
