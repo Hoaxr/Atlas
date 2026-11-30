@@ -31,6 +31,7 @@ export default function Discover() {
   const [trendingResults, setTrendingResults] = useState([]);
   const [recentResults, setRecentResults] = useState([]);
   const [recommendedResults, setRecommendedResults] = useState([]);
+  const [refreshingRecommended, setRefreshingRecommended] = useState(false);
   const [upcomingResults, setUpcomingResults] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
@@ -321,6 +322,26 @@ export default function Discover() {
       }
     }
   };
+
+  const handleRefreshRecommended = useCallback(async () => {
+    if (refreshingRecommended) return;
+    setRefreshingRecommended(true);
+    try {
+      const recEnd = mode === 'movies' ? '/tmdb/recommended/movies' : '/tmdb/recommended/shows';
+      const res = await api.get(recEnd);
+      if (res.data?.status === 'success') {
+        const next = res.data.data || [];
+        setRecommendedResults(next);
+        if (cacheRef.current[mode]) {
+          cacheRef.current[mode].recommended = next;
+        }
+      }
+    } catch {
+      // ignore refresh error
+    } finally {
+      setRefreshingRecommended(false);
+    }
+  }, [mode, refreshingRecommended]);
 
   const executeSearch = async (searchQuery) => {
     if (!searchQuery) return;
@@ -1000,7 +1021,16 @@ export default function Discover() {
                 renderMediaCard={(item, isTrending, isGrid) => renderMediaCard(item, isTrending, isGrid, true)}
               />
             )}
-            {visibleRows.recommended && <MediaRow title="Recommended For You" items={recommendedResults} badgeText="Powered by TMDB" renderMediaCard={renderMediaCard} />}
+            {visibleRows.recommended && (
+              <MediaRow
+                title="Recommended For You"
+                items={recommendedResults}
+                badgeText="Powered by TMDB"
+                renderMediaCard={renderMediaCard}
+                onRefresh={handleRefreshRecommended}
+                isRefreshing={refreshingRecommended}
+              />
+            )}
           </div>
         </div>
       )}

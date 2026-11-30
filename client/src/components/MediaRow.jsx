@@ -1,7 +1,7 @@
 import { useRef, useEffect } from 'react';
-import { ChevronRight, ChevronLeft } from 'lucide-react';
+import { ChevronRight, ChevronLeft, RefreshCw } from 'lucide-react';
 
-export default function MediaRow({ title, items, badgeText, isTrending = false, renderMediaCard }) {
+export default function MediaRow({ title, items, badgeText, isTrending = false, renderMediaCard, onRefresh, isRefreshing = false }) {
   const scrollContainerRef = useRef(null);
   const firstIdRef = useRef(null);
 
@@ -33,6 +33,18 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
             <span className="hidden sm:inline-flex items-center text-[11px] font-medium text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full">
               {badgeText}
             </span>
+          )}
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={isRefreshing}
+              className="w-7 h-7 rounded-full flex items-center justify-center bg-[#101e31] hover:bg-[#16273f] text-sky-400 hover:text-sky-300 transition-colors border border-[#1c2d46] hover:border-sky-500/40 shadow-sm cursor-pointer disabled:opacity-50"
+              title="Refresh"
+              aria-label={`Refresh ${title}`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
+            </button>
           )}
         </h2>
         <div className="flex items-center gap-2">
