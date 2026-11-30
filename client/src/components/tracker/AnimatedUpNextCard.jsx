@@ -130,7 +130,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
             : { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }
       }
       transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
-      className={`w-48 sm:w-72 md:w-80 shrink-0 snap-start bg-slate-800/60 border rounded-xl sm:rounded-2xl overflow-hidden transition-all duration-500 flex flex-col group relative ${isCompleted
+      className={`w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-slate-800/60 border rounded-xl overflow-hidden transition-all duration-500 flex flex-col group relative ${isCompleted
         ? 'border-cyan-500/40 ring-1 ring-cyan-500/20 shadow-lg shadow-cyan-500/10'
         : 'border-slate-700/50 shadow-xl hover:border-cyan-500/40 hover:-translate-y-1'
         }`}
@@ -160,7 +160,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
             handleTitleClick();
           }
         }}
-        className="relative h-28 sm:h-36 md:h-40 bg-slate-900 overflow-hidden z-10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+        className="relative h-24 sm:h-28 md:h-32 bg-slate-900 overflow-hidden z-10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
       >
         {imgSrc && !imgError ? (
           <img
@@ -188,7 +188,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
         />
 
         {/* SEASON / EPISODE OR MOVIE BADGE */}
-        <span className="absolute top-2 left-2 sm:top-3 sm:left-3 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-cyan-600/80 text-white backdrop-blur-md shadow">
+        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-cyan-600/80 text-white backdrop-blur-md shadow">
           {isEpisode ? `S${item.season_number} E${item.episode_number}` : 'Movie'}
         </span>
 
@@ -198,20 +198,29 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
             onClick={handleDismiss}
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
-            className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 p-1 sm:p-1.5 rounded-full bg-slate-900/80 hover:bg-rose-500 text-slate-300 hover:text-white border border-white/10 backdrop-blur-md transition-all duration-200 shadow-md opacity-80 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+            className="absolute top-2 right-2 z-20 p-1 rounded-full bg-slate-900/80 hover:bg-rose-500 text-slate-300 hover:text-white border border-white/10 backdrop-blur-md transition-all duration-200 shadow-md opacity-80 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
             title="Remove from Continue Watching"
             aria-label="Remove from Continue Watching"
           >
-            <X className="w-3 h-3 sm:w-3.5 sm:h-3.5 stroke-[2.5]" />
+            <X className="w-3 h-3 stroke-[2.5]" />
           </motion.button>
         )}
 
-        {/* RUNTIME PILL (bottom-left of poster) */}
-        {item.runtime && (
-          <span className="absolute bottom-4 sm:bottom-6 left-2 sm:left-3 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-black/70 text-white backdrop-blur-sm">
-            {formatRuntime(item.runtime)}
-          </span>
-        )}
+        {/* BOTTOM-LEFT POSTER PILLS (episodes/progress + runtime) */}
+        <div className="absolute bottom-2 left-2 z-20 flex items-center gap-1 flex-wrap max-w-[calc(100%-3rem)]">
+          {!isCompleted && (
+            <span className="px-1.5 sm:px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold text-white bg-cyan-600/85 backdrop-blur-md shadow whitespace-nowrap">
+              {isEpisode
+                ? `${item.episodes_left || 1} left${item.total_time_left ? ` · ${formatRuntime(item.total_time_left)}` : ''}`
+                : item.watch_progress !== null && item.watch_progress !== undefined ? `${item.watch_progress}%` : 'In Progress'}
+            </span>
+          )}
+          {item.runtime && (
+            <span className="px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-semibold bg-black/70 text-white backdrop-blur-sm whitespace-nowrap">
+              {formatRuntime(item.runtime)}
+            </span>
+          )}
+        </div>
 
         {/* POSTER PROGRESS BAR — thin bar at very bottom of poster image */}
         <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-white/20 z-20">
@@ -224,7 +233,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
         </div>
 
         {/* ── SATISFYING CHECKMARK BUTTON & CELEBRATION EFFECTS ── */}
-        <div className="absolute bottom-2 sm:bottom-3 right-2 sm:right-3 z-20 flex items-center justify-center">
+        <div className="absolute bottom-2 right-2 z-20 flex items-center justify-center">
 
           {/* RIPPLE EFFECT */}
           <AnimatePresence>
@@ -269,7 +278,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
                 : {}
             }
             transition={{ type: 'spring', stiffness: 400, damping: 17 }}
-            className={`p-1.5 sm:p-2 rounded-lg sm:rounded-xl backdrop-blur-md transition-colors duration-300 shadow-lg cursor-pointer flex items-center gap-1.5 ${isCompleted
+            className={`p-1.5 rounded-lg backdrop-blur-md transition-colors duration-300 shadow-lg cursor-pointer flex items-center gap-1.5 ${isCompleted
               ? 'bg-emerald-500 text-white border-emerald-400'
               : 'bg-slate-900/80 text-slate-300 hover:bg-emerald-500 hover:text-white border border-white/10 hover:border-emerald-400'
               }`}
@@ -291,24 +300,15 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
       </div>
 
       {/* CARD CONTENT */}
-      <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between space-y-1.5 sm:space-y-3 z-10">
+      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between space-y-2 z-10">
         <div>
-          <div className="flex items-start justify-between gap-1.5 sm:gap-2">
-            <h3
-              onClick={handleTitleClick}
-              className="font-bold text-slate-100 text-xs sm:text-base md:text-lg truncate group-hover:text-cyan-400 transition-colors cursor-pointer min-w-0"
-            >
-              {isEpisode ? item.show_title : item.title}
-            </h3>
-            {!isCompleted && (
-              <span className="text-[9px] sm:text-[11px] font-semibold text-white bg-cyan-600/80 px-1.5 sm:px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
-                {isEpisode
-                  ? `${item.episodes_left || 1} left${item.total_time_left ? ` · ${formatRuntime(item.total_time_left)}` : ''}`
-                  : item.watch_progress !== null && item.watch_progress !== undefined ? `${item.watch_progress}%` : 'In Progress'}
-              </span>
-            )}
-          </div>
-          <p className="text-[10px] sm:text-xs text-slate-400 truncate mt-0.5">
+          <h3
+            onClick={handleTitleClick}
+            className="font-bold text-slate-100 text-xs sm:text-sm md:text-base truncate group-hover:text-cyan-400 transition-colors cursor-pointer"
+          >
+            {isEpisode ? item.show_title : item.title}
+          </h3>
+          <p className="text-[10px] sm:text-[11px] text-slate-400 truncate mt-0.5">
             {isEpisode
               ? item.episode_title || `Episode ${item.episode_number}`
               : item.runtime
@@ -319,7 +319,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
 
         {/* PROGRESS BAR */}
         <div className="space-y-1">
-          <div className="w-full h-4 sm:h-6 bg-white/10 rounded-full overflow-hidden relative">
+          <div className="w-full h-4 sm:h-[18px] bg-white/10 rounded-full overflow-hidden relative">
             <motion.div
               className={`h-full rounded-full absolute left-0 top-0 ${isCompleted ? 'bg-emerald-400' : 'bg-cyan-400'}`}
               initial={false}
@@ -332,7 +332,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
               }}
               transition={{ duration: 0.5, ease: 'easeOut' }}
             />
-            <div className="absolute inset-0 flex items-center justify-center px-1.5 sm:px-2 z-10">
+            <div className="absolute inset-0 flex items-center justify-center px-1.5 z-10">
               <AnimatePresence mode="wait">
                 {isCompleted ? (
                   <motion.span
@@ -341,7 +341,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.25 }}
-                    className="text-[9px] sm:text-[11px] font-bold text-white drop-shadow-md"
+                    className="text-[9px] sm:text-[10px] font-bold text-white drop-shadow-md"
                   >
                     Watched ✓
                   </motion.span>
@@ -352,7 +352,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.25 }}
-                    className="text-[9px] sm:text-[11px] font-bold text-white drop-shadow-md tracking-wider"
+                    className="text-[9px] sm:text-[10px] font-bold text-white drop-shadow-md tracking-wider"
                   >
                     {item.watched_episodes ?? Math.max(0, item.total_episodes - (item.episodes_left || 0))} / {item.total_episodes}
                   </motion.span>

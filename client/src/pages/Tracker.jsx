@@ -7,7 +7,7 @@ import useWebSocket from '../lib/useWebSocket';
 import toast from 'react-hot-toast';
 import { 
   Clock, Film, Tv, Play, Pause, ChevronRight, ChevronLeft, Trash2, Undo2, 
-  Calendar, CheckCircle2, TrendingUp, Zap, Sparkles
+  Calendar, CheckCircle2, TrendingUp, Zap, UserX
 } from 'lucide-react';
 import { tmdbImgUrl } from '../lib/posterUrl';
 import { formatRuntime } from '../lib/format';
@@ -87,96 +87,91 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
   const hdr = item.movie_hdr || item.ep_hdr;
 
   return (
-    <div className="relative group flex items-center gap-2 sm:gap-4 my-2 sm:my-2.5 w-full">
-      {/* Timeline Node Point */}
-      <div className="relative z-10 flex flex-col items-center shrink-0">
-        <div className="w-2.5 h-2.5 rounded-full bg-slate-950 border-2 border-cyan-400 group-hover:scale-110 transition-all duration-200" />
+    <div className="relative group p-3 rounded-2xl glass-panel border border-white/10 hover:border-cyan-500/30 transition-all duration-200 flex gap-3 items-center">
+      {/* Poster */}
+      <div
+        onClick={handleTitleClick}
+        className="relative w-12 h-16 sm:w-14 sm:h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 cursor-pointer border border-white/10 group/poster"
+      >
+        {poster && !imgError ? (
+          <img
+            src={poster.startsWith('/api') ? poster : tmdbImgUrl(poster, 'w200')}
+            alt={title}
+            loading="lazy"
+            decoding="async"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-cover group-hover/poster:scale-105 transition-transform duration-300"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-slate-600">
+            {isMovie ? <Film className="w-5 h-5" /> : <Tv className="w-5 h-5" />}
+          </div>
+        )}
       </div>
 
-      {/* Timeline Card */}
-      <div className="relative z-10 flex-1 p-2.5 sm:p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-slate-700 hover:bg-slate-900/90 transition-all duration-200 flex gap-2.5 sm:gap-4 items-center">
-        {/* Poster */}
-        <div 
+      {/* Card Body */}
+      <div className="flex-1 min-w-0 space-y-1">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md border ${
+            isMovie
+              ? 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20'
+              : 'text-purple-400 bg-purple-500/10 border-purple-500/20'
+          }`}>
+            {isMovie ? 'Movie' : 'Episode'}
+          </span>
+          {quality && (
+            <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md bg-[#101e31] text-slate-300 border border-[#1c2d46]">
+              {quality}
+            </span>
+          )}
+          {hdr && (
+            <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              {hdr}
+            </span>
+          )}
+        </div>
+
+        <h3
           onClick={handleTitleClick}
-          className="relative w-12 h-16 sm:w-14 sm:h-20 bg-slate-950 rounded-lg overflow-hidden shrink-0 cursor-pointer border border-slate-800 group/poster"
+          className="text-slate-100 font-semibold text-xs sm:text-sm truncate cursor-pointer hover:text-cyan-400 transition-colors leading-tight"
+          title={title}
         >
-          {poster && !imgError ? (
-            <img 
-              src={poster.startsWith('/api') ? poster : tmdbImgUrl(poster, 'w200')} 
-              alt={title} 
-              loading="lazy"
-              decoding="async"
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover group-hover/poster:scale-105 transition-transform duration-300" 
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-slate-600">
-              {isMovie ? <Film className="w-5 h-5" /> : <Tv className="w-5 h-5" />}
-            </div>
-          )}
-        </div>
+          {title}
+        </h3>
 
-        {/* Card Body */}
-        <div className="flex-1 min-w-0 space-y-1">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-300 border border-slate-700/60">
-              {isMovie ? 'Movie' : 'Episode'}
-            </span>
-            {quality && (
-              <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md bg-slate-950 text-slate-400 border border-slate-800">
-                {quality}
-              </span>
-            )}
-            {hdr && (
-              <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                {hdr}
-              </span>
-            )}
-          </div>
-
-          <h3 
-            onClick={handleTitleClick}
-            className="text-slate-200 font-semibold text-xs sm:text-sm line-clamp-2 cursor-pointer hover:text-cyan-400 transition-colors leading-tight"
-          >
-            {title}
-          </h3>
-
+        <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
           {!isMovie && (item.season_number !== null && item.season_number !== undefined || item.episode_number !== null && item.episode_number !== undefined) && (
-            <p className="text-[10px] sm:text-xs text-slate-400 font-mono truncate">
-              S{String(item.season_number || 1).padStart(2, '0')} E{String(item.episode_number || 1).padStart(2, '0')}
-            </p>
+            <span>S{String(item.season_number || 1).padStart(2, '0')} E{String(item.episode_number || 1).padStart(2, '0')}</span>
+          )}
+          {runtimeMin && (
+            <span className="text-slate-500">{formatRuntime(runtimeMin)}</span>
           )}
         </div>
+      </div>
 
-        {/* Right-side metadata & actions */}
-        <div className="shrink-0 flex flex-col items-end justify-between self-stretch gap-1.5 ml-1.5 sm:ml-3">
-          <div className="flex items-center gap-1.5">
-            {runtimeMin && (
-              <span className="text-slate-500 font-mono text-[10px] sm:text-xs">{formatRuntime(runtimeMin)}</span>
-            )}
-            <span className="flex items-center gap-1 text-emerald-400 font-semibold text-xs" title="Watched">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            </span>
-          </div>
+      {/* Right-side status & actions */}
+      <div className="shrink-0 flex flex-col items-end justify-between self-stretch gap-1.5">
+        <span className="flex items-center gap-1 text-emerald-400 font-semibold text-xs" title="Watched">
+          <CheckCircle2 className="w-4 h-4" />
+        </span>
 
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => handleMarkUnwatched(item)}
-              className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-amber-300 border border-slate-800 transition-all"
-              title="Mark unwatched"
-              aria-label="Mark unwatched"
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={() => handleDeleteHistory(item.history_id)}
-              className="p-1.5 rounded-lg bg-slate-800/60 hover:bg-slate-800 text-slate-400 hover:text-rose-400 border border-slate-800 transition-all"
-              title="Remove from history"
-              aria-label="Remove from history"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => handleMarkUnwatched(item)}
+            className="p-1.5 rounded-lg bg-[#101e31] hover:bg-amber-500/10 text-slate-400 hover:text-amber-300 border border-[#1c2d46] hover:border-amber-500/30 transition-all cursor-pointer"
+            title="Mark unwatched"
+            aria-label="Mark unwatched"
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => handleDeleteHistory(item.history_id)}
+            className="p-1.5 rounded-lg bg-[#101e31] hover:bg-rose-500/10 text-slate-400 hover:text-rose-400 border border-[#1c2d46] hover:border-rose-500/30 transition-all cursor-pointer"
+            title="Remove from history"
+            aria-label="Remove from history"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
     </div>
@@ -423,23 +418,23 @@ const Tracker = () => {
       <StickyBar visible={stickyVisible} />
       
       {/* ── HERO HEADER ── */}
-      <div ref={headerRef} className="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900/70 backdrop-blur-sm p-5 sm:p-6 md:p-8">
+      <div ref={headerRef} className="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900/70 backdrop-blur-sm p-4 sm:p-5">
         {(activeWatching?.poster || currently?.backdrop) && (
           <div className="absolute inset-0 z-0 opacity-15 filter blur-3xl scale-110 pointer-events-none">
             <img src={tmdbImgUrl(activeWatching?.poster || currently?.backdrop, 'w1280')} alt="" className="w-full h-full object-cover" />
           </div>
         )}
         
-        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-100 tracking-tight flex items-center gap-2.5">
-              <TrendingUp className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400" /> Watch Tracker
+        <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div className="space-y-1 max-w-2xl">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-400" /> Watch Tracker
             </h1>
-            <div className="space-y-1">
-              <p className="text-slate-300 text-sm sm:text-base font-medium">
+            <div className="space-y-0.5">
+              <p className="text-slate-300 text-xs sm:text-sm font-medium">
                 You've watched <span className="text-cyan-400 font-semibold">{stats?.total_days || '0'} days</span> ({stats?.total_hours || '0'} hours) of content
               </p>
-              <p className="text-slate-400 text-xs font-medium">
+              <p className="text-slate-400 text-[11px] font-medium">
                 {stats?.movies?.count ? `${stats.movies.count.toLocaleString()} movies` : ''}{stats?.episodes?.count ? ` · ${stats.episodes.count.toLocaleString()} episodes` : ''}{stats?.shows?.count ? ` · ${stats.shows.count.toLocaleString()} shows` : ''}{stats?.finished_seasons ? ` · ${stats.finished_seasons} seasons` : ''}
               </p>
             </div>
@@ -447,10 +442,10 @@ const Tracker = () => {
 
           {/* Active Now Watching Panel or Latest Watch Panel */}
           {activeWatching ? (
-            <div className="w-full lg:w-[430px] p-4 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-2xl shadow-black/50 flex items-center gap-4 group relative overflow-hidden transition-all duration-300">
+            <div className="w-full lg:w-[340px] p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-xl shadow-black/40 flex items-center gap-3 group relative overflow-hidden transition-all duration-300">
               {/* Ambient radial glow */}
               <div 
-                className={`absolute -right-10 -top-10 w-44 h-44 rounded-full blur-3xl pointer-events-none transition-opacity duration-500 opacity-40 group-hover:opacity-70 ${
+                className={`absolute -right-10 -top-10 w-36 h-36 rounded-full blur-3xl pointer-events-none transition-opacity duration-500 opacity-40 group-hover:opacity-70 ${
                   activeWatching.state === 'paused' ? 'bg-amber-500/15' : 'bg-cyan-500/20'
                 }`} 
               />
@@ -463,7 +458,7 @@ const Tracker = () => {
                   else if (!isMovie && activeWatching.media_id) navigate(`/shows/${activeWatching.media_id}`);
                   else if (activeWatching.tmdb_id) navigate(`/${isMovie ? 'movies' : 'shows'}/${activeWatching.tmdb_id}`);
                 }}
-                className="w-16 sm:w-20 aspect-[2/3] rounded-xl overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-lg shadow-black/70 cursor-pointer relative group/poster"
+                className="w-11 sm:w-12 aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
               >
                 <div className="absolute inset-0 flex items-center justify-center text-cyan-400 bg-slate-900">
                   <Tv className="w-6 h-6" />
@@ -485,9 +480,9 @@ const Tracker = () => {
                 </div>
               </div>
 
-              <div className="flex-1 min-w-0 space-y-1.5 z-10">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className={`text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full flex items-center gap-1.5 border backdrop-blur-xs shadow-xs ${
+              <div className="flex-1 min-w-0 space-y-1 z-10">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className={`text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full flex items-center gap-1 border backdrop-blur-xs shadow-xs ${
                     activeWatching.state === 'paused'
                       ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
                       : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
@@ -521,7 +516,7 @@ const Tracker = () => {
                     else if (!isMovie && activeWatching.media_id) navigate(`/shows/${activeWatching.media_id}`);
                     else if (activeWatching.tmdb_id) navigate(`/${isMovie ? 'movies' : 'shows'}/${activeWatching.tmdb_id}`);
                   }}
-                  className="text-slate-100 font-bold text-sm sm:text-base line-clamp-1 group-hover:text-cyan-300 transition-colors cursor-pointer leading-snug tracking-tight"
+                  className="text-slate-100 font-bold text-xs sm:text-sm line-clamp-1 group-hover:text-cyan-300 transition-colors cursor-pointer leading-snug tracking-tight"
                   title={activeWatching.title}
                 >
                   {activeWatching.title}
@@ -558,7 +553,7 @@ const Tracker = () => {
               </div>
             </div>
           ) : currently ? (
-            <div className="w-full lg:w-[420px] p-4 rounded-2xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-2xl shadow-black/50 flex items-center gap-4 group relative overflow-hidden transition-all duration-300">
+            <div className="w-full lg:w-[340px] p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-xl shadow-black/40 flex items-center gap-3 group relative overflow-hidden transition-all duration-300">
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none" />
               <div 
                 onClick={() => {
@@ -567,10 +562,10 @@ const Tracker = () => {
                   else if (!isMovie && currently.show_id) navigate(`/shows/${currently.show_id}`);
                   else if (currently.tmdb_id) navigate(`/${isMovie ? 'movies' : 'shows'}/${currently.tmdb_id}`);
                 }}
-                className="w-16 sm:w-20 aspect-[2/3] rounded-xl overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-lg shadow-black/70 cursor-pointer relative group/poster"
+                className="w-11 sm:w-12 aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
               >
                 <div className="absolute inset-0 flex items-center justify-center text-slate-600 bg-slate-900">
-                  <Tv className="w-6 h-6" />
+                  <Tv className="w-5 h-5" />
                 </div>
                 {currently.poster && (
                   <img 
@@ -581,9 +576,9 @@ const Tracker = () => {
                   />
                 )}
               </div>
-              <div className="flex-1 min-w-0 space-y-1.5">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-emerald-300 bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/25 inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Latest Watch
+              <div className="flex-1 min-w-0 space-y-1">
+                <span className="text-[9px] uppercase font-bold tracking-wider text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/25 inline-flex items-center gap-1">
+                  <CheckCircle2 className="w-2.5 h-2.5 text-emerald-400" /> Latest Watch
                 </span>
                 <h3 
                   onClick={() => {
@@ -592,25 +587,25 @@ const Tracker = () => {
                     else if (!isMovie && currently.show_id) navigate(`/shows/${currently.show_id}`);
                     else if (currently.tmdb_id) navigate(`/${isMovie ? 'movies' : 'shows'}/${currently.tmdb_id}`);
                   }}
-                  className="text-slate-100 font-bold text-sm sm:text-base truncate group-hover:text-cyan-300 transition-colors cursor-pointer leading-snug tracking-tight"
+                  className="text-slate-100 font-bold text-xs sm:text-sm truncate group-hover:text-cyan-300 transition-colors cursor-pointer leading-snug tracking-tight"
                   title={currently.title}
                 >
                   {currently.title}
                 </h3>
                 {currently.season && (
-                  <p className="text-xs text-slate-400 font-medium truncate">
+                  <p className="text-[11px] text-slate-400 font-medium truncate">
                     <span className="text-cyan-400 font-semibold">S{currently.season} E{currently.episode}</span>
                     {currently.episode_title ? ` · ${currently.episode_title}` : ''}
                   </p>
                 )}
-                <div className="pt-1 flex items-center gap-2">
-                  <div className="flex-1 h-1.5 sm:h-2 bg-slate-800/80 rounded-full overflow-hidden p-[0.5px] border border-white/5 shadow-inner">
+                <div className="pt-0.5 flex items-center gap-2">
+                  <div className="flex-1 h-1.5 bg-slate-800/80 rounded-full overflow-hidden p-[0.5px] border border-white/5 shadow-inner">
                     <div 
                       className="h-full bg-gradient-to-r from-cyan-500 to-sky-400 rounded-full shadow-[0_0_8px_rgba(6,182,212,0.4)]" 
                       style={{ width: `${currently.progress ?? 100}%` }}
                     />
                   </div>
-                  <span className="text-xs text-slate-400 font-medium shrink-0 flex items-center gap-1">
+                  <span className="text-[11px] text-slate-400 font-medium shrink-0 flex items-center gap-1">
                     <Clock className="w-3 h-3 text-slate-500" />
                     {formatRuntime(currently.runtime) || `${currently.runtime}m`}
                   </span>
@@ -688,8 +683,8 @@ const Tracker = () => {
       )}
 
       {/* ── WATCH ACTIVITY FEED ── */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 sm:p-6 backdrop-blur-sm">
-        <div className="flex justify-between items-center pb-3 border-b border-slate-800 mb-4 sm:mb-5">
+      <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
+        <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
           <div className="min-w-0 mr-2">
             <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
               <Clock className="w-4 h-4 text-cyan-400" /> Watch Activity Feed
@@ -699,56 +694,49 @@ const Tracker = () => {
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleCleanUntracked}
-              className="text-[11px] text-slate-400 hover:text-cyan-400 font-medium px-2 py-1 rounded-md bg-slate-800/60 hover:bg-slate-800 border border-slate-700/50 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="text-xs text-slate-300 hover:text-cyan-400 font-semibold px-3 py-1.5 rounded-xl bg-[#101e31] border border-[#1c2d46] hover:border-cyan-500/30 transition-colors flex items-center gap-1.5 cursor-pointer"
               title="Remove watch history and progress from other users"
             >
-              <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+              <UserX className="w-3.5 h-3.5 text-cyan-400" />
               <span className="hidden sm:inline">Clean Other Users</span>
             </button>
-            <span className="text-[11px] text-slate-400 font-mono bg-slate-950 px-2.5 py-1 rounded-md border border-slate-800 shrink-0">
+            <span className="text-[11px] text-slate-400 font-mono bg-[#101e31] px-2.5 py-1 rounded-full border border-[#1c2d46] shrink-0">
               {history.length} events
             </span>
           </div>
         </div>
 
-        {/* Vertical Timeline Container */}
-        <div className="relative pt-2">
-          <div className="absolute left-[5px] sm:left-[5.5px] top-2 bottom-4 w-px bg-slate-800 pointer-events-none z-0" />
+        <div className="space-y-6">
+          {Object.entries(groupedHistory).map(([groupTitle, groupData]) => {
+            if (!groupData?.items || groupData.items.length === 0) return null;
+            const { items, totalMinutes, moviesCount, episodesCount } = groupData;
 
-          <div className="space-y-6 relative z-10">
-            {Object.entries(groupedHistory).map(([groupTitle, groupData]) => {
-              if (!groupData?.items || groupData.items.length === 0) return null;
-              const { items, totalMinutes, moviesCount, episodesCount } = groupData;
-
-              return (
-                <div key={groupTitle} className="space-y-3">
-                  <div className="sticky top-4 z-30 flex items-center justify-start pl-4 sm:pl-7">
-                    <div className="px-3 py-1 rounded-md bg-slate-900 border border-slate-800 text-slate-200 backdrop-blur-md flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-                      <span className="font-semibold text-xs tracking-wide">{groupTitle}</span>
-                      <span className="text-[11px] text-slate-400 font-mono pl-2 border-l border-slate-800">
-                        {moviesCount > 0 && `${moviesCount} movie${moviesCount > 1 ? 's' : ''}`}
-                        {moviesCount > 0 && episodesCount > 0 && ' · '}
-                        {episodesCount > 0 && `${episodesCount} ep${episodesCount > 1 ? 's' : ''}`}
-                        {totalMinutes > 0 && ` (${formatRuntime(totalMinutes)})`}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    {items.map((item, idx) => (
-                      <TimelineHistoryCard
-                        key={item.history_id || idx}
-                        item={item}
-                        handleMarkUnwatched={handleMarkUnwatched}
-                        handleDeleteHistory={handleDeleteHistory}
-                      />
-                    ))}
-                  </div>
+            return (
+              <div key={groupTitle} className="space-y-3">
+                <div className="flex items-center gap-2 px-1">
+                  <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                  <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">{groupTitle}</span>
+                  <span className="text-[11px] font-semibold text-slate-400 bg-[#101e31] border border-[#1c2d46] px-2 py-0.5 rounded-full font-mono">
+                    {moviesCount > 0 && `${moviesCount} movie${moviesCount > 1 ? 's' : ''}`}
+                    {moviesCount > 0 && episodesCount > 0 && ' · '}
+                    {episodesCount > 0 && `${episodesCount} ep${episodesCount > 1 ? 's' : ''}`}
+                    {totalMinutes > 0 && ` · ${formatRuntime(totalMinutes)}`}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {items.map((item, idx) => (
+                    <TimelineHistoryCard
+                      key={item.history_id || idx}
+                      item={item}
+                      handleMarkUnwatched={handleMarkUnwatched}
+                      handleDeleteHistory={handleDeleteHistory}
+                    />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
