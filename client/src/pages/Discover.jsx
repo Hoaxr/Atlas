@@ -481,41 +481,40 @@ export default function Discover() {
         className={cardClass}
         style={!isGrid ? { width: `${posterSize}px`, minWidth: `${posterSize}px` } : undefined}
       >
-        {isInLibrary && (
-          <div
-            style={{
-              top: `${cardScale.cornerOffset}px`,
-              left: `${cardScale.cornerOffset}px`,
-              width: `${cardScale.badgeSize}px`,
-              height: `${cardScale.badgeSize}px`,
-            }}
-            className="absolute z-20 bg-slate-900/80 rounded-full shadow-lg flex items-center justify-center group-hover:opacity-0 transition-opacity duration-200"
-            title="In Library"
-          >
-            <CheckCircle2
-              style={{
-                width: `${cardScale.badgeIconSize}px`,
-                height: `${cardScale.badgeIconSize}px`,
-              }}
-              className="text-emerald-400 fill-emerald-400/20"
-            />
-          </div>
-        )}
-
-        {isTrending && watchers && (
-          <div
-            style={{
-              top: `${cardScale.cornerOffset}px`,
-              right: `${cardScale.cornerOffset}px`,
-            }}
-            className={`absolute z-20 bg-slate-950/80 backdrop-blur font-bold rounded-md text-orange-400 border border-orange-500/30 shadow-lg group-hover:opacity-0 transition-opacity duration-200 ${isCompact ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-1'
-              }`}
-          >
-            🔥 {watchers} {isCompact ? '' : 'watching'}
-          </div>
-        )}
-
         <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
+          {isInLibrary && (
+            <div
+              style={{
+                top: `${cardScale.cornerOffset}px`,
+                left: `${cardScale.cornerOffset}px`,
+                width: `${cardScale.badgeSize}px`,
+                height: `${cardScale.badgeSize}px`,
+              }}
+              className="absolute z-20 bg-slate-900/80 backdrop-blur border border-emerald-500/30 rounded-full shadow-lg flex items-center justify-center"
+              title="In Library"
+            >
+              <CheckCircle2
+                style={{
+                  width: `${cardScale.badgeIconSize}px`,
+                  height: `${cardScale.badgeIconSize}px`,
+                }}
+                className="text-emerald-400 fill-emerald-400/20"
+              />
+            </div>
+          )}
+
+          {isTrending && watchers && (
+            <div
+              style={{
+                top: `${cardScale.cornerOffset}px`,
+                right: `${cardScale.cornerOffset}px`,
+              }}
+              className={`absolute z-20 bg-slate-950/80 backdrop-blur font-bold rounded-md text-orange-400 border border-orange-500/30 shadow-lg ${isCompact ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-1'
+                }`}
+            >
+              🔥 {watchers} {isCompact ? '' : 'watching'}
+            </div>
+          )}
           {isWatched ? (
             <div
               style={{
@@ -539,7 +538,7 @@ export default function Discover() {
             </div>
           ) : null}
 
-          {!(downloadInfo && !isDownloaded) && (() => {
+          {(() => {
             const hasRating = rating !== 'N/A' && rawRating > 0;
             return (
               <div
@@ -578,26 +577,45 @@ export default function Discover() {
           {downloadInfo && !isDownloaded && (
             <div
               style={{
+                height: `${cardScale.badgeSize}px`,
                 bottom: `${cardScale.cornerOffset}px`,
-                left: `${cardScale.cornerOffset}px`,
-                right: `${cardScale.cornerOffset}px`,
+                paddingLeft: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
+                paddingRight: `${Math.max(6, Math.round(cardScale.badgeSize * 0.28))}px`,
+                gap: `${Math.max(3, Math.round(cardScale.seasonIconSize * 0.25))}px`,
+                maxWidth: '64%',
               }}
-              className="absolute z-20 pointer-events-none group-hover:opacity-0 transition-opacity duration-200"
+              className={`absolute left-0 z-20 pointer-events-none flex items-center rounded-r-lg bg-slate-900/90 backdrop-blur border-y border-r shadow-lg ${
+                downloadInfo.isAvailable
+                  ? 'border-emerald-500/40 text-emerald-300'
+                  : 'border-cyan-500/35 text-cyan-200'
+              }`}
               title={downloadInfo.isAvailable ? "Available to download now" : `Probable download release: ${downloadInfo.dateStr || downloadInfo.text}`}
             >
-              <div className={`w-full backdrop-blur-md rounded-md flex items-center justify-center gap-1 shadow-lg shadow-black/80 font-bold tracking-tight truncate border ${downloadInfo.isAvailable
-                ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-300'
-                : 'bg-slate-950/90 border-cyan-500/35 text-cyan-200'
-                } ${isCompact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px]'}`}>
-                {downloadInfo.isAvailable ? (
-                  <DownloadCloud className={`${isCompact ? 'w-2.5 h-2.5' : 'w-3 h-3'} text-emerald-400 shrink-0`} />
-                ) : (
-                  <Calendar className={`${isCompact ? 'w-2.5 h-2.5' : 'w-3 h-3'} text-cyan-400 shrink-0`} />
-                )}
-                <span className="truncate">
-                  {isCompact ? downloadInfo.shortText : downloadInfo.text}
-                </span>
-              </div>
+              {downloadInfo.isAvailable ? (
+                <DownloadCloud
+                  style={{
+                    width: `${cardScale.seasonIconSize}px`,
+                    height: `${cardScale.seasonIconSize}px`,
+                  }}
+                  className="text-emerald-400 shrink-0"
+                />
+              ) : (
+                <Calendar
+                  style={{
+                    width: `${cardScale.seasonIconSize}px`,
+                    height: `${cardScale.seasonIconSize}px`,
+                  }}
+                  className="text-cyan-400 shrink-0"
+                />
+              )}
+              <span
+                style={{
+                  fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.88))}px`,
+                }}
+                className="font-semibold tracking-tight leading-none truncate"
+              >
+                {downloadInfo.isAvailable ? (isCompact ? 'Ready' : 'Available') : downloadInfo.shortText}
+              </span>
             </div>
           )}
 
@@ -701,17 +719,6 @@ export default function Discover() {
             <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} text-slate-400 font-medium tabular-nums`}>
               {releaseYear && releaseYear !== 'Unknown' ? releaseYear : ''}
             </span>
-            {downloadInfo && !isDownloaded && (
-              <span
-                className={`shrink-0 rounded-full tabular-nums leading-none ${isCompact ? 'text-[10px] px-1.5 py-0.5' : 'text-[11px] sm:text-xs px-2 py-0.5'} ${
-                  rating !== 'N/A' && rawRating > 0
-                    ? 'bg-amber-400 text-slate-950 font-extrabold shadow-sm'
-                    : 'bg-slate-800/60 text-slate-400 border border-white/10 font-medium'
-                }`}
-              >
-                {rating !== 'N/A' && rawRating > 0 ? rating : 'N/A'}
-              </span>
-            )}
           </div>
         </div>
       </div>
@@ -967,7 +974,7 @@ export default function Discover() {
             Search Results
           </h2>
           <div
-            className="dashboard-poster-grid gap-3 sm:gap-4 relative"
+            className="dashboard-poster-grid gap-2 sm:gap-4 relative"
             style={{ '--poster-size': `${posterSize}px` }}
           >
             {results.map((item) => renderMediaCard(item, false, true))}

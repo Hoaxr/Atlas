@@ -1,16 +1,20 @@
 import { Link } from 'react-router-dom';
 
-export default function ShowCastList({ credits }) {
-  const castList = credits?.cast?.slice(0, 5) || [];
+export default function ShowCastList({ credits, aggregateCredits }) {
+  const rawCast = aggregateCredits?.cast?.length ? aggregateCredits.cast : (credits?.cast || []);
+  const castList = rawCast.slice(0, 5);
   if (castList.length === 0) return null;
 
   return (
     <div className="pt-2">
       <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-2.5">Cast</span>
       <div className="flex gap-6 overflow-x-auto p-1 -m-1 pb-2">
-        {castList.map((person) => (
+        {castList.map((person) => {
+          const character = person.character || person.roles?.map(r => r.character).filter(Boolean).slice(0, 2).join(' / ');
+          const key = person.credit_id || person.roles?.[0]?.credit_id || person.id;
+          return (
           <Link
-            key={person.credit_id}
+            key={key}
             to={`/person/${person.id}`}
             className="shrink-0 flex flex-col items-center gap-2 group"
           >
@@ -32,13 +36,14 @@ export default function ShowCastList({ credits }) {
             <p className="text-xs font-semibold text-slate-300 group-hover:text-purple-400 text-center leading-tight whitespace-nowrap transition-colors">
               {person.name}
             </p>
-            {person.character && (
-              <p className="text-[11px] text-slate-500 text-center leading-tight truncate max-w-[96px]">
-                {person.character}
+            {character && (
+              <p className="text-[11px] text-slate-500 text-center leading-tight truncate max-w-[96px]" title={character}>
+                {character}
               </p>
             )}
           </Link>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

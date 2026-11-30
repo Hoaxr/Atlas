@@ -749,7 +749,7 @@ export default function ShowDetails() {
                 </div>
 
                 {/* CAST */}
-                <ShowCastList credits={tmdbDetails?.credits} />
+                <ShowCastList credits={tmdbDetails?.credits} aggregateCredits={tmdbDetails?.aggregate_credits} />
 
               </div>
             </div>
