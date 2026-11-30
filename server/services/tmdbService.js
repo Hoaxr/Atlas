@@ -359,7 +359,14 @@ const getUpcomingMovies = async () => {
   return withCache('upcoming_movies', async () => {
     try {
       const response = await tmdbApi.get('/movie/upcoming');
-      const movies = response.data.results.map(r => ({ ...r, media_type: 'movie' }));
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 180);
+      const cutoffStr = cutoff.toISOString().split('T')[0];
+
+      // Exclude old re-releases / catalog entries whose original release_date is >6 months old
+      const movies = response.data.results
+        .filter(r => !r.release_date || r.release_date >= cutoffStr)
+        .map(r => ({ ...r, media_type: 'movie' }));
       const enriched = await Promise.all(movies.map(async m => {
         try {
           const digital = await getMovieReleaseDates(m.id);

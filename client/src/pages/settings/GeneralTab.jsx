@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck, LayoutGrid } from 'lucide-react';
 import api from '../../lib/api';
 import CustomSelect from '../../components/shared/CustomSelect';
 import ToggleRow from '../../components/shared/ToggleRow';
 import BackupTab from './BackupTab';
 import TwoFactorAuthModal from '../../components/TwoFactorAuthModal';
+import PosterLayoutEditor from '../../components/settings/PosterLayoutEditor';
 import { SettingsSection, SettingsHeader, SettingsGroup, SettingsLabel, SettingsHelper } from '../../components/settings/layout';
 
 const TIMEZONE_OPTIONS = [
@@ -203,6 +204,16 @@ export default function GeneralTab({ settings, setSettings, onNavigateTab }) {
             description="Automatically approve media requests submitted by users and add them to your library."
           />
         </div>
+      </SettingsSection>
+
+      {/* Poster Icon Layout */}
+      <SettingsSection>
+        <SettingsHeader
+          title="Poster Icon Layout"
+          icon={LayoutGrid}
+          description="Drag and drop or swap poster corner icons to customize where status, monitored, watched, and rating badges appear."
+        />
+        <PosterLayoutEditor />
       </SettingsSection>
 
       {/* Database: Backup, Restore, Purge */}

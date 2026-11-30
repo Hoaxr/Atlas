@@ -13,6 +13,12 @@ import { useSettings } from '../../lib/useSettings';
 import useWebSocket from '../../lib/useWebSocket';
 import { useOutsideClick } from '../../lib/useOutsideClick';
 import { posterUrl } from '../../lib/posterUrl';
+import {
+  usePosterBadgeLayout,
+  getBadgePositionStyle,
+  isBadgeEnabled,
+} from '../../lib/posterBadgeLayout';
+import { useGlobalPosterSize } from '../../lib/posterSize';
 
 import { SortIcon, FilterSelect, MultiFilterSelect } from '../../components/shared/FilterSelect';
 import BulkActions from '../../components/dashboard/BulkActions';
@@ -24,6 +30,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [movies, setMovies] = useState(cachedMovies || []);
   const [shows, setShows] = useState(cachedShows || []);
+  const [posterBadgeLayout] = usePosterBadgeLayout();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isReordering, setIsReordering] = useState(false);
@@ -107,28 +114,7 @@ export default function Dashboard() {
   const [ratingFilter, setRatingFilter] = useState('all');
   const [sort, setSort] = useState(() => localStorage.getItem(scopeKey('Sort')) || 'added_desc');
   const [viewStyle, setViewStyle] = useState(() => localStorage.getItem('dashboardViewStyle') || 'grid');
-  const [posterSize, setPosterSize] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dashboardPosterSize');
-      if (saved) {
-        const parsed = Number(saved);
-        if (!isNaN(parsed) && parsed >= 80 && parsed <= 260) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return 180;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('dashboardPosterSize', String(posterSize));
-    } catch {
-      // ignore
-    }
-  }, [posterSize]);
+  const [posterSize, setPosterSize] = useGlobalPosterSize();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [alphaFilter, setAlphaFilter] = useState(null);
@@ -1167,11 +1153,9 @@ export default function Dashboard() {
                         className={`w-full h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group transition-[transform,box-shadow,border-color] duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40`}
                       >
                         <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
+                          {isBadgeEnabled(posterBadgeLayout, 'monitored') && (
                           <div
-                            style={{
-                              top: `${cardScale.cornerOffset}px`,
-                              left: `${cardScale.cornerOffset}px`,
-                            }}
+                            style={getBadgePositionStyle(posterBadgeLayout, 'monitored')}
                             className="absolute z-20"
                           >
                             <button
@@ -1214,11 +1198,12 @@ export default function Dashboard() {
                               )}
                             </button>
                           </div>
+                          )}
 
+                          {isBadgeEnabled(posterBadgeLayout, 'status') && (
                           <div
                             style={{
-                              top: `${cardScale.cornerOffset}px`,
-                              right: `${cardScale.cornerOffset}px`,
+                              ...getBadgePositionStyle(posterBadgeLayout, 'status'),
                               gap: `${cardScale.badgeGap}px`,
                             }}
                             className="absolute z-20 flex"
@@ -1323,6 +1308,7 @@ export default function Dashboard() {
                               </>
                             )}
                           </div>
+                          )}
 
                           {/* Placeholder backdrop icon */}
                           <div className="absolute inset-0 flex items-center justify-center text-slate-700/60 pointer-events-none">
@@ -1345,14 +1331,14 @@ export default function Dashboard() {
                             )}
                           </div>
 
+                          {isBadgeEnabled(posterBadgeLayout, 'watched') && (
                           <button
                             type="button"
                             onClick={(e) => handleToggleWatched(e, item)}
                             style={{
+                              ...getBadgePositionStyle(posterBadgeLayout, 'watched'),
                               width: `${cardScale.badgeSize}px`,
                               height: `${cardScale.badgeSize}px`,
-                              bottom: `${cardScale.cornerOffset}px`,
-                              left: `${cardScale.cornerOffset}px`,
                             }}
                             className={`absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border shadow-lg transition-transform hover:scale-110 ${item.watched
                               ? 'border-emerald-500/30 text-emerald-400 hover:bg-slate-900'
@@ -1376,22 +1362,22 @@ export default function Dashboard() {
                               />
                             )}
                           </button>
-                          {(() => {
+                          )}
+                          {isBadgeEnabled(posterBadgeLayout, 'rating') && (() => {
                             const hasRating = item.rating > 0;
                             return (
                               <div
                                 style={{
+                                  ...getBadgePositionStyle(posterBadgeLayout, 'rating'),
                                   height: `${cardScale.badgeSize}px`,
-                                  bottom: `${cardScale.cornerOffset}px`,
                                   paddingLeft: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
                                   paddingRight: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
                                   gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
                                 }}
-                                className={`absolute right-0 z-20 flex items-center justify-center rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l shadow-lg pointer-events-none ${
-                                  hasRating
-                                    ? 'border-amber-500/30 text-amber-300'
-                                    : 'border-white/15 text-slate-400'
-                                }`}
+                                className={`absolute z-20 flex items-center justify-center rounded-lg border bg-slate-900/80 backdrop-blur shadow-lg pointer-events-none ${hasRating
+                                  ? 'border-amber-500/30 text-amber-300'
+                                  : 'border-white/15 text-slate-400'
+                                  }`}
                               >
                                 <Star
                                   style={{

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
 import {
-  Search as SearchIcon, Plus, Tv, Film, Star, CheckCircle2, Eye, Check, ListFilter, LayoutGrid, Grid3x3, Calendar, DownloadCloud
+  Search as SearchIcon, Plus, Tv, Film, Star, CheckCircle2, AlertCircle, Bookmark, Eye, EyeOff, Check, ListFilter, LayoutGrid, Grid3x3, Calendar, DownloadCloud
 } from 'lucide-react';
 import MediaDetailsModal from '../components/MediaDetailsModal';
 import MediaRow from '../components/MediaRow';
@@ -13,6 +13,12 @@ import useWebSocket from '../lib/useWebSocket';
 import { setCachedMovies, setCachedShows } from '../lib/libraryCache';
 import { invalidateLibraryIndex } from '../lib/libraryIndex';
 import { posterUrl } from '../lib/posterUrl';
+import {
+  usePosterBadgeLayout,
+  getBadgePositionStyle,
+  isBadgeEnabled,
+} from '../lib/posterBadgeLayout';
+import { useGlobalPosterSize } from '../lib/posterSize';
 
 
 
@@ -45,28 +51,7 @@ export default function Discover() {
     localStorage.setItem('discoverVisibleRows', JSON.stringify(visibleRows));
   }, [visibleRows]);
 
-  const [posterSize, setPosterSize] = useState(() => {
-    try {
-      const saved = localStorage.getItem('discoverPosterSize') || localStorage.getItem('dashboardPosterSize');
-      if (saved) {
-        const parsed = Number(saved);
-        if (!isNaN(parsed) && parsed >= 80 && parsed <= 260) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return 180;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('discoverPosterSize', String(posterSize));
-    } catch {
-      // ignore
-    }
-  }, [posterSize]);
+  const [posterSize, setPosterSize] = useGlobalPosterSize();
 
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
 
@@ -89,6 +74,8 @@ export default function Discover() {
       isCompact: posterSize <= 140,
     };
   }, [posterSize]);
+
+  const [posterBadgeLayout] = usePosterBadgeLayout();
 
   const [error, setError] = useState('');
   const [mode, setMode] = useState(initialMode); // 'movies' or 'shows'
@@ -482,23 +469,23 @@ export default function Discover() {
         style={!isGrid ? { width: `${posterSize}px`, minWidth: `${posterSize}px` } : undefined}
       >
         <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
-          {isInLibrary && (
+          {isBadgeEnabled(posterBadgeLayout, 'monitored') && isInLibrary && libItem && (
             <div
               style={{
-                top: `${cardScale.cornerOffset}px`,
-                left: `${cardScale.cornerOffset}px`,
+                ...getBadgePositionStyle(posterBadgeLayout, 'monitored'),
                 width: `${cardScale.badgeSize}px`,
                 height: `${cardScale.badgeSize}px`,
               }}
-              className="absolute z-20 bg-slate-900/80 backdrop-blur border border-emerald-500/30 rounded-full shadow-lg flex items-center justify-center"
-              title="In Library"
+              className={`absolute z-20 bg-slate-900/80 backdrop-blur border rounded-full shadow-lg flex items-center justify-center ${libItem.monitored ? 'border-emerald-500/30' : 'border-rose-500/30'
+                }`}
+              title={libItem.monitored ? 'Monitored' : 'Unmonitored'}
             >
-              <CheckCircle2
+              <Bookmark
                 style={{
                   width: `${cardScale.badgeIconSize}px`,
                   height: `${cardScale.badgeIconSize}px`,
                 }}
-                className="text-emerald-400 fill-emerald-400/20"
+                className={libItem.monitored ? 'text-emerald-500 fill-emerald-500' : 'text-rose-400'}
               />
             </div>
           )}
@@ -509,51 +496,101 @@ export default function Discover() {
                 top: `${cardScale.cornerOffset}px`,
                 right: `${cardScale.cornerOffset}px`,
               }}
-              className={`absolute z-20 bg-slate-950/80 backdrop-blur font-bold rounded-md text-orange-400 border border-orange-500/30 shadow-lg ${isCompact ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-1'
-                }`}
+              className={`absolute z-20 bg-slate-950/80 backdrop-blur font-bold rounded-md text-orange-400 border border-orange-500/30 shadow-lg ${isCompact ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-1'}`}
             >
               🔥 {watchers} {isCompact ? '' : 'watching'}
             </div>
           )}
-          {isWatched ? (
+
+          {isBadgeEnabled(posterBadgeLayout, 'status') && isInLibrary && (() => {
+            const isMissing = displayType === 'show'
+              ? ((libItem?.missing_episodes || 0) > 0 || !isDownloaded)
+              : !isDownloaded;
+            return isMissing ? (
+              <div
+                style={{
+                  ...getBadgePositionStyle(posterBadgeLayout, 'status'),
+                  width: `${cardScale.badgeSize}px`,
+                  height: `${cardScale.badgeSize}px`,
+                }}
+                className="absolute z-20 bg-slate-900/80 backdrop-blur border border-amber-500/30 rounded-full shadow-lg flex items-center justify-center"
+                title={displayType === 'show' && libItem?.missing_episodes > 0 ? `${libItem.missing_episodes} Missing Episode${libItem.missing_episodes > 1 ? 's' : ''}` : 'Missing'}
+              >
+                <AlertCircle
+                  style={{
+                    width: `${cardScale.badgeIconSize}px`,
+                    height: `${cardScale.badgeIconSize}px`,
+                  }}
+                  className="text-amber-500"
+                />
+              </div>
+            ) : (
+              <div
+                style={{
+                  ...getBadgePositionStyle(posterBadgeLayout, 'status'),
+                  width: `${cardScale.badgeSize}px`,
+                  height: `${cardScale.badgeSize}px`,
+                }}
+                className="absolute z-20 bg-slate-900/80 backdrop-blur border border-emerald-500/30 rounded-full shadow-lg flex items-center justify-center"
+                title="In Library"
+              >
+                <CheckCircle2
+                  style={{
+                    width: `${cardScale.badgeIconSize}px`,
+                    height: `${cardScale.badgeIconSize}px`,
+                  }}
+                  className="text-emerald-400 fill-emerald-400/20"
+                />
+              </div>
+            );
+          })()}
+
+          {isBadgeEnabled(posterBadgeLayout, 'watched') && (isWatched || !(downloadInfo && !isDownloaded && (posterBadgeLayout?.watched?.y ?? 92) > 75 && (posterBadgeLayout?.watched?.x ?? 12) < 50)) && (
             <div
               style={{
-                top: !(isTrending && watchers) ? `${cardScale.cornerOffset}px` : undefined,
-                bottom: (isTrending && watchers) ? `${cardScale.cornerOffset}px` : undefined,
-                right: !(isTrending && watchers) ? `${cardScale.cornerOffset}px` : undefined,
-                left: (isTrending && watchers) ? `${cardScale.cornerOffset}px` : undefined,
+                ...getBadgePositionStyle(posterBadgeLayout, 'watched'),
                 width: `${cardScale.badgeSize}px`,
                 height: `${cardScale.badgeSize}px`,
               }}
-              className="absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 shadow-lg"
-              title="Watched"
+              className={`absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border shadow-lg ${isWatched
+                ? 'border-emerald-500/30 text-emerald-400'
+                : 'border-white/15 text-slate-400'
+                }`}
+              title={isWatched ? 'Watched' : 'Not watched'}
             >
-              <Eye
-                style={{
-                  width: `${cardScale.badgeIconSize}px`,
-                  height: `${cardScale.badgeIconSize}px`,
-                }}
-                className="text-emerald-400"
-              />
+              {isWatched ? (
+                <Eye
+                  style={{
+                    width: `${cardScale.badgeIconSize}px`,
+                    height: `${cardScale.badgeIconSize}px`,
+                  }}
+                />
+              ) : (
+                <EyeOff
+                  style={{
+                    width: `${cardScale.badgeIconSize}px`,
+                    height: `${cardScale.badgeIconSize}px`,
+                  }}
+                />
+              )}
             </div>
-          ) : null}
+          )}
 
-          {(() => {
+          {isBadgeEnabled(posterBadgeLayout, 'rating') && (() => {
             const hasRating = rating !== 'N/A' && rawRating > 0;
             return (
               <div
                 style={{
+                  ...getBadgePositionStyle(posterBadgeLayout, 'rating'),
                   height: `${cardScale.badgeSize}px`,
-                  bottom: `${cardScale.cornerOffset}px`,
                   paddingLeft: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
                   paddingRight: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
                   gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
                 }}
-                className={`absolute right-0 z-20 flex items-center justify-center rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l shadow-lg pointer-events-none ${
-                  hasRating
-                    ? 'border-amber-500/30 text-amber-300'
-                    : 'border-white/15 text-slate-400'
-                }`}
+                className={`absolute z-20 flex items-center justify-center rounded-lg border bg-slate-900/80 backdrop-blur shadow-lg pointer-events-none ${hasRating
+                  ? 'border-amber-500/30 text-amber-300'
+                  : 'border-white/15 text-slate-400'
+                  }`}
               >
                 <Star
                   style={{
@@ -584,11 +621,10 @@ export default function Discover() {
                 gap: `${Math.max(3, Math.round(cardScale.seasonIconSize * 0.25))}px`,
                 maxWidth: '64%',
               }}
-              className={`absolute left-0 z-20 pointer-events-none flex items-center rounded-r-lg bg-slate-900/90 backdrop-blur border-y border-r shadow-lg ${
-                downloadInfo.isAvailable
-                  ? 'border-emerald-500/40 text-emerald-300'
-                  : 'border-cyan-500/35 text-cyan-200'
-              }`}
+              className={`absolute left-0 z-20 pointer-events-none flex items-center rounded-r-lg bg-slate-900/90 backdrop-blur border-y border-r shadow-lg ${downloadInfo.isAvailable
+                ? 'border-emerald-500/40 text-emerald-300'
+                : 'border-cyan-500/35 text-cyan-200'
+                }`}
               title={downloadInfo.isAvailable ? "Available to download now" : `Probable download release: ${downloadInfo.dateStr || downloadInfo.text}`}
             >
               {downloadInfo.isAvailable ? (
@@ -951,7 +987,15 @@ export default function Discover() {
             {visibleRows.upcoming && (
               <MediaRow
                 title={mode === 'movies' ? "In Cinemas & Upcoming" : "Upcoming Shows"}
-                items={upcomingResults}
+                items={upcomingResults.filter(item => {
+                  const tmdbId = item.tmdb_id || item.id;
+                  const libItem = tmdbId ? (libraryDetailsMap.get(tmdbId) || libraryDetailsMap.get(Number(tmdbId)) || libraryDetailsMap.get(String(tmdbId))) : null;
+                  const isItemDownloaded = Boolean(
+                    (libItem && libItem.isDownloaded) ||
+                    (tmdbId && (downloadedSet.has(tmdbId) || downloadedSet.has(Number(tmdbId)) || downloadedSet.has(String(tmdbId))))
+                  );
+                  return !isItemDownloaded;
+                })}
                 badgeText="Powered by TMDB"
                 renderMediaCard={(item, isTrending, isGrid) => renderMediaCard(item, isTrending, isGrid, true)}
               />

@@ -92,10 +92,10 @@ export function ThisWeekCard({ item, type }) {
           handleClick();
         }
       }}
-      className="w-48 sm:w-72 md:w-80 shrink-0 snap-start bg-slate-800/60 border border-slate-700/50 rounded-xl sm:rounded-2xl overflow-hidden transition-all duration-300 flex flex-col group cursor-pointer hover:border-cyan-500/40 shadow-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+      className="w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-slate-800/60 border border-slate-700/50 rounded-xl overflow-hidden transition-all duration-300 flex flex-col group cursor-pointer hover:border-cyan-500/40 shadow-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
     >
       {/* Poster */}
-      <div className="relative h-28 sm:h-36 md:h-40 bg-slate-900 overflow-hidden rounded-t-xl sm:rounded-t-2xl">
+      <div className="relative h-24 sm:h-28 md:h-32 bg-slate-900 overflow-hidden rounded-t-xl">
         {imgSrc && !imgError ? (
           <img
             src={imgSrc}
@@ -118,7 +118,7 @@ export function ThisWeekCard({ item, type }) {
         <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
 
         {/* Day badge — top-left */}
-        <div className={`absolute top-2 left-2 sm:top-3 sm:left-3 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold backdrop-blur-md border shadow-lg flex items-center gap-1 sm:gap-1.5 ${
+        <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold backdrop-blur-md border shadow-lg flex items-center gap-1 ${
           item.isToday
             ? 'bg-emerald-500/30 text-emerald-200 border-emerald-400/50'
             : item.isTomorrow
@@ -131,24 +131,24 @@ export function ThisWeekCard({ item, type }) {
 
         {/* Runtime pill — bottom-left of poster */}
         {item.runtime && (
-          <span className="absolute bottom-4 sm:bottom-6 left-2 sm:left-3 px-1.5 sm:px-2 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-black/70 text-white backdrop-blur-sm z-10">
+          <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md text-[9px] sm:text-[10px] font-semibold bg-black/70 text-white backdrop-blur-sm z-10">
             {formatRuntime(item.runtime)}
           </span>
         )}
 
         {/* Type badge — top-right */}
-        <span className="absolute top-2 right-2 sm:top-3 sm:right-3 text-[9px] sm:text-[10px] uppercase font-extrabold tracking-wide px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full backdrop-blur-md shadow-lg bg-slate-900/80 text-white border border-slate-700/60">
+        <span className="absolute top-2 right-2 text-[9px] sm:text-[10px] uppercase font-extrabold tracking-wide px-2 py-0.5 rounded-full backdrop-blur-md shadow-lg bg-slate-900/80 text-white border border-slate-700/60">
           {isEpisode ? 'TV' : 'Movie'}
         </span>
       </div>
 
       {/* Card body */}
-      <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between space-y-1.5 sm:space-y-3">
+      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
         <div>
-          <h3 className="font-bold text-slate-100 text-xs sm:text-base md:text-lg truncate group-hover:text-cyan-400 transition-colors">
+          <h3 className="font-bold text-slate-100 text-xs sm:text-sm md:text-base truncate group-hover:text-cyan-400 transition-colors">
             {title}
           </h3>
-          <p className="text-[10px] sm:text-xs text-slate-400 truncate mt-0.5">
+          <p className="text-[10px] sm:text-[11px] text-slate-400 truncate mt-0.5">
             {subtitle}
           </p>
         </div>

@@ -9,7 +9,7 @@ import {
   Clock, Film, Tv, Play, Pause, ChevronRight, ChevronLeft, Trash2, Undo2, 
   Calendar, CheckCircle2, TrendingUp, Zap, UserX
 } from 'lucide-react';
-import { tmdbImgUrl } from '../lib/posterUrl';
+import { tmdbImgUrl, posterUrl } from '../lib/posterUrl';
 import { formatRuntime } from '../lib/format';
 import StickyBar from '../components/shared/StickyBar';
 import LoadingState from '../components/shared/LoadingState';
@@ -26,6 +26,16 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
   const [localPoster, setLocalPoster] = useState(resolvedPoster);
   const [imgError, setImgError] = useState(false);
 
+  const primaryPosterSrc = useMemo(() => {
+    const p = localPoster;
+    if (p && p.startsWith('/api')) return p;
+    const mediaType = isMovie ? 'movies' : 'shows';
+    if (item.tmdb_id) return posterUrl(mediaType, item.tmdb_id, p);
+    return p ? tmdbImgUrl(p, 'w200') : null;
+  }, [localPoster, isMovie, item.tmdb_id]);
+
+  const [imgSrc, setImgSrc] = useState(primaryPosterSrc);
+
   useEffect(() => {
     const title = isMovie ? item.movie_title : item.show_title;
     const poster = isMovie ? item.movie_poster : item.show_poster;
@@ -35,13 +45,18 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
   }, [item.movie_title, item.show_title, item.movie_poster, item.show_poster, isMovie]);
 
   useEffect(() => {
-    if (!localTitle && item.tmdb_id) {
+    setImgSrc(primaryPosterSrc);
+    setImgError(false);
+  }, [primaryPosterSrc]);
+
+  useEffect(() => {
+    if ((!localTitle || !localPoster) && item.tmdb_id) {
       const cacheKey = `${isMovie ? 'movie' : 'show'}:${item.tmdb_id}`;
       if (tmdbCardCache.has(cacheKey)) {
         tmdbCardCache.get(cacheKey).then((data) => {
           if (data) {
-            setLocalTitle(data.title);
-            setLocalPoster(data.poster);
+            if (!localTitle && data.title) setLocalTitle(data.title);
+            if (!localPoster && data.poster) setLocalPoster(data.poster);
           }
         });
         return;
@@ -62,12 +77,21 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
       tmdbCardCache.set(cacheKey, fetchPromise);
       fetchPromise.then((data) => {
         if (data) {
-          setLocalTitle(data.title);
-          setLocalPoster(data.poster);
+          if (!localTitle && data.title) setLocalTitle(data.title);
+          if (!localPoster && data.poster) setLocalPoster(data.poster);
         }
       });
     }
-  }, [item.tmdb_id, isMovie, localTitle]);
+  }, [item.tmdb_id, isMovie, localTitle, localPoster]);
+
+  const handlePosterError = () => {
+    const fallback = localPoster && !localPoster.startsWith('/api') ? tmdbImgUrl(localPoster, 'w200') : null;
+    if (fallback && imgSrc !== fallback) {
+      setImgSrc(fallback);
+    } else {
+      setImgError(true);
+    }
+  };
 
   const handleTitleClick = (e) => {
     e.stopPropagation();
@@ -81,7 +105,6 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
   };
 
   const title = localTitle || `${isMovie ? 'Movie' : 'Show'} (TMDB: ${item.tmdb_id})`;
-  const poster = localPoster;
   const runtimeMin = item.history_runtime || item.movie_runtime || item.ep_runtime;
   const quality = item.movie_quality || item.ep_quality;
   const hdr = item.movie_hdr || item.ep_hdr;
@@ -93,13 +116,13 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
         onClick={handleTitleClick}
         className="relative w-12 h-16 sm:w-14 sm:h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 cursor-pointer border border-white/10 group/poster"
       >
-        {poster && !imgError ? (
+        {imgSrc && !imgError ? (
           <img
-            src={poster.startsWith('/api') ? poster : tmdbImgUrl(poster, 'w200')}
+            src={imgSrc}
             alt={title}
             loading="lazy"
             decoding="async"
-            onError={() => setImgError(true)}
+            onError={handlePosterError}
             className="w-full h-full object-cover group-hover/poster:scale-105 transition-transform duration-300"
           />
         ) : (

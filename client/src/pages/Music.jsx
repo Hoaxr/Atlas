@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
+import { useGlobalPosterSize } from '../lib/posterSize';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import AddArtistModal from '../components/music/AddArtistModal';
 import ManualSearchModal from '../components/ManualSearchModal';
@@ -70,10 +71,7 @@ export default function Music() {
   };
 
   // Poster card sizing
-  const [posterSize, setPosterSize] = useState(() => {
-    const saved = localStorage.getItem('atlas_music_poster_size');
-    return saved ? Number(saved) : 180;
-  });
+  const [posterSize, setPosterSize] = useGlobalPosterSize();
 
   // Batch selection states
   const [selectMode, setSelectMode] = useState(false);
@@ -91,9 +89,7 @@ export default function Music() {
   };
 
   const updatePosterSize = (val) => {
-    const clamped = Math.max(120, Math.min(260, val));
-    setPosterSize(clamped);
-    localStorage.setItem('atlas_music_poster_size', String(clamped));
+    setPosterSize(val);
   };
 
   const gridComponents = useMemo(() => ({
@@ -572,7 +568,7 @@ export default function Music() {
                 <div className="flex items-center gap-1 sm:gap-2 bg-slate-900 border border-slate-800 px-2 sm:px-2.5 py-1 rounded-lg shrink-0">
                   <button
                     type="button"
-                    onClick={() => updatePosterSize(Math.max(120, posterSize - 20))}
+                    onClick={() => updatePosterSize(Math.max(90, posterSize - 15))}
                     className={`p-0.5 transition-colors rounded ${
                       posterSize <= 140 ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
                     }`}
@@ -583,9 +579,9 @@ export default function Music() {
                   </button>
                   <input
                     type="range"
-                    min="120"
-                    max="260"
-                    step="10"
+                    min="90"
+                    max="240"
+                    step="5"
                     value={posterSize}
                     onChange={(e) => updatePosterSize(Number(e.target.value))}
                     onDoubleClick={() => updatePosterSize(180)}
@@ -595,7 +591,7 @@ export default function Music() {
                   />
                   <button
                     type="button"
-                    onClick={() => updatePosterSize(Math.min(260, posterSize + 20))}
+                    onClick={() => updatePosterSize(Math.min(240, posterSize + 15))}
                     className={`p-0.5 transition-colors rounded ${
                       posterSize >= 240 ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
                     }`}
