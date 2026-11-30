@@ -428,8 +428,8 @@ export default function MediaDetailsModal({
                     <div className="mt-2 flex flex-wrap items-center justify-start gap-1.5">
                       {/* Rating */}
                       {details.vote_average > 0 ? (
-                        <span className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 text-amber-400 font-bold px-1.5 sm:px-2 py-0.5 rounded-md text-[11px]">
-                          <Star className="w-3 h-3 fill-current" />
+                        <span className="flex items-center gap-1 bg-amber-400 text-slate-950 font-extrabold tabular-nums px-2 py-0.5 rounded-full text-[11px] leading-none shadow-sm">
+                          <Star className="w-2.5 h-2.5 fill-slate-950 text-slate-950 shrink-0" />
                           {details.vote_average.toFixed(1)}
                         </span>
                       ) : (

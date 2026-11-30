@@ -356,17 +356,32 @@ export default function UserPortal() {
               </button>
             </div>
           </div>
+          <div
+            className={`absolute bottom-2 right-0 z-20 flex items-center justify-center gap-1 rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l px-2 py-1 shadow-lg pointer-events-none ${
+              rating !== 'N/A'
+                ? 'border-amber-500/30 text-amber-300'
+                : 'border-white/15 text-slate-400'
+            }`}
+          >
+            <Star className={`w-2.5 h-2.5 shrink-0 ${rating !== 'N/A' ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}`} />
+            <span className={`text-[11px] tabular-nums leading-none ${rating !== 'N/A' ? 'font-bold' : 'font-semibold'}`}>
+              {rating}
+            </span>
+          </div>
         </div>
         
-        <div className="p-3 relative z-20 bg-slate-900/95 border-t border-white/5">
-          <h3 className="font-bold text-slate-200 truncate" title={title}>{title}</h3>
-          <div className="flex justify-between items-center mt-1">
-            <p className="text-xs text-slate-400 font-medium">{releaseYear}</p>
-            <div className={`flex items-center gap-1 ${rating !== 'N/A' ? 'bg-slate-950/50 shadow-inner' : 'bg-slate-950/30'} px-2 py-0.5 rounded border border-white/5`}>
-              <Star className={`w-3 h-3 ${rating !== 'N/A' ? 'text-yellow-400 fill-yellow-400 drop-shadow-sm' : 'text-slate-500'}`} />
-              <span className={`text-xs ${rating !== 'N/A' ? 'font-bold text-slate-200' : 'font-medium text-slate-400'}`}>{rating}</span>
-            </div>
-          </div>
+        <div className="px-2.5 py-2 relative z-20 bg-slate-900/95 border-t border-white/5">
+          <h3
+            className="font-bold text-slate-200 truncate"
+            title={releaseYear && releaseYear !== 'Unknown' ? `${title} (${releaseYear})` : title}
+          >
+            {title}
+          </h3>
+          {releaseYear && releaseYear !== 'Unknown' ? (
+            <p className="text-xs text-slate-400 font-medium tabular-nums mt-1">
+              {releaseYear}
+            </p>
+          ) : null}
         </div>
       </motion.div>
     );

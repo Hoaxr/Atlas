@@ -5,16 +5,16 @@ export default function ShowCastList({ credits }) {
   if (castList.length === 0) return null;
 
   return (
-    <div className="py-3">
+    <div className="pt-2">
       <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-2.5">Cast</span>
-      <div className="flex gap-6 overflow-x-auto pb-1">
+      <div className="flex gap-6 overflow-x-auto p-1 -m-1 pb-2">
         {castList.map((person) => (
           <Link
             key={person.credit_id}
             to={`/person/${person.id}`}
             className="shrink-0 flex flex-col items-center gap-2 group"
           >
-            <div className="relative w-24 h-24 rounded-full overflow-hidden bg-slate-700 ring-2 ring-white/10 group-hover:ring-purple-500/40 transition-all shadow-md flex items-center justify-center text-slate-500">
+            <div className="relative w-24 h-24 rounded-full overflow-hidden bg-slate-700 ring-2 ring-white/10 group-hover:ring-purple-400/70 transition-all shadow-md flex items-center justify-center text-slate-500">
               <svg className="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />

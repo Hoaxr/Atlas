@@ -491,63 +491,67 @@ export default function MovieDetails() {
                 </button>
               </div>
 
-              {/* IMDb Rating + Status */}
-              <div className="grid grid-cols-2 gap-2 bg-slate-950/40 border border-white/5 rounded-2xl p-2.5">
-                <div className="bg-slate-800/40 rounded-xl p-2.5 text-center border border-white/5">
-                  <div className="flex items-center justify-center gap-1 mb-0.5">
-                    <Star className={`w-3.5 h-3.5 ${movie.rating > 0 ? 'text-amber-400 fill-amber-400' : 'text-slate-500'}`} />
-                    <span className="text-sm font-bold text-white">{movie.rating > 0 ? Number(movie.rating).toFixed(1) : 'N/A'}</span>
-                    {movie.rating > 0 && <span className="text-xs text-slate-500">/10</span>}
+              {/* Rating, Status & Search Actions */}
+              <div className="bg-slate-900/45 border border-white/10 rounded-2xl p-2.5 space-y-2.5">
+                <div className="grid grid-cols-2 divide-x divide-white/10 py-1">
+                  <div className="flex flex-col items-center justify-center px-2">
+                    <div className="flex items-center justify-center gap-1 h-5">
+                      <Star className={`w-3.5 h-3.5 ${movie.rating > 0 ? 'text-amber-400 fill-amber-400' : 'text-slate-500'}`} />
+                      <span className="text-sm font-bold text-white leading-none">{movie.rating > 0 ? Number(movie.rating).toFixed(1) : 'N/A'}</span>
+                      {movie.rating > 0 && <span className="text-[11px] text-slate-500 leading-none">/10</span>}
+                    </div>
+                    <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold mt-1">TMDB Rating</p>
                   </div>
-                  <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold">TMDB Rating</p>
+                  <div className="flex flex-col items-center justify-center px-2">
+                    <div className="flex items-center justify-center h-5">
+                      <span className={`text-xs font-bold capitalize leading-none ${statusColorClass}`}>
+                        {statusLabel}
+                      </span>
+                    </div>
+                    <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold mt-1">Status</p>
+                  </div>
                 </div>
-                <div className="bg-slate-800/40 rounded-xl p-2.5 text-center border border-white/5">
-                  <p className={`text-xs font-bold capitalize mb-0.5 ${statusColorClass}`}>
-                    {statusLabel}
-                  </p>
-                  <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold">Status</p>
-                </div>
-              </div>
 
-              {/* Action buttons below poster */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={async () => {
-                    if (autoSearching) return;
-                    if (await customConfirm(`Auto-search releases for "${movie.title}"?`)) {
-                      setAutoSearching(true);
-                      try {
-                        const res = await api.post(`/library/movies/${movie.id}/auto-search`);
-                        if (res.data.status === 'success') {
-                          customAlert(`Found and grabbed: ${res.data.data?.title || res.data.message || 'Search started'}`);
-                        } else {
-                          customAlert(res.data.message || 'No suitable release found', 'error');
+                {/* Action buttons */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={async () => {
+                      if (autoSearching) return;
+                      if (await customConfirm(`Auto-search releases for "${movie.title}"?`)) {
+                        setAutoSearching(true);
+                        try {
+                          const res = await api.post(`/library/movies/${movie.id}/auto-search`);
+                          if (res.data.status === 'success') {
+                            customAlert(`Found and grabbed: ${res.data.data?.title || res.data.message || 'Search started'}`);
+                          } else {
+                            customAlert(res.data.message || 'No suitable release found', 'error');
+                          }
+                          fetchMovieData();
+                        } catch {
+                          customAlert('Search failed.', 'error');
+                        } finally {
+                          setAutoSearching(false);
                         }
-                        fetchMovieData();
-                      } catch {
-                        customAlert('Search failed.', 'error');
-                      } finally {
-                        setAutoSearching(false);
                       }
-                    }
-                  }}
-                  disabled={autoSearching}
-                  className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2.5 px-3 rounded-xl shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition-all text-xs group disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {autoSearching ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Zap className="w-3.5 h-3.5 fill-current group-hover:scale-110 transition-transform" />
-                  )}
-                  <span>{autoSearching ? 'Searching...' : 'Auto Search'}</span>
-                </button>
-                <button
-                  onClick={() => setSearchModalOpen(true)}
-                  className="flex items-center justify-center gap-1.5 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 font-semibold py-2.5 px-3 rounded-xl active:scale-[0.98] transition-all text-xs group shadow-sm"
-                >
-                  <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-colors" />
-                  <span>Manual</span>
-                </button>
+                    }}
+                    disabled={autoSearching}
+                    className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2 px-3 rounded-xl shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition-all text-xs group disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {autoSearching ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Zap className="w-3.5 h-3.5 fill-current group-hover:scale-110 transition-transform" />
+                    )}
+                    <span>{autoSearching ? 'Searching...' : 'Auto Search'}</span>
+                  </button>
+                  <button
+                    onClick={() => setSearchModalOpen(true)}
+                    className="flex items-center justify-center gap-1.5 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 font-semibold py-2 px-3 rounded-xl active:scale-[0.98] transition-all text-xs group shadow-sm"
+                  >
+                    <Search className="w-3.5 h-3.5 text-slate-400 group-hover:text-white transition-colors" />
+                    <span>Manual</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -707,24 +711,7 @@ export default function MovieDetails() {
               )}
 
               {/* ── Metadata Section ── */}
-              <div className="divide-y divide-white/5">
-
-                {/* PATH */}
-                <div className="py-3">
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <Folder className="w-3.5 h-3.5 text-slate-500" />
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Path</span>
-                    <button
-                      onClick={() => setFolderBrowserOpen(true)}
-                      className="ml-auto flex items-center gap-1.5 text-[10px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-2.5 py-1 rounded-lg transition-colors"
-                    >
-                      <Folder className="w-3 h-3" /> Import
-                    </button>
-                  </div>
-                  <p className="text-xs font-mono text-slate-300 break-all select-all">
-                    {movie.file_path || <span className="text-slate-600 italic">Not downloaded</span>}
-                  </p>
-                </div>
+              <div className="space-y-3">
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 w-full">
                   <div className="flex items-center gap-2 sm:gap-2.5 bg-slate-800/30 dark:bg-slate-900/35 border border-slate-700/30 dark:border-white/5 rounded-xl p-2 sm:p-2.5 lg:p-3 min-w-0">
@@ -733,7 +720,7 @@ export default function MovieDetails() {
                       <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-slate-500 block truncate">Resolution</span>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-nowrap whitespace-nowrap">
                         <span className="text-xs sm:text-sm font-semibold text-slate-200 shrink-0 whitespace-nowrap">
-                          {resolution !== 'Unknown' ? resolution : 'Any (1080p+)'}
+                          {resolution !== 'Unknown' ? resolution : '-'}
                         </span>
                         {resolution !== 'Unknown' && codec !== 'Unknown' && (
                           <span className="text-[9px] sm:text-[10px] font-bold text-slate-300 uppercase bg-slate-800/80 px-1.5 py-0.5 rounded border border-white/10 shrink-0 whitespace-nowrap">
@@ -793,148 +780,166 @@ export default function MovieDetails() {
                   </div>
                 </div>
 
-                {/* GRABBED RELEASE | QUALITY PROFILE */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 py-3 gap-3 sm:gap-4">
+                {/* FILE, RELEASE & DETAILS PANEL */}
+                <div className="bg-slate-900/40 border border-white/10 rounded-2xl p-4 space-y-4">
+                  {/* PATH */}
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Grabbed Release</span>
-                    {(movie.scene_name || movie.file_path) ? (
-                      <p className="text-xs font-mono text-slate-300 break-all select-all">
-                        {movie.scene_name || getReleaseTitleFromPath(movie.file_path)}
-                      </p>
-                    ) : (
-                      <p className="text-slate-600 italic text-xs">No release grabbed</p>
-                    )}
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Quality Profile</span>
-                    {updatingQuality ? (
-                      <div className="flex items-center gap-2">
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
-                        <span className="text-xs text-slate-400">Updating...</span>
-                      </div>
-                    ) : (
-                      <div>
-                        <CustomSelect
-                          theme="cyan"
-                          value={movie.quality_profile_id || ''}
-                          onChange={(e) => handleQualityChange(e.target.value ? parseInt(e.target.value) : null)}
-                          options={[
-                            { label: 'Unassigned', value: '' },
-                            ...profiles.filter(p => !p.media_type || p.media_type === 'both' || p.media_type === 'movies').map(p => ({
-                              label: p.name,
-                              value: p.id
-                            }))
-                          ]}
-                        />
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* STUDIO | SUBTITLES */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 py-3 gap-3 sm:gap-4">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Studio</span>
-                    <p className="text-sm font-semibold text-slate-200 truncate">
-                      {tmdbDetails?.production_companies?.[0]?.name || <span className="text-slate-600 italic">Unknown</span>}
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <Folder className="w-3.5 h-3.5 text-slate-500" />
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Path</span>
+                      <button
+                        onClick={() => setFolderBrowserOpen(true)}
+                        className="ml-auto flex items-center gap-1.5 text-[10px] font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 px-2.5 py-1 rounded-lg transition-colors"
+                      >
+                        <Folder className="w-3 h-3" /> Import
+                      </button>
+                    </div>
+                    <p className="text-xs font-mono text-slate-300 break-all select-all">
+                      {movie.file_path || <span className="text-slate-600 italic">Not downloaded</span>}
                     </p>
                   </div>
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block">Subtitles</span>
-                      {movie.file_path && (
-                        <button
-                          onClick={() => setSubManagerOpen(true)}
-                          className="text-[10px] font-semibold text-pink-400 hover:text-pink-300 transition-colors uppercase tracking-wider flex items-center gap-1"
-                        >
-                          Manage
-                        </button>
+
+                  {/* GRABBED RELEASE | QUALITY PROFILE */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 pt-3 border-t border-white/5 gap-3 sm:gap-4">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Grabbed Release</span>
+                      {(movie.scene_name || movie.file_path) ? (
+                        <p className="text-xs font-mono text-slate-300 break-all select-all">
+                          {movie.scene_name || getReleaseTitleFromPath(movie.file_path)}
+                        </p>
+                      ) : (
+                        <p className="text-slate-600 italic text-xs">No release grabbed</p>
                       )}
                     </div>
-                    {!movie.file_path ? (
-                      <p className="text-slate-600 italic text-xs">No file on disk</p>
-                    ) : (
-                      <div className="flex flex-wrap gap-1.5">
-                        {(() => {
-                          const subsData = (() => {
-                            const raw = movie.subtitles;
-                            if (!raw) return [];
-                            if (Array.isArray(raw)) return raw;
-                            try { return JSON.parse(raw); } catch { return []; }
-                          })();
-                          const existingCodes = subsData.map(s => typeof s === 'string' ? s : s.lang).filter(Boolean);
-                          const hasExistingSub = subsData.length > 0;
-                          return providerLangs.map(code => (
-                            <SubtitleLanguageBadge
-                              key={code}
-                              code={code}
-                              exists={existingCodes.includes(code)}
-                              hasExistingSub={hasExistingSub}
-                              isOpen={openLangMenu === `${movie.id}-${code}`}
-                              downloading={downloadingSubs[code]}
-                              onOpenMenu={() => setOpenLangMenu(openLangMenu === `${movie.id}-${code}` ? null : `${movie.id}-${code}`)}
-                              onAutoSearch={async () => {
-                                setOpenLangMenu(null);
-                                setDownloadingSubs(prev => ({ ...prev, [code]: true }));
-                                try {
-                                  const res = await api.post(`/library/movies/${movie.id}/download-subs`, { langCode: code });
-                                  customAlert(res.data.message);
-                                  fetchMovieData();
-                                } catch (err) {
-                                  customAlert(err.response?.data?.message || 'Auto search failed', 'error');
-                                } finally {
-                                  setDownloadingSubs(prev => ({ ...prev, [code]: false }));
-                                }
-                              }}
-                              onManualSearch={() => {
-                                setOpenLangMenu(null);
-                                setSubSearchModal({ open: true, code, label: LANG_NAME[code] || code });
-                                setSubSearchResults([]);
-                                setSubSearched(false);
-                              }}
-                              onAutoTranslate={async () => {
-                                setOpenLangMenu(null);
-                                try {
-                                  const res = await api.post('/library/subtitles/translate', {
-                                    mediaType: 'movie',
-                                    mediaId: movie.id,
-                                    targetLangs: [LANG_NAME[code] || 'Dutch']
-                                  });
-                                  if (res.data.status === 'success') {
-                                    customAlert(`Started translating ${LANG_NAME[code] || code} in background`, 'success');
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Quality Profile</span>
+                      {updatingQuality ? (
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+                          <span className="text-xs text-slate-400">Updating...</span>
+                        </div>
+                      ) : (
+                        <div>
+                          <CustomSelect
+                            theme="cyan"
+                            value={movie.quality_profile_id || ''}
+                            onChange={(e) => handleQualityChange(e.target.value ? parseInt(e.target.value) : null)}
+                            options={[
+                              { label: 'Unassigned', value: '' },
+                              ...profiles.filter(p => !p.media_type || p.media_type === 'both' || p.media_type === 'movies').map(p => ({
+                                label: p.name,
+                                value: p.id
+                              }))
+                            ]}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* SUBTITLES | STUDIO | ADDED */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 pt-3 border-t border-white/5 gap-3 sm:gap-4">
+                    <div>
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block">Subtitles</span>
+                        {movie.file_path && (
+                          <button
+                            onClick={() => setSubManagerOpen(true)}
+                            className="text-[10px] font-semibold text-pink-400 hover:text-pink-300 transition-colors uppercase tracking-wider flex items-center gap-1"
+                          >
+                            Manage
+                          </button>
+                        )}
+                      </div>
+                      {!movie.file_path ? (
+                        <p className="text-slate-600 italic text-xs">No file on disk</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(() => {
+                            const subsData = (() => {
+                              const raw = movie.subtitles;
+                              if (!raw) return [];
+                              if (Array.isArray(raw)) return raw;
+                              try { return JSON.parse(raw); } catch { return []; }
+                            })();
+                            const existingCodes = subsData.map(s => typeof s === 'string' ? s : s.lang).filter(Boolean);
+                            const hasExistingSub = subsData.length > 0;
+                            return providerLangs.map(code => (
+                              <SubtitleLanguageBadge
+                                key={code}
+                                code={code}
+                                exists={existingCodes.includes(code)}
+                                hasExistingSub={hasExistingSub}
+                                isOpen={openLangMenu === `${movie.id}-${code}`}
+                                downloading={downloadingSubs[code]}
+                                onOpenMenu={() => setOpenLangMenu(openLangMenu === `${movie.id}-${code}` ? null : `${movie.id}-${code}`)}
+                                onAutoSearch={async () => {
+                                  setOpenLangMenu(null);
+                                  setDownloadingSubs(prev => ({ ...prev, [code]: true }));
+                                  try {
+                                    const res = await api.post(`/library/movies/${movie.id}/download-subs`, { langCode: code });
+                                    customAlert(res.data.message);
+                                    fetchMovieData();
+                                  } catch (err) {
+                                    customAlert(err.response?.data?.message || 'Auto search failed', 'error');
+                                  } finally {
+                                    setDownloadingSubs(prev => ({ ...prev, [code]: false }));
                                   }
-                                } catch (err) {
-                                  customAlert(err.response?.data?.message || 'Translation failed', 'error');
-                                }
-                              }}
-                            />
-                          ));
-                        })()}
+                                }}
+                                onManualSearch={() => {
+                                  setOpenLangMenu(null);
+                                  setSubSearchModal({ open: true, code, label: LANG_NAME[code] || code });
+                                  setSubSearchResults([]);
+                                  setSubSearched(false);
+                                }}
+                                onAutoTranslate={async () => {
+                                  setOpenLangMenu(null);
+                                  try {
+                                    const res = await api.post('/library/subtitles/translate', {
+                                      mediaType: 'movie',
+                                      mediaId: movie.id,
+                                      targetLangs: [LANG_NAME[code] || 'Dutch']
+                                    });
+                                    if (res.data.status === 'success') {
+                                      customAlert(`Started translating ${LANG_NAME[code] || code} in background`, 'success');
+                                    }
+                                  } catch (err) {
+                                    customAlert(err.response?.data?.message || 'Translation failed', 'error');
+                                  }
+                                }}
+                              />
+                            ));
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Studio</span>
+                      <p className="text-sm font-semibold text-slate-200 truncate">
+                        {tmdbDetails?.production_companies?.[0]?.name || <span className="text-slate-600 italic">Unknown</span>}
+                      </p>
+                    </div>
+                    {addedDate && (
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Added</span>
+                        <p className="text-sm font-semibold text-slate-200">{addedDate}</p>
                       </div>
                     )}
                   </div>
                 </div>
-
-                {/* ADDED */}
-                {addedDate && (
-                  <div className="py-3">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Added</span>
-                    <p className="text-sm font-semibold text-slate-200">{addedDate}</p>
-                  </div>
-                )}
 
                 {/* CAST */}
                 {castList.length > 0 && (
-                  <div className="py-3">
+                  <div className="pt-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-2.5">Cast</span>
-                    <div className="flex gap-6 overflow-x-auto pb-1">
+                    <div className="flex gap-6 overflow-x-auto p-1 -m-1 pb-2">
                       {castList.map((person) => (
                         <Link
                           key={person.credit_id}
                           to={`/person/${person.id}`}
                           className="shrink-0 flex flex-col items-center gap-2 group"
                         >
-                          <div className="relative w-24 h-24 rounded-full overflow-hidden bg-slate-700 ring-2 ring-white/10 group-hover:ring-cyan-500/40 transition-all shadow-md flex items-center justify-center text-slate-500">
+                          <div className="relative w-24 h-24 rounded-full overflow-hidden bg-slate-700 ring-2 ring-white/10 group-hover:ring-cyan-400/70 transition-all shadow-md flex items-center justify-center text-slate-500">
                             <svg className="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
                             {person.profile_path && (
                               <img

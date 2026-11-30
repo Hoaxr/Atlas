@@ -1,6 +1,6 @@
 import ModalShell from './shared/ModalShell';
 import { useState } from 'react';
-import { X, HardDrive, Zap, Search, Trash2, Calendar, FileType, MonitorPlay, Volume2, Info, Eye, Loader2 } from 'lucide-react';
+import { X, HardDrive, Folder, Zap, Search, Trash2, Calendar, FileType, MonitorPlay, Volume2, Info, Eye, Loader2 } from 'lucide-react';
 import { formatSize, parseResolution, parseCodec, parseAudio, getReleaseTitleFromPath } from '../lib/format';
 
 const EpisodeDetailsModal = ({ episode, show, onClose, onAutoSearch, onManualSearch, onDeleteFile, renderSubtitles, renderMonitored }) => {
@@ -73,10 +73,10 @@ const EpisodeDetailsModal = ({ episode, show, onClose, onAutoSearch, onManualSea
           </div>
 
           {/* Metadata Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 w-full mb-6">
-            <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col justify-center transition-colors">
-              <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 truncate">
-                <MonitorPlay className="w-3.5 h-3.5 shrink-0" /> Resolution
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 w-full mb-4">
+            <div className="bg-slate-950/50 p-3 rounded-xl border border-slate-800 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
+                <MonitorPlay className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Resolution
               </div>
               {resolution !== 'Unknown' ? (
                 <div className="flex items-baseline gap-1.5 flex-wrap">
@@ -92,12 +92,12 @@ const EpisodeDetailsModal = ({ episode, show, onClose, onAutoSearch, onManualSea
               )}
             </div>
 
-            <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col justify-center transition-colors">
-              <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 truncate">
-                <Volume2 className="w-3.5 h-3.5 shrink-0" /> Audio
+            <div className="bg-slate-950/50 p-3 rounded-xl border border-slate-800 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
+                <Volume2 className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Audio
               </div>
               {audioVal !== 'Unknown' ? (
-                <span className="inline-flex px-1.5 py-0.5 w-fit rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap truncate">
+                <span className="inline-flex px-1.5 py-0.5 w-fit rounded-md text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 whitespace-nowrap">
                   {audioVal}
                 </span>
               ) : (
@@ -105,37 +105,37 @@ const EpisodeDetailsModal = ({ episode, show, onClose, onAutoSearch, onManualSea
               )}
             </div>
             
-            <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col justify-center transition-colors">
-              <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 truncate">
-                <HardDrive className="w-3.5 h-3.5 shrink-0" /> Size
+            <div className="bg-slate-950/50 p-3 rounded-xl border border-slate-800 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
+                <HardDrive className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Size
               </div>
-              <span className="text-xs sm:text-sm font-bold text-slate-200 truncate">
+              <span className="text-xs sm:text-sm font-bold text-slate-200">
                 {episode.file_size ? formatSize(episode.file_size) : '-'}
               </span>
             </div>
             
-            <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col justify-center transition-colors">
-              <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 truncate">
-                <Calendar className="w-3.5 h-3.5 shrink-0" /> Air Date
+            <div className="bg-slate-950/50 p-3 rounded-xl border border-slate-800 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
+                <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Air Date
               </div>
-              <span className="text-xs sm:text-sm font-medium text-slate-300 truncate">
+              <span className="text-xs sm:text-sm font-medium text-slate-200">
                 {episode.air_date ? new Date(episode.air_date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : 'Unknown'}
               </span>
             </div>
             
-            <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col justify-center transition-colors">
-              <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 truncate">
-                <Eye className="w-3.5 h-3.5 shrink-0" /> Watched
+            <div className="bg-slate-950/50 p-3 rounded-xl border border-slate-800 flex flex-col justify-center">
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
+                <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Watched
               </div>
-              <span className={`text-xs sm:text-sm font-semibold truncate ${episode.watched ? 'text-emerald-400' : 'text-slate-500'}`}>
+              <span className={`text-xs sm:text-sm font-semibold ${episode.watched ? 'text-emerald-400' : 'text-slate-500'}`}>
                 {episode.watched ? 'Yes' : 'No'}
               </span>
             </div>
             
             {renderSubtitles && (
-              <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col justify-center transition-colors">
-                <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5 truncate">
-                  <FileType className="w-3.5 h-3.5 shrink-0" /> Subtitles
+              <div className="bg-slate-950/50 p-3 rounded-xl border border-slate-800 flex flex-col justify-center">
+                <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
+                  <FileType className="w-3.5 h-3.5 text-cyan-400 shrink-0" /> Subtitles
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {renderSubtitles()}
@@ -145,22 +145,22 @@ const EpisodeDetailsModal = ({ episode, show, onClose, onAutoSearch, onManualSea
           </div>
 
           {/* Paths and Filenames */}
-          <div className="space-y-2.5 mb-4">
-            <div className="bg-slate-950/50 p-3.5 rounded-xl border border-slate-800">
-              <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
-                <HardDrive className="w-3.5 h-3.5" /> File Path
+          <div className="bg-slate-950/50 p-3.5 rounded-xl border border-slate-800 space-y-3 mb-4">
+            <div>
+              <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1">
+                <Folder className="w-3.5 h-3.5 text-slate-500" /> File Path
               </div>
-              <p className="font-mono text-xs text-slate-400 break-all select-all">
+              <p className="font-mono text-xs text-slate-300 break-all select-all">
                 {episode.file_path || <span className="text-slate-600 italic">Not downloaded</span>}
               </p>
             </div>
 
             {(episode.scene_name || episode.file_path) && (
-              <div className="bg-slate-950/50 p-3.5 rounded-xl border border-slate-800">
-                <div className="flex items-center gap-1.5 text-slate-500 text-[10px] uppercase tracking-widest font-semibold mb-1.5">
-                  <FileType className="w-3.5 h-3.5" /> Release Name
+              <div className="pt-3 border-t border-slate-800/80">
+                <div className="flex items-center gap-1.5 text-slate-400 text-[10px] uppercase tracking-widest font-semibold mb-1">
+                  <FileType className="w-3.5 h-3.5 text-slate-500" /> Release Name
                 </div>
-                <p className="font-mono text-xs text-slate-400 break-all select-all">
+                <p className="font-mono text-xs text-slate-300 break-all select-all">
                   {episode.scene_name || getReleaseTitleFromPath(episode.file_path)}
                 </p>
               </div>
@@ -191,7 +191,7 @@ const EpisodeDetailsModal = ({ episode, show, onClose, onAutoSearch, onManualSea
                 }
               }}
               disabled={autoSearching}
-              className="flex items-center justify-center gap-1.5 bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-2 px-4 rounded-lg transition-colors text-xs disabled:opacity-60 disabled:cursor-not-allowed"
+              className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2 px-4 rounded-lg shadow-lg shadow-cyan-500/20 transition-all text-xs disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {autoSearching ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

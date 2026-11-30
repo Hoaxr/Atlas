@@ -433,27 +433,29 @@ export default function ShowDetails() {
               </div>
 
               {/* Rating + Status */}
-              <div className="grid grid-cols-2 gap-2 bg-slate-950/40 border border-white/5 rounded-2xl p-2.5">
-                <div className="bg-slate-800/40 rounded-xl p-2.5 text-center border border-white/5">
-                  <div className="flex items-center justify-center gap-1 mb-0.5">
+              <div className="grid grid-cols-2 divide-x divide-white/10 bg-slate-900/45 border border-white/10 rounded-2xl py-3">
+                <div className="flex flex-col items-center justify-center px-2">
+                  <div className="flex items-center justify-center gap-1 h-5">
                     <Star className={`w-3.5 h-3.5 ${show.rating > 0 ? 'text-amber-400 fill-amber-400' : 'text-slate-500'}`} />
-                    <span className="text-sm font-bold text-white">{show.rating > 0 ? Number(show.rating).toFixed(1) : 'N/A'}</span>
-                    {show.rating > 0 && <span className="text-xs text-slate-500">/10</span>}
+                    <span className="text-sm font-bold text-white leading-none">{show.rating > 0 ? Number(show.rating).toFixed(1) : 'N/A'}</span>
+                    {show.rating > 0 && <span className="text-[11px] text-slate-500 leading-none">/10</span>}
                   </div>
-                  <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold">TMDB Rating</p>
+                  <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold mt-1">TMDB Rating</p>
                 </div>
-                <div className="bg-slate-800/40 rounded-xl p-2.5 text-center border border-white/5">
-                  <p className={`text-xs font-bold capitalize mb-0.5 ${
-                    show.status === 'downloaded' ? 'text-emerald-400' : 
-                    show.status === 'downloading' ? 'text-blue-400' : 
-                    show.status === 'wanted' ? 'text-pink-400' : 
-                    show.status === 'monitored' ? 'text-amber-400' : 
-                    show.status === 'unmonitored' ? 'text-slate-400' : 
-                    'text-rose-400'
-                  }`}>
-                    {show.status === 'wanted' ? 'Watchlist' : show.status}
-                  </p>
-                  <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold">Status</p>
+                <div className="flex flex-col items-center justify-center px-2">
+                  <div className="flex items-center justify-center h-5">
+                    <span className={`text-xs font-bold capitalize leading-none ${
+                      show.status === 'downloaded' ? 'text-emerald-400' : 
+                      show.status === 'downloading' ? 'text-blue-400' : 
+                      show.status === 'wanted' ? 'text-pink-400' : 
+                      show.status === 'monitored' ? 'text-amber-400' : 
+                      show.status === 'unmonitored' ? 'text-slate-400' : 
+                      'text-rose-400'
+                    }`}>
+                      {show.status === 'wanted' ? 'Watchlist' : show.status}
+                    </span>
+                  </div>
+                  <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold mt-1">Status</p>
                 </div>
               </div>
             </div>
@@ -622,15 +624,7 @@ export default function ShowDetails() {
               )}
 
               {/* ── Metadata Section ── */}
-              <div className="divide-y divide-white/5">
-
-                {/* PATH */}
-                <div className="py-3">
-                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Path</span>
-                  <p className="text-xs font-mono text-slate-300 truncate" title={show.folder_path}>
-                    {show.folder_path || <span className="text-slate-600 italic">Not downloaded</span>}
-                  </p>
-                </div>
+              <div className="space-y-3">
 
                 {/* RESOLUTION | SIZE | LANGUAGE | WATCHED | AUDIO */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 w-full">
@@ -720,8 +714,14 @@ export default function ShowDetails() {
                   </div>
                 </div>
 
-                {/* QUALITY PROFILE & CALENDAR RELEASE DAY */}
-                <div className="py-3 flex flex-wrap gap-4 sm:gap-6 items-center">
+                {/* PATH & QUALITY PROFILE */}
+                <div className="bg-slate-900/40 border border-white/10 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Path</span>
+                    <p className="text-xs font-mono text-slate-300 truncate" title={show.folder_path}>
+                      {show.folder_path || <span className="text-slate-600 italic">Not downloaded</span>}
+                    </p>
+                  </div>
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500 block mb-1">Quality Profile</span>
                     {updatingQuality ? (

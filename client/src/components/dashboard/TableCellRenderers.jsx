@@ -12,14 +12,14 @@ const YearCell = ({ item }) => (
 const RatingCell = ({ item }) => (
   <td className="py-2.5 px-4 text-slate-300 text-sm font-medium">
     {item.rating > 0 ? (
-      <div className="flex items-center gap-1.5 w-fit bg-slate-950/50 px-2.5 py-0.5 rounded-lg border border-white/5 shadow-inner">
-        <Star className="w-3.5 h-3.5 text-yellow-400 fill-yellow-400 drop-shadow-sm" />
-        <span className="text-sm font-bold text-slate-600 dark:text-slate-200">{Number(item.rating).toFixed(1)}</span>
+      <div className="flex items-center gap-1 w-fit bg-amber-400 px-2.5 py-0.5 rounded-full shadow-sm">
+        <Star className="w-3 h-3 text-slate-950 fill-slate-950 shrink-0" />
+        <span className="text-xs font-extrabold tabular-nums text-slate-950 leading-none">{Number(item.rating).toFixed(1)}</span>
       </div>
     ) : (
-      <div className="flex items-center gap-1.5 w-fit bg-slate-950/30 px-2 py-0.5 rounded-lg border border-white/5">
-        <Star className="w-3.5 h-3.5 text-slate-600" />
-        <span className="text-xs font-semibold text-slate-500">N/A</span>
+      <div className="flex items-center gap-1 w-fit bg-slate-800/40 px-2 py-0.5 rounded-full border border-white/5">
+        <Star className="w-3 h-3 text-slate-500" />
+        <span className="text-xs font-semibold text-slate-400 leading-none">N/A</span>
       </div>
     )}
   </td>

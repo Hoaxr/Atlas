@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import api from '../../lib/api';
-import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, ArrowRight, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Check, Grid3x3 } from 'lucide-react';
+import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Check, Grid3x3 } from 'lucide-react';
 import { customAlert, customConfirm } from '../../utils/alerts';
 import { cachedMovies, cachedShows, setCachedMovies, setCachedShows } from '../../lib/libraryCache';
 import { parseResolution, parseCodec } from '../../lib/format';
@@ -34,18 +34,18 @@ export default function Dashboard() {
   useEffect(() => {
     setScrollElement(document.querySelector('main'));
   }, []);
-  
+
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [searchMediaId, setSearchMediaId] = useState(null);
   const [searchMediaType, setSearchMediaType] = useState(null);
   const [searchMediaTitle, setSearchMediaTitle] = useState('');
   const [searchMediaSeasonCount, setSearchMediaSeasonCount] = useState(null);
-  
+
   // Bulk selection
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
-  
+
   const viewMode = location.pathname.includes('shows') ? 'shows' : 'movies';
   const scopeKey = (key) => `atlas_${viewMode}_${key}`;
 
@@ -186,16 +186,16 @@ export default function Dashboard() {
 
   // Column definitions for dynamic table rendering
   const COLUMN_DEFS = {
-    year:          { label: 'Year',       sortField: 'year',         w: 'w-24' },
-    rating:        { label: 'Rating',     sortField: 'rating',       w: 'w-32' },
-    resolution:    { label: 'Resolution', sortField: 'resolution',   w: 'w-24 whitespace-nowrap' },
-    codec:         { label: 'Codec',      sortField: 'codec',        w: 'w-20 whitespace-nowrap' },
-    audio:         { label: 'Audio',      sortField: 'audio',        w: 'w-24 whitespace-nowrap' },
-    size:          { label: 'Size',       sortField: 'size',         w: 'w-28' },
-    seasons:       { label: 'Seasons',    sortField: 'season_count', w: 'w-24 whitespace-nowrap', showsOnly: true },
-    episodes:      { label: 'Episodes',   sortField: 'missing_episodes', w: 'w-24 whitespace-nowrap', showsOnly: true },
-    subtitles:     { label: 'Subtitles',  sortField: null,           w: 'w-32', moviesOnly: true },
-    status:        { label: 'Status',     sortField: 'status',        w: 'w-32' },
+    year: { label: 'Year', sortField: 'year', w: 'w-24' },
+    rating: { label: 'Rating', sortField: 'rating', w: 'w-32' },
+    resolution: { label: 'Resolution', sortField: 'resolution', w: 'w-24 whitespace-nowrap' },
+    codec: { label: 'Codec', sortField: 'codec', w: 'w-20 whitespace-nowrap' },
+    audio: { label: 'Audio', sortField: 'audio', w: 'w-24 whitespace-nowrap' },
+    size: { label: 'Size', sortField: 'size', w: 'w-28' },
+    seasons: { label: 'Seasons', sortField: 'season_count', w: 'w-24 whitespace-nowrap', showsOnly: true },
+    episodes: { label: 'Episodes', sortField: 'missing_episodes', w: 'w-24 whitespace-nowrap', showsOnly: true },
+    subtitles: { label: 'Subtitles', sortField: null, w: 'w-32', moviesOnly: true },
+    status: { label: 'Status', sortField: 'status', w: 'w-32' },
   };
 
   const visibleOrderedColumns = columnOrder.filter(col => {
@@ -261,7 +261,7 @@ export default function Dashboard() {
     setYearFilter(localStorage.getItem(scopeKey('YearFilter')) || 'all');
     setSort(localStorage.getItem(scopeKey('Sort')) || 'added_desc');
     setPage(1);
-    
+
     // Fetch data for the current view
     setLoading(true);
     fetchViewData(viewMode, false);
@@ -344,13 +344,31 @@ export default function Dashboard() {
     fetchViewData(viewMode, true);
   };
 
+  const handleToggleWatched = async (e, item) => {
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      const newWatched = !item.watched;
+      const endpoint = viewMode === 'movies'
+        ? `/library/movies/${item.id}/watched`
+        : `/library/shows/${item.id}/watched`;
+      const res = await api.patch(endpoint, { watched: newWatched });
+      if (res.data.status === 'success') {
+        refreshLibrary();
+        customAlert(newWatched ? 'Marked as watched' : 'Marked as unwatched');
+      }
+    } catch {
+      customAlert('Failed to update watch status', 'error');
+    }
+  };
+
   // --- Compute derived data for filters ---
   const sourceData = viewMode === 'movies' ? movies : shows;
 
   // Unique years from ALL items (stable regardless of filters)
   const allYears = useMemo(() =>
     [...new Set(sourceData.map(item => item.year).filter(Boolean))].sort((a, b) => b - a),
-  [sourceData]);
+    [sourceData]);
 
   // Unique genres from ALL items (stored as comma-separated)
   const allGenres = useMemo(() => {
@@ -592,7 +610,7 @@ export default function Dashboard() {
   }, [viewMode]);
 
   const paginatedItems = displayItems.slice(0, page * itemsPerPage);
-  
+
   const loadMoreRef = useRef(null);
   useEffect(() => {
     if (!loadMoreRef.current) return;
@@ -601,7 +619,7 @@ export default function Dashboard() {
         setPage(p => p + 1);
       }
     }, { rootMargin: '400px' });
-    
+
     observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
   }, [paginatedItems.length, displayItems.length]);
@@ -787,11 +805,10 @@ export default function Dashboard() {
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               title="Filters"
               aria-label="Filters"
-              className={`relative w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium rounded-xl border transition-colors shrink-0 ${
-                showAdvancedFilters || activeFilterCount > 0
-                  ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
-                  : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
-              }`}
+              className={`relative w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium rounded-xl border transition-colors shrink-0 ${showAdvancedFilters || activeFilterCount > 0
+                ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
+                : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
+                }`}
             >
               <FilterIcon className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${showAdvancedFilters || activeFilterCount > 0 ? 'text-cyan-400' : 'text-slate-400'}`} />
               <span className="hidden sm:inline">Filters</span>
@@ -816,9 +833,8 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setViewStyle('grid')}
-                  className={`relative h-8 px-3.5 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                    viewStyle === 'grid' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-                  }`}
+                  className={`relative h-8 px-3.5 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${viewStyle === 'grid' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+                    }`}
                   title="Grid View"
                 >
                   {viewStyle === 'grid' && (
@@ -833,9 +849,8 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => setViewStyle('list')}
-                  className={`relative h-8 px-3.5 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                    viewStyle === 'list' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-                  }`}
+                  className={`relative h-8 px-3.5 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${viewStyle === 'list' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+                    }`}
                   title="List View"
                 >
                   {viewStyle === 'list' && (
@@ -853,9 +868,8 @@ export default function Dashboard() {
                     <div className="w-px h-4 bg-[#1c2d46] mx-1" />
                     <button
                       onClick={() => setColumnsMenuOpen(!columnsMenuOpen)}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        columnsMenuOpen ? 'bg-[#16273f] text-cyan-400 font-medium shadow-sm' : 'text-slate-100 hover:text-white'
-                      }`}
+                      className={`p-1.5 rounded-lg transition-colors ${columnsMenuOpen ? 'bg-[#16273f] text-cyan-400 font-medium shadow-sm' : 'text-slate-100 hover:text-white'
+                        }`}
                       title="Table Columns"
                       aria-label="Table Columns"
                       aria-expanded={columnsMenuOpen}
@@ -878,11 +892,10 @@ export default function Dashboard() {
                             return (
                               <label
                                 key={col}
-                                className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-[#0d2b51]/60 text-white font-medium'
-                                    : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
-                                }`}
+                                className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${isSelected
+                                  ? 'bg-[#0d2b51]/60 text-white font-medium'
+                                  : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
+                                  }`}
                                 onClick={(e) => {
                                   e.preventDefault();
                                   setTableColumns(prev => ({ ...prev, [col]: !prev[col] }));
@@ -890,11 +903,10 @@ export default function Dashboard() {
                               >
                                 <div className="flex items-center gap-2.5">
                                   <div
-                                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                                      isSelected
-                                        ? 'bg-[#0d2b51] border-[#1b4273]'
-                                        : 'bg-slate-900 border-slate-700/80'
-                                    }`}
+                                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isSelected
+                                      ? 'bg-[#0d2b51] border-[#1b4273]'
+                                      : 'bg-slate-900 border-slate-700/80'
+                                      }`}
                                   >
                                     {isSelected && <Check className="w-3 h-3 text-[#e7ecf6]" />}
                                   </div>
@@ -904,7 +916,7 @@ export default function Dashboard() {
                                   type="checkbox"
                                   className="hidden"
                                   checked={isSelected}
-                                  onChange={() => {}}
+                                  onChange={() => { }}
                                 />
                               </label>
                             );
@@ -1093,9 +1105,9 @@ export default function Dashboard() {
           </div>
         )}
       </div>
-      
+
       <div className="relative min-h-[calc(100vh-200px)] pt-2">
-        
+
         <BulkActions
           selectedIds={selectedIds}
           bulkLoading={bulkLoading}
@@ -1124,591 +1136,557 @@ export default function Dashboard() {
             }}
           >
 
-          {viewStyle === 'grid' ? (
-            scrollElement ? (
-              <VirtuosoGrid
-                customScrollParent={scrollElement}
-                overscan={4000}
-                initialItemCount={Math.min(40, displayItems.length)}
-                data={displayItems}
-                components={gridComponents}
-                itemContent={(index, item) => {
-                  if (!item) return <div key={`empty-${index}`} />;
-                  const isCompact = cardScale.isCompact;
-                  return (
-                  <div 
-                    key={item.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`View details for ${item.title}`}
-                    onClick={() => {
-                      if (viewMode === 'shows') navigate(`/shows/${item.id}`);
-                      else navigate(`/movies/${item.id}`);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        if (viewMode === 'shows') navigate(`/shows/${item.id}`);
-                        else navigate(`/movies/${item.id}`);
-                      }
-                    }}
-                    className={`w-full h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group hover:scale-[1.02] transition-all duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40`}
-                  >
-                  <div 
-                    style={{
-                      top: `${cardScale.cornerOffset}px`,
-                      left: `${cardScale.cornerOffset}px`,
-                    }}
-                    className="absolute z-20"
-                  >
-                    <button 
-                      onClick={async (e) => {
-                        e.stopPropagation(); e.preventDefault();
-                        try {
-                          const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/toggle-monitor` : `/library/shows/${item.id}/toggle-monitor`;
-                          const res = await api.post(endpoint);
-                          if (res.data.status === 'success') {
-                            refreshLibrary();
-                            customAlert(res.data.data?.monitored ? 'Now monitored' : 'Now unmonitored');
-                          }
-                        } catch {
-                          customAlert('Failed to toggle monitor status', 'error');
-                        }
-                      }}
-                      style={{
-                        width: `${cardScale.badgeSize}px`,
-                        height: `${cardScale.badgeSize}px`,
-                      }}
-                      className="rounded-full bg-slate-900/80 hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/btn"
-                      title={item.monitored ? 'Unmonitor' : 'Monitor'}
-                    >
-                      {item.monitored ? (
-                        <Bookmark 
-                          style={{
-                            width: `${cardScale.badgeIconSize}px`,
-                            height: `${cardScale.badgeIconSize}px`,
-                          }}
-                          className="text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent" 
-                        />
-                      ) : (
-                        <Bookmark 
-                          style={{
-                            width: `${cardScale.badgeIconSize}px`,
-                            height: `${cardScale.badgeIconSize}px`,
-                          }}
-                          className="text-rose-400 group-hover/btn:text-emerald-400" 
-                        />
-                      )}
-                    </button>
-                  </div>
-
-                  <div 
-                    style={{
-                      top: `${cardScale.cornerOffset}px`,
-                      right: `${cardScale.cornerOffset}px`,
-                      gap: `${cardScale.badgeGap}px`,
-                    }}
-                    className="absolute z-20 flex"
-                  >
-                    {(item.status === 'downloading' || (viewMode === 'shows' && item.downloading_episodes > 0)) && (
-                      <div 
-                        style={{
-                          width: `${cardScale.badgeSize}px`,
-                          height: `${cardScale.badgeSize}px`,
-                        }}
-                        className="rounded-full bg-slate-900/80 flex items-center justify-center shadow-lg" 
-                        title="Downloading"
-                      >
-                        <Activity 
-                          style={{
-                            width: `${cardScale.badgeIconSize}px`,
-                            height: `${cardScale.badgeIconSize}px`,
-                          }}
-                          className="text-blue-400 animate-pulse" 
-                        />
-                      </div>
-                    )}
-                    {viewMode === 'shows' && item.status !== 'downloading' && !item.downloading_episodes && (
-                      item.missing_episodes > 0 ? (
-                        <div 
-                          style={{
-                            width: `${cardScale.badgeSize}px`,
-                            height: `${cardScale.badgeSize}px`,
-                          }}
-                          className="rounded-full bg-slate-900/80 flex items-center justify-center shadow-lg" 
-                          title={`${item.missing_episodes} Missing Episode${item.missing_episodes > 1 ? 's' : ''}`}
-                        >
-                          <AlertCircle 
-                            style={{
-                              width: `${cardScale.badgeIconSize}px`,
-                              height: `${cardScale.badgeIconSize}px`,
-                            }}
-                            className="text-amber-500" 
-                          />
-                        </div>
-                      ) : (item.downloaded_episodes > 0 || item.status === 'downloaded') ? (
-                        <div 
-                          style={{
-                            width: `${cardScale.badgeSize}px`,
-                            height: `${cardScale.badgeSize}px`,
-                          }}
-                          className="rounded-full bg-slate-900/80 flex items-center justify-center shadow-lg" 
-                          title="Available"
-                        >
-                          <CheckCircle2 
-                            style={{
-                              width: `${cardScale.badgeIconSize}px`,
-                              height: `${cardScale.badgeIconSize}px`,
-                            }}
-                            className="text-emerald-400 fill-emerald-400/20" 
-                          />
-                        </div>
-                      ) : null
-                    )}
-                    {viewMode === 'movies' && item.status !== 'downloading' && (
-                      <>
-                        {item.status === 'downloaded' && (
-                          <div 
-                            style={{
-                              width: `${cardScale.badgeSize}px`,
-                              height: `${cardScale.badgeSize}px`,
-                            }}
-                            className="rounded-full bg-slate-900/80 flex items-center justify-center shadow-lg" 
-                            title="Available"
-                          >
-                            <CheckCircle2 
-                              style={{
-                                width: `${cardScale.badgeIconSize}px`,
-                                height: `${cardScale.badgeIconSize}px`,
-                              }}
-                              className="text-emerald-400 fill-emerald-400/20" 
-                            />
-                          </div>
-                        )}
-                        {item.status === 'monitored' && (
-                          <div 
-                            style={{
-                              width: `${cardScale.badgeSize}px`,
-                              height: `${cardScale.badgeSize}px`,
-                            }}
-                            className="rounded-full bg-slate-900/80 flex items-center justify-center shadow-lg" 
-                            title={
-                              item.release_date && new Date(item.release_date) > new Date()
-                                ? 'Missing / Not Released Yet'
-                                : 'Missing'
-                            }
-                          >
-                            <AlertCircle 
-                              style={{
-                                width: `${cardScale.badgeIconSize}px`,
-                                height: `${cardScale.badgeIconSize}px`,
-                              }}
-                              className={item.release_date && new Date(item.release_date) > new Date() ? 'text-amber-400' : 'text-amber-500'} 
-                            />
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-
-                  <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
-                    {/* Placeholder backdrop icon */}
-                    <div className="absolute inset-0 flex items-center justify-center text-slate-700/60 pointer-events-none">
-                      {viewMode === 'shows' ? (
-                        <Tv 
-                          style={{
-                            width: `${cardScale.backdropIconSize}px`,
-                            height: `${cardScale.backdropIconSize}px`,
-                          }} 
-                          className="stroke-[1.5]" 
-                        />
-                      ) : (
-                        <Film 
-                          style={{
-                            width: `${cardScale.backdropIconSize}px`,
-                            height: `${cardScale.backdropIconSize}px`,
-                          }} 
-                          className="stroke-[1.5]" 
-                        />
-                      )}
-                    </div>
-
-                    {item.watched ? (
-                      <div 
-                        style={{
-                          width: `${cardScale.badgeSize}px`,
-                          height: `${cardScale.badgeSize}px`,
-                          bottom: `${cardScale.cornerOffset}px`,
-                          left: `${cardScale.cornerOffset}px`,
-                        }}
-                        className="absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 shadow-lg md:group-hover:opacity-0 transition-opacity duration-200"
-                        title="Watched"
-                      >
-                        <Eye 
-                          style={{
-                            width: `${cardScale.badgeIconSize}px`,
-                            height: `${cardScale.badgeIconSize}px`,
-                          }}
-                          className="text-emerald-400" 
-                        />
-                      </div>
-                    ) : null}
-                    {viewMode === 'shows' && item.season_count > 0 && (
-                      <div 
-                        style={{
-                          height: `${cardScale.seasonHeight}px`,
-                          bottom: `${cardScale.cornerOffset}px`,
-                          right: `${cardScale.cornerOffset}px`,
-                          paddingLeft: `${cardScale.seasonPaddingX}px`,
-                          paddingRight: `${cardScale.seasonPaddingX}px`,
-                          gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
-                        }}
-                        className="absolute z-20 flex items-center bg-slate-900/80 backdrop-blur rounded-md border border-cyan-500/30 shadow-lg md:group-hover:opacity-0 transition-opacity duration-200"
-                      >
-                        <Tv 
-                          style={{
-                            width: `${cardScale.seasonIconSize}px`,
-                            height: `${cardScale.seasonIconSize}px`,
-                          }}
-                          className="text-cyan-400" 
-                        />
-                        <span 
-                          style={{
-                            fontSize: `${cardScale.seasonFontSize}px`,
-                          }}
-                          className="font-bold text-cyan-300 leading-none"
-                        >
-                          {item.season_count}
-                        </span>
-                      </div>
-                    )}
-
-                    <img 
-                      src={posterUrl(viewMode, item.tmdb_id, item.poster_path)} 
-                      alt={item.title}
-                      width="500"
-                      height="750"
-                      loading="lazy"
-                      decoding="async"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        const attempts = parseInt(target.dataset.retryCount || '0', 10);
-                        if (attempts < 2) {
-                          // Transient network/socket abort: retry the local cached poster endpoint once with slight delay
-                          target.dataset.retryCount = String(attempts + 1);
-                          setTimeout(() => {
-                            const base = posterUrl(viewMode, item.tmdb_id, item.poster_path);
-                            target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
-                          }, 500);
-                        } else if (item.poster_path && !target.dataset.fallback) {
-                          // Fallback directly to TMDB CDN if local server fails repeatedly
-                          target.dataset.fallback = 'true';
-                          target.src = `https://image.tmdb.org/t/p/w500${item.poster_path}`;
-                        } else if (item.poster_path && !target.dataset.fallbackSmall) {
-                          target.dataset.fallbackSmall = 'true';
-                          target.src = `https://image.tmdb.org/t/p/w342${item.poster_path}`;
-                        } else {
-                          target.style.display = 'none';
-                        }
-                      }}
-                      className="w-full h-full object-cover relative z-10"
-                    />
-                    <div className="absolute inset-0 bg-slate-950/80 opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 hidden md:flex items-center justify-center p-2 sm:p-3 z-10 pointer-events-none">
-                      {/* Center Floating Action Dock */}
-                      <div 
-                        style={{
-                          gap: `${cardScale.dockGap}px`,
-                          padding: `${cardScale.dockPadding}px`,
-                        }}
-                        className="flex items-center rounded-full bg-slate-900/90 backdrop-blur-md border border-white/10 shadow-2xl pointer-events-auto"
-                      >
-                        <button 
-                          onClick={async (e) => { 
-                            e.stopPropagation(); e.preventDefault(); 
-                            customAlert(`Starting auto-search for ${item.title}...`);
-                            try {
-                              const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/auto-search` : `/library/shows/${item.id}/auto-search`;
-                              const res = await api.post(endpoint);
-                              if (res.data.status === 'success') {
-                                customAlert(res.data.message || `Found & downloading: ${res.data.data?.title || 'torrents'}`);
-                                refreshLibrary();
-                              }
-                            } catch (err) {
-                              console.error(err);
-                              customAlert('Auto-search failed to find any results', 'error');
-                            }
-                          }}
-                          style={{
-                            width: `${cardScale.dockBtnSize}px`,
-                            height: `${cardScale.dockBtnSize}px`,
-                          }}
-                          className="bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-full font-bold flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
-                          title="Auto Search"
-                        >
-                          <Zap 
-                            style={{
-                              width: `${cardScale.dockIconSize}px`,
-                              height: `${cardScale.dockIconSize}px`,
-                            }}
-                            className="fill-current" 
-                          />
-                        </button>
-                        <button 
-                          onClick={(e) => { 
-                            e.stopPropagation(); e.preventDefault(); 
-                            setSearchMediaId(item.id);
-                            setSearchMediaType(viewMode === 'movies' ? 'movie' : 'show');
-                            setSearchMediaTitle(item.title);
-                            setSearchMediaSeasonCount(item.season_count || 1);
-                            setSearchModalOpen(true);
-                          }}
-                          style={{
-                            width: `${cardScale.dockBtnSize}px`,
-                            height: `${cardScale.dockBtnSize}px`,
-                          }}
-                          className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-full font-bold flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
-                          title="Manual Search"
-                        >
-                          <Search 
-                            style={{
-                              width: `${cardScale.dockIconSize}px`,
-                              height: `${cardScale.dockIconSize}px`,
-                            }}
-                          />
-                        </button>
-                        <button 
-                          onClick={async (e) => {
-                            e.stopPropagation(); e.preventDefault();
-                            try {
-                              const newWatched = !item.watched;
-                              const endpoint = viewMode === 'movies' 
-                                ? `/library/movies/${item.id}/watched` 
-                                : `/library/shows/${item.id}/watched`;
-                              const res = await api.patch(endpoint, { watched: newWatched });
-                              if (res.data.status === 'success') {
-                                refreshLibrary();
-                                customAlert(newWatched ? 'Marked as watched' : 'Marked as unwatched');
-                              }
-                            } catch {
-                              customAlert('Failed to update watch status', 'error');
-                            }
-                          }}
-                          style={{
-                            width: `${cardScale.dockBtnSize}px`,
-                            height: `${cardScale.dockBtnSize}px`,
-                          }}
-                          className={`rounded-full font-bold flex items-center justify-center transition-transform hover:scale-110 shadow-lg ${
-                            item.watched 
-                              ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950' 
-                              : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10'
-                          }`}
-                          title={item.watched ? 'Mark as Unwatched' : 'Mark as Watched'}
-                        >
-                          {item.watched ? (
-                            <Eye 
-                              style={{
-                                width: `${cardScale.dockIconSize}px`,
-                                height: `${cardScale.dockIconSize}px`,
-                              }}
-                            />
-                          ) : (
-                            <EyeOff 
-                              style={{
-                                width: `${cardScale.dockIconSize}px`,
-                                height: `${cardScale.dockIconSize}px`,
-                              }}
-                            />
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className={`${isCompact ? 'p-1.5 sm:p-2.5' : 'p-2 sm:p-3 md:p-4'} w-full flex-1 flex flex-col justify-between relative z-20 bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <h3 className={`font-semibold ${isCompact ? 'text-[11px] sm:text-xs leading-snug' : 'text-xs sm:text-sm'} text-slate-100 group-hover:text-cyan-400 transition-colors truncate tracking-wide flex-1`} title={item.title}>
-                        {item.title}
-                      </h3>
-                      {!isCompact && (
-                        <ArrowRight className="w-3.5 h-3.5 text-cyan-400 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 flex-shrink-0 hidden sm:block" />
-                      )}
-                    </div>
-                    <div className={`flex justify-between items-center ${isCompact ? 'mt-0.5' : 'mt-1 sm:mt-2'}`}>
-                      <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} text-slate-500 font-medium tracking-wider uppercase`}>{item.year}</span>
-                      <div className="flex items-center gap-1">
-                        {item.rating > 0 ? (
-                          <div className={`flex items-center gap-1 bg-amber-500/10 ${isCompact ? 'px-1 py-0.5' : 'px-1.5 sm:px-2 py-0.5'} rounded-md border border-amber-500/20`}>
-                            <Star className={`${isCompact ? 'w-2 h-2 sm:w-2.5 sm:h-2.5' : 'w-2.5 h-2.5 sm:w-3 sm:h-3'} text-amber-400 fill-amber-400`} />
-                            <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-bold text-amber-300`}>{Number(item.rating).toFixed(1)}</span>
-                          </div>
-                        ) : (
-                          <div className={`flex items-center gap-1 bg-slate-800/40 ${isCompact ? 'px-1 py-0.5' : 'px-1.5 sm:px-2 py-0.5'} rounded-md border border-white/5`}>
-                            <Star className={`${isCompact ? 'w-2 h-2 sm:w-2.5 sm:h-2.5' : 'w-2.5 h-2.5 sm:w-3 sm:h-3'} text-slate-500`} />
-                            <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-medium text-slate-400`}>N/A</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                );
-              }}
-            />
-            ) : null
-          ) : viewStyle === 'list' ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-white/5 text-slate-400 text-sm">
-                  <th className="py-3 px-2 font-medium w-8">
-                    <button
-                      onClick={toggleSelectAll}
-                      className="p-2 -m-2 rounded hover:bg-slate-700 transition-colors"
-                      title="Select All"
-                      aria-label={selectedIds.size === displayItems.length && displayItems.length > 0 ? 'Deselect all' : 'Select all'}
-                    >
-                      {selectedIds.size === displayItems.length && displayItems.length > 0 ? (
-                        <CheckSquare className="w-4 h-4 text-cyan-400" />
-                      ) : selectedIds.size > 0 ? (
-                        <div className="w-4 h-4 rounded border-2 border-cyan-400/50 bg-cyan-400/20" />
-                      ) : (
-                        <Square className="w-4 h-4 text-slate-600 hover:text-slate-400 transition-colors" />
-                      )}
-                    </button>
-                  </th>
-                  <th className="py-3 px-4 font-medium cursor-pointer hover:text-white transition-colors select-none group" onClick={() => handleSortClick('title')}>Title<SortIcon field="title" sort={sort} /></th>
-                  {visibleOrderedColumns.map(colKey => {
-                    const def = COLUMN_DEFS[colKey];
+            {viewStyle === 'grid' ? (
+              scrollElement ? (
+                <VirtuosoGrid
+                  customScrollParent={scrollElement}
+                  overscan={4000}
+                  initialItemCount={Math.min(40, displayItems.length)}
+                  data={displayItems}
+                  components={gridComponents}
+                  itemContent={(index, item) => {
+                    if (!item) return <div key={`empty-${index}`} />;
+                    const isCompact = cardScale.isCompact;
                     return (
-                      <th
-                        key={colKey}
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, colKey)}
-                        onDragOver={(e) => handleDragOver(e, colKey)}
-                        onDragLeave={handleDragLeave}
-                        onDrop={(e) => handleDrop(e, colKey)}
-                        onDragEnd={() => { setDragColumn(null); setDragOverColumn(null); }}
-                        onClick={() => handleSortClick(def.sortField)}
-                        className={`py-3 px-4 font-medium cursor-pointer hover:text-white transition-colors select-none group ${def.w} ${dragColumn === colKey ? 'opacity-50' : ''} ${dragOverColumn === colKey ? 'border-l-2 border-cyan-400' : ''}`}
+                      <div
+                        key={item.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`View details for ${item.title}`}
+                        onClick={() => {
+                          if (viewMode === 'shows') navigate(`/shows/${item.id}`);
+                          else navigate(`/movies/${item.id}`);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (viewMode === 'shows') navigate(`/shows/${item.id}`);
+                            else navigate(`/movies/${item.id}`);
+                          }
+                        }}
+                        className={`w-full h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group transition-[transform,box-shadow,border-color] duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40`}
                       >
-                        {def.label}<SortIcon field={def.sortField} sort={sort} />
-                      </th>
-                    );
-                  })}
-                  <th className="py-3 px-4 font-medium w-24 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {paginatedItems.map(item => (
-                  <tr 
-                    key={item.id}
-                    tabIndex={0}
-                    aria-label={`View details for ${item.title}`}
-                    onClick={() => {
-                      if (viewMode === 'shows') {
-                        navigate(`/shows/${item.id}`);
-                      } else {
-                        navigate(`/movies/${item.id}`);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        if (viewMode === 'shows') navigate(`/shows/${item.id}`);
-                        else navigate(`/movies/${item.id}`);
-                      }
-                    }}
-                    className={`hover:bg-slate-800/50 cursor-pointer transition-colors group focus:outline-none focus:bg-slate-800/50 ${selectedIds.has(item.id) ? 'bg-cyan-500/5 ring-1 ring-cyan-500/20' : ''}`}
-                  >
-                    <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        onClick={() => toggleSelect(item.id)}
-                        className="p-0.5 rounded hover:bg-slate-700 transition-colors"
-                        aria-label={selectedIds.has(item.id) ? `Deselect ${item.title}` : `Select ${item.title}`}
-                      >
-                        {selectedIds.has(item.id) ? (
-                          <CheckSquare className="w-4 h-4 text-cyan-400" />
-                        ) : (
-                          <Square className="w-4 h-4 text-slate-600 group-hover:text-slate-400" />
-                        )}
-                      </button>
-                    </td>
-                    <td className="py-2.5 px-4 text-slate-700 dark:text-slate-200 font-medium group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors">
-                      <div className="flex items-center gap-2">
-                        <button 
-                          onClick={async (e) => {
-                            e.stopPropagation(); e.preventDefault();
-                            try {
-                              const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/toggle-monitor` : `/library/shows/${item.id}/toggle-monitor`;
-                              const res = await api.post(endpoint);
-                              if (res.data.status === 'success') {
-                                refreshLibrary();
-                                customAlert(res.data.data.monitored ? 'Now monitored' : 'Now unmonitored');
-                              }
-                            } catch {
-                              customAlert('Failed to toggle monitor status', 'error');
-                            }
-                          }}
-                          className="hover:bg-slate-800 transition-colors p-1 rounded-md group/btn"
-                          title={item.monitored ? 'Unmonitor' : 'Monitor'}
-                        >
-                          {item.monitored ? (
-                            <Bookmark className="w-4 h-4 text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent" />
-                          ) : (
-                            <Bookmark className="w-4 h-4 text-rose-400 group-hover/btn:text-emerald-400" />
-                          )}
-                        </button>
-                        <span>{item.title}</span>
-                      </div>
-                    </td>
-                    {visibleOrderedColumns.map(colKey => renderCell(colKey, item))}
-                    <td className="py-2.5 px-4 text-right">
-                      <div className="flex justify-end gap-2 items-center">
-                          <>
-                            <button 
-                              onClick={async (e) => { 
-                                e.stopPropagation(); e.preventDefault(); 
-                                customAlert(`Starting auto-search for ${item.title}...`);
+                        <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
+                          <div
+                            style={{
+                              top: `${cardScale.cornerOffset}px`,
+                              left: `${cardScale.cornerOffset}px`,
+                            }}
+                            className="absolute z-20"
+                          >
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation(); e.preventDefault();
                                 try {
-                                  const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/auto-search` : `/library/shows/${item.id}/auto-search`;
+                                  const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/toggle-monitor` : `/library/shows/${item.id}/toggle-monitor`;
                                   const res = await api.post(endpoint);
                                   if (res.data.status === 'success') {
-                                    customAlert(res.data.message || `Found & downloading: ${res.data.data?.title || 'torrents'}`);
                                     refreshLibrary();
+                                    customAlert(res.data.data?.monitored ? 'Now monitored' : 'Now unmonitored');
                                   }
-                                } catch (err) {
-                                  console.error(err);
-                                  customAlert('Auto-search failed to find any results', 'error');
+                                } catch {
+                                  customAlert('Failed to toggle monitor status', 'error');
                                 }
                               }}
-                              className="text-slate-400 hover:text-emerald-400 transition-colors p-1"
-                              title="Auto Search & Download"
-                            >
-                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg>
-                            </button>
-                            <button 
-                              onClick={(e) => { 
-                                e.stopPropagation(); e.preventDefault(); 
-                                setSearchMediaId(item.id);
-                                setSearchMediaType(viewMode === 'movies' ? 'movie' : 'show');
-                                setSearchMediaTitle(item.title);
-                                setSearchMediaSeasonCount(item.season_count || 1);
-                                setSearchModalOpen(true);
+                              style={{
+                                width: `${cardScale.badgeSize}px`,
+                                height: `${cardScale.badgeSize}px`,
                               }}
-                              className="text-slate-400 hover:text-cyan-400 transition-colors p-1"
-                              title="Manual Search"
+                              className={`rounded-full bg-slate-900/80 backdrop-blur border hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/btn ${item.monitored ? 'border-emerald-500/30' : 'border-rose-500/30'}`}
+                              title={item.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
                             >
-                              <Search className="w-4 h-4" />
+                              {item.monitored ? (
+                                <Bookmark
+                                  style={{
+                                    width: `${cardScale.badgeIconSize}px`,
+                                    height: `${cardScale.badgeIconSize}px`,
+                                  }}
+                                  className="text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent"
+                                />
+                              ) : (
+                                <Bookmark
+                                  style={{
+                                    width: `${cardScale.badgeIconSize}px`,
+                                    height: `${cardScale.badgeIconSize}px`,
+                                  }}
+                                  className="text-rose-400 group-hover/btn:text-emerald-400"
+                                />
+                              )}
                             </button>
-                          </>
+                          </div>
+
+                          <div
+                            style={{
+                              top: `${cardScale.cornerOffset}px`,
+                              right: `${cardScale.cornerOffset}px`,
+                              gap: `${cardScale.badgeGap}px`,
+                            }}
+                            className="absolute z-20 flex"
+                          >
+                            {(item.status === 'downloading' || (viewMode === 'shows' && item.downloading_episodes > 0)) && (
+                              <div
+                                style={{
+                                  width: `${cardScale.badgeSize}px`,
+                                  height: `${cardScale.badgeSize}px`,
+                                }}
+                                className="rounded-full bg-slate-900/80 backdrop-blur border border-blue-500/30 flex items-center justify-center shadow-lg"
+                                title="Downloading"
+                              >
+                                <Activity
+                                  style={{
+                                    width: `${cardScale.badgeIconSize}px`,
+                                    height: `${cardScale.badgeIconSize}px`,
+                                  }}
+                                  className="text-blue-400 animate-pulse"
+                                />
+                              </div>
+                            )}
+                            {viewMode === 'shows' && item.status !== 'downloading' && !item.downloading_episodes && (
+                              item.missing_episodes > 0 ? (
+                                <div
+                                  style={{
+                                    width: `${cardScale.badgeSize}px`,
+                                    height: `${cardScale.badgeSize}px`,
+                                  }}
+                                  className="rounded-full bg-slate-900/80 backdrop-blur border border-amber-500/30 flex items-center justify-center shadow-lg"
+                                  title={`${item.missing_episodes} Missing Episode${item.missing_episodes > 1 ? 's' : ''}`}
+                                >
+                                  <AlertCircle
+                                    style={{
+                                      width: `${cardScale.badgeIconSize}px`,
+                                      height: `${cardScale.badgeIconSize}px`,
+                                    }}
+                                    className="text-amber-500"
+                                  />
+                                </div>
+                              ) : (item.downloaded_episodes > 0 || item.status === 'downloaded') ? (
+                                <div
+                                  style={{
+                                    width: `${cardScale.badgeSize}px`,
+                                    height: `${cardScale.badgeSize}px`,
+                                  }}
+                                  className="rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 flex items-center justify-center shadow-lg"
+                                  title="Available"
+                                >
+                                  <CheckCircle2
+                                    style={{
+                                      width: `${cardScale.badgeIconSize}px`,
+                                      height: `${cardScale.badgeIconSize}px`,
+                                    }}
+                                    className="text-emerald-400 fill-emerald-400/20"
+                                  />
+                                </div>
+                              ) : null
+                            )}
+                            {viewMode === 'movies' && item.status !== 'downloading' && (
+                              <>
+                                {item.status === 'downloaded' && (
+                                  <div
+                                    style={{
+                                      width: `${cardScale.badgeSize}px`,
+                                      height: `${cardScale.badgeSize}px`,
+                                    }}
+                                    className="rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 flex items-center justify-center shadow-lg"
+                                    title="Available"
+                                  >
+                                    <CheckCircle2
+                                      style={{
+                                        width: `${cardScale.badgeIconSize}px`,
+                                        height: `${cardScale.badgeIconSize}px`,
+                                      }}
+                                      className="text-emerald-400 fill-emerald-400/20"
+                                    />
+                                  </div>
+                                )}
+                                {item.status === 'monitored' && (
+                                  <div
+                                    style={{
+                                      width: `${cardScale.badgeSize}px`,
+                                      height: `${cardScale.badgeSize}px`,
+                                    }}
+                                    className="rounded-full bg-slate-900/80 backdrop-blur border border-amber-500/30 flex items-center justify-center shadow-lg"
+                                    title={
+                                      item.release_date && new Date(item.release_date) > new Date()
+                                        ? 'Missing / Not Released Yet'
+                                        : 'Missing'
+                                    }
+                                  >
+                                    <AlertCircle
+                                      style={{
+                                        width: `${cardScale.badgeIconSize}px`,
+                                        height: `${cardScale.badgeIconSize}px`,
+                                      }}
+                                      className={item.release_date && new Date(item.release_date) > new Date() ? 'text-amber-400' : 'text-amber-500'}
+                                    />
+                                  </div>
+                                )}
+                              </>
+                            )}
+                          </div>
+
+                          {/* Placeholder backdrop icon */}
+                          <div className="absolute inset-0 flex items-center justify-center text-slate-700/60 pointer-events-none">
+                            {viewMode === 'shows' ? (
+                              <Tv
+                                style={{
+                                  width: `${cardScale.backdropIconSize}px`,
+                                  height: `${cardScale.backdropIconSize}px`,
+                                }}
+                                className="stroke-[1.5]"
+                              />
+                            ) : (
+                              <Film
+                                style={{
+                                  width: `${cardScale.backdropIconSize}px`,
+                                  height: `${cardScale.backdropIconSize}px`,
+                                }}
+                                className="stroke-[1.5]"
+                              />
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => handleToggleWatched(e, item)}
+                            style={{
+                              width: `${cardScale.badgeSize}px`,
+                              height: `${cardScale.badgeSize}px`,
+                              bottom: `${cardScale.cornerOffset}px`,
+                              left: `${cardScale.cornerOffset}px`,
+                            }}
+                            className={`absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border shadow-lg transition-transform hover:scale-110 ${item.watched
+                              ? 'border-emerald-500/30 text-emerald-400 hover:bg-slate-900'
+                              : 'border-white/15 text-slate-400 hover:text-white hover:border-white/30 hover:bg-slate-900'
+                              }`}
+                            title={item.watched ? 'Watched (click to mark unwatched)' : 'Not watched (click to mark watched)'}
+                          >
+                            {item.watched ? (
+                              <Eye
+                                style={{
+                                  width: `${cardScale.badgeIconSize}px`,
+                                  height: `${cardScale.badgeIconSize}px`,
+                                }}
+                              />
+                            ) : (
+                              <EyeOff
+                                style={{
+                                  width: `${cardScale.badgeIconSize}px`,
+                                  height: `${cardScale.badgeIconSize}px`,
+                                }}
+                              />
+                            )}
+                          </button>
+                          {(() => {
+                            const hasRating = item.rating > 0;
+                            return (
+                              <div
+                                style={{
+                                  height: `${cardScale.badgeSize}px`,
+                                  bottom: `${cardScale.cornerOffset}px`,
+                                  paddingLeft: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
+                                  paddingRight: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
+                                  gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
+                                }}
+                                className={`absolute right-0 z-20 flex items-center justify-center rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l shadow-lg pointer-events-none ${
+                                  hasRating
+                                    ? 'border-amber-500/30 text-amber-300'
+                                    : 'border-white/15 text-slate-400'
+                                }`}
+                              >
+                                <Star
+                                  style={{
+                                    width: `${cardScale.seasonIconSize}px`,
+                                    height: `${cardScale.seasonIconSize}px`,
+                                  }}
+                                  className={hasRating ? 'text-amber-400 fill-amber-400 shrink-0' : 'text-slate-400 shrink-0'}
+                                />
+                                <span
+                                  style={{
+                                    fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.92))}px`,
+                                  }}
+                                  className={`tabular-nums leading-none ${hasRating ? 'font-bold' : 'font-semibold'}`}
+                                >
+                                  {hasRating ? Number(item.rating).toFixed(1) : 'N/A'}
+                                </span>
+                              </div>
+                            );
+                          })()}
+
+                          <img
+                            src={posterUrl(viewMode, item.tmdb_id, item.poster_path)}
+                            alt={item.title}
+                            width="500"
+                            height="750"
+                            loading="lazy"
+                            decoding="async"
+                            onError={(e) => {
+                              const target = e.currentTarget;
+                              const attempts = parseInt(target.dataset.retryCount || '0', 10);
+                              if (attempts < 2) {
+                                // Transient network/socket abort: retry the local cached poster endpoint once with slight delay
+                                target.dataset.retryCount = String(attempts + 1);
+                                setTimeout(() => {
+                                  const base = posterUrl(viewMode, item.tmdb_id, item.poster_path);
+                                  target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                                }, 500);
+                              } else if (item.poster_path && !target.dataset.fallback) {
+                                // Fallback directly to TMDB CDN if local server fails repeatedly
+                                target.dataset.fallback = 'true';
+                                target.src = `https://image.tmdb.org/t/p/w500${item.poster_path}`;
+                              } else if (item.poster_path && !target.dataset.fallbackSmall) {
+                                target.dataset.fallbackSmall = 'true';
+                                target.src = `https://image.tmdb.org/t/p/w342${item.poster_path}`;
+                              } else {
+                                target.style.display = 'none';
+                              }
+                            }}
+                            className="w-full h-full object-cover relative z-10 md:group-hover:scale-105 transition-transform duration-300"
+                          />
+                          <div className="absolute inset-0 bg-slate-950/80 opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 hidden md:flex items-center justify-center p-2 sm:p-3 z-10 pointer-events-none">
+                            {/* Center Floating Action Dock */}
+                            <div
+                              style={{
+                                gap: `${cardScale.dockGap}px`,
+                                padding: `${cardScale.dockPadding}px`,
+                              }}
+                              className="flex items-center rounded-full bg-slate-900/90 backdrop-blur-md border border-white/10 shadow-2xl pointer-events-auto"
+                            >
+                              <button
+                                onClick={async (e) => {
+                                  e.stopPropagation(); e.preventDefault();
+                                  customAlert(`Starting auto-search for ${item.title}...`);
+                                  try {
+                                    const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/auto-search` : `/library/shows/${item.id}/auto-search`;
+                                    const res = await api.post(endpoint);
+                                    if (res.data.status === 'success') {
+                                      customAlert(res.data.message || `Found & downloading: ${res.data.data?.title || 'torrents'}`);
+                                      refreshLibrary();
+                                    }
+                                  } catch (err) {
+                                    console.error(err);
+                                    customAlert('Auto-search failed to find any results', 'error');
+                                  }
+                                }}
+                                style={{
+                                  width: `${cardScale.dockBtnSize}px`,
+                                  height: `${cardScale.dockBtnSize}px`,
+                                }}
+                                className="bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-full font-bold flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
+                                title="Auto Search"
+                              >
+                                <Zap
+                                  style={{
+                                    width: `${cardScale.dockIconSize}px`,
+                                    height: `${cardScale.dockIconSize}px`,
+                                  }}
+                                  className="fill-current"
+                                />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation(); e.preventDefault();
+                                  setSearchMediaId(item.id);
+                                  setSearchMediaType(viewMode === 'movies' ? 'movie' : 'show');
+                                  setSearchMediaTitle(item.title);
+                                  setSearchMediaSeasonCount(item.season_count || 1);
+                                  setSearchModalOpen(true);
+                                }}
+                                style={{
+                                  width: `${cardScale.dockBtnSize}px`,
+                                  height: `${cardScale.dockBtnSize}px`,
+                                }}
+                                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-full font-bold flex items-center justify-center transition-transform hover:scale-110 shadow-lg"
+                                title="Manual Search"
+                              >
+                                <Search
+                                  style={{
+                                    width: `${cardScale.dockIconSize}px`,
+                                    height: `${cardScale.dockIconSize}px`,
+                                  }}
+                                />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className={`${isCompact ? 'p-1.5 sm:p-2' : 'px-2.5 py-2 sm:px-3 sm:py-2.5'} w-full flex-1 flex flex-col justify-between relative z-20 bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors`}>
+                          <h3
+                            className={`font-semibold ${isCompact ? 'text-[11px] sm:text-xs leading-snug' : 'text-xs sm:text-sm'} text-slate-100 group-hover:text-cyan-400 transition-colors truncate tracking-wide`}
+                            title={item.year ? `${item.title} (${item.year})` : item.title}
+                          >
+                            {item.title}
+                          </h3>
+                          <div className={`flex items-center gap-1.5 truncate ${isCompact ? 'mt-0.5 text-[10px]' : 'mt-1 text-[11px] sm:text-xs'} text-slate-400 font-medium tabular-nums`}>
+                            {item.year && <span>{item.year}</span>}
+                            {item.year && viewMode === 'shows' && item.season_count > 0 && (
+                              <span className="text-slate-600">·</span>
+                            )}
+                            {viewMode === 'shows' && item.season_count > 0 && (
+                              <span className="truncate">
+                                {item.season_count} {item.season_count === 1 ? 'Season' : 'Seasons'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
+                    );
+                  }}
+                />
+              ) : null
+            ) : viewStyle === 'list' ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/5 text-slate-400 text-sm">
+                      <th className="py-3 px-2 font-medium w-8">
+                        <button
+                          onClick={toggleSelectAll}
+                          className="p-2 -m-2 rounded hover:bg-slate-700 transition-colors"
+                          title="Select All"
+                          aria-label={selectedIds.size === displayItems.length && displayItems.length > 0 ? 'Deselect all' : 'Select all'}
+                        >
+                          {selectedIds.size === displayItems.length && displayItems.length > 0 ? (
+                            <CheckSquare className="w-4 h-4 text-cyan-400" />
+                          ) : selectedIds.size > 0 ? (
+                            <div className="w-4 h-4 rounded border-2 border-cyan-400/50 bg-cyan-400/20" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-600 hover:text-slate-400 transition-colors" />
+                          )}
+                        </button>
+                      </th>
+                      <th className="py-3 px-4 font-medium cursor-pointer hover:text-white transition-colors select-none group" onClick={() => handleSortClick('title')}>Title<SortIcon field="title" sort={sort} /></th>
+                      {visibleOrderedColumns.map(colKey => {
+                        const def = COLUMN_DEFS[colKey];
+                        return (
+                          <th
+                            key={colKey}
+                            draggable
+                            onDragStart={(e) => handleDragStart(e, colKey)}
+                            onDragOver={(e) => handleDragOver(e, colKey)}
+                            onDragLeave={handleDragLeave}
+                            onDrop={(e) => handleDrop(e, colKey)}
+                            onDragEnd={() => { setDragColumn(null); setDragOverColumn(null); }}
+                            onClick={() => handleSortClick(def.sortField)}
+                            className={`py-3 px-4 font-medium cursor-pointer hover:text-white transition-colors select-none group ${def.w} ${dragColumn === colKey ? 'opacity-50' : ''} ${dragOverColumn === colKey ? 'border-l-2 border-cyan-400' : ''}`}
+                          >
+                            {def.label}<SortIcon field={def.sortField} sort={sort} />
+                          </th>
+                        );
+                      })}
+                      <th className="py-3 px-4 font-medium w-24 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {paginatedItems.map(item => (
+                      <tr
+                        key={item.id}
+                        tabIndex={0}
+                        aria-label={`View details for ${item.title}`}
+                        onClick={() => {
+                          if (viewMode === 'shows') {
+                            navigate(`/shows/${item.id}`);
+                          } else {
+                            navigate(`/movies/${item.id}`);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            if (viewMode === 'shows') navigate(`/shows/${item.id}`);
+                            else navigate(`/movies/${item.id}`);
+                          }
+                        }}
+                        className={`hover:bg-slate-800/50 cursor-pointer transition-colors group focus:outline-none focus:bg-slate-800/50 ${selectedIds.has(item.id) ? 'bg-cyan-500/5 ring-1 ring-cyan-500/20' : ''}`}
+                      >
+                        <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            onClick={() => toggleSelect(item.id)}
+                            className="p-0.5 rounded hover:bg-slate-700 transition-colors"
+                            aria-label={selectedIds.has(item.id) ? `Deselect ${item.title}` : `Select ${item.title}`}
+                          >
+                            {selectedIds.has(item.id) ? (
+                              <CheckSquare className="w-4 h-4 text-cyan-400" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-600 group-hover:text-slate-400" />
+                            )}
+                          </button>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-700 dark:text-slate-200 font-medium group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors">
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={async (e) => {
+                                e.stopPropagation(); e.preventDefault();
+                                try {
+                                  const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/toggle-monitor` : `/library/shows/${item.id}/toggle-monitor`;
+                                  const res = await api.post(endpoint);
+                                  if (res.data.status === 'success') {
+                                    refreshLibrary();
+                                    customAlert(res.data.data.monitored ? 'Now monitored' : 'Now unmonitored');
+                                  }
+                                } catch {
+                                  customAlert('Failed to toggle monitor status', 'error');
+                                }
+                              }}
+                              className="hover:bg-slate-800 transition-colors p-1 rounded-md group/btn"
+                              title={item.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
+                            >
+                              {item.monitored ? (
+                                <Bookmark className="w-4 h-4 text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent" />
+                              ) : (
+                                <Bookmark className="w-4 h-4 text-rose-400 group-hover/btn:text-emerald-400" />
+                              )}
+                            </button>
+                            <span>{item.title}</span>
+                          </div>
+                        </td>
+                        {visibleOrderedColumns.map(colKey => renderCell(colKey, item))}
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="flex justify-end gap-2 items-center">
+                            <>
+                              <button
+                                onClick={async (e) => {
+                                  e.stopPropagation(); e.preventDefault();
+                                  customAlert(`Starting auto-search for ${item.title}...`);
+                                  try {
+                                    const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/auto-search` : `/library/shows/${item.id}/auto-search`;
+                                    const res = await api.post(endpoint);
+                                    if (res.data.status === 'success') {
+                                      customAlert(res.data.message || `Found & downloading: ${res.data.data?.title || 'torrents'}`);
+                                      refreshLibrary();
+                                    }
+                                  } catch (err) {
+                                    console.error(err);
+                                    customAlert('Auto-search failed to find any results', 'error');
+                                  }
+                                }}
+                                className="text-slate-400 hover:text-emerald-400 transition-colors p-1"
+                                title="Auto Search & Download"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" /></svg>
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation(); e.preventDefault();
+                                  setSearchMediaId(item.id);
+                                  setSearchMediaType(viewMode === 'movies' ? 'movie' : 'show');
+                                  setSearchMediaTitle(item.title);
+                                  setSearchMediaSeasonCount(item.season_count || 1);
+                                  setSearchModalOpen(true);
+                                }}
+                                className="text-slate-400 hover:text-cyan-400 transition-colors p-1"
+                                title="Manual Search"
+                              >
+                                <Search className="w-4 h-4" />
+                              </button>
+                            </>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : null}
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center py-24 text-slate-400 gap-4">
@@ -1759,10 +1737,10 @@ export default function Dashboard() {
             )}
           </div>
         ) : null}
-        
+
         {/* Infinite Scroll Observer Target */}
         <div ref={loadMoreRef} className="w-full h-4" />
-        
+
       </div>
 
       {searchModalOpen && searchMediaId && (

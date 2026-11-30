@@ -2,8 +2,8 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
-import { 
-  Search as SearchIcon, Plus, Tv, Film, Star, CheckCircle2, ArrowRight, Eye, Check, ListFilter, LayoutGrid, Grid3x3, Calendar, DownloadCloud 
+import {
+  Search as SearchIcon, Plus, Tv, Film, Star, CheckCircle2, Eye, Check, ListFilter, LayoutGrid, Grid3x3, Calendar, DownloadCloud
 } from 'lucide-react';
 import MediaDetailsModal from '../components/MediaDetailsModal';
 import MediaRow from '../components/MediaRow';
@@ -127,7 +127,7 @@ export default function Discover() {
             itemMap.set(String(item.tmdb_id), item.id);
 
             const isItemDownloaded = (
-              item.status === 'downloaded' || 
+              item.status === 'downloaded' ||
               (item.file_path && item.file_path.trim() !== '') ||
               (item.downloaded_episodes && item.downloaded_episodes > 0) ||
               (item.file_size && item.file_size > 0)
@@ -180,7 +180,7 @@ export default function Discover() {
         setWatchedMap(watched);
         setDownloadedSet(downloaded);
         setLibraryDetailsMap(detailsMap);
-        
+
         // Map library format back to tmdb format for the cards
         const mappedRecent = items.slice(0, 20).map(i => ({
           ...i,
@@ -194,7 +194,7 @@ export default function Discover() {
         }));
 
         setRecentResults(mappedRecent);
-        
+
         // Update cache
         if (cacheRef.current[mode]) {
           cacheRef.current[mode].recent = mappedRecent;
@@ -235,7 +235,7 @@ export default function Discover() {
   useEffect(() => {
     let interval;
     let searchTimer;
-    
+
     if (!query) {
       setIsTyping(false);
       setResults([]);
@@ -259,10 +259,10 @@ export default function Discover() {
         if (!hasCache) {
           setLoading(true);
         }
-        
+
         const libraryPromise = fetchLibrary();
         const allDataPromise = fetchAllData();
-        
+
         if (!hasCache) {
           // Wait for both library and external TMDB data to load before hiding the overlay
           // This prevents the spinner from flashing and hiding too early.
@@ -270,7 +270,7 @@ export default function Discover() {
           setLoading(false);
         }
       };
-      
+
       loadInitialData();
 
       interval = setInterval(() => {
@@ -283,7 +283,7 @@ export default function Discover() {
         executeSearch(query);
       }, 500);
     }
-    
+
     return () => {
       if (interval) clearInterval(interval);
       if (searchTimer) clearTimeout(searchTimer);
@@ -294,7 +294,7 @@ export default function Discover() {
 
   const fetchAllData = async (isBackgroundRefresh = false) => {
     if (!isBackgroundRefresh) setError('');
-    
+
     const trendingEnd = mode === 'movies' ? '/tmdb/trending/movies' : '/tmdb/trending/shows';
     const recEnd = mode === 'movies' ? '/tmdb/recommended/movies' : '/tmdb/recommended/shows';
     const upcomingEnd = mode === 'movies' ? '/tmdb/movies/upcoming' : '/tmdb/shows/upcoming';
@@ -317,7 +317,7 @@ export default function Discover() {
 
     try {
       const results = await Promise.all(setters.map(p => p.catch(() => null)));
-      
+
       cacheRef.current[mode] = {
         trending: results[0]?.data?.status === 'success' ? results[0].data.data : (cacheRef.current[mode]?.trending || []),
         recommended: results[1]?.data?.status === 'success' ? results[1].data.data : (cacheRef.current[mode]?.recommended || []),
@@ -337,7 +337,7 @@ export default function Discover() {
 
   const executeSearch = async (searchQuery) => {
     if (!searchQuery) return;
-    
+
     setIsTyping(false);
     setLoading(true);
     setError('');
@@ -444,9 +444,9 @@ export default function Discover() {
 
     const isCompact = cardScale.isCompact;
 
-    const cardClass = isGrid 
-      ? "w-full h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group hover:scale-[1.02] hover:z-10 transition-all duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40"
-      : "flex-none snap-start h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group hover:scale-[1.02] hover:z-10 transition-all duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40";
+    const cardClass = isGrid
+      ? "w-full h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group hover:z-10 transition-[transform,box-shadow,border-color] duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40"
+      : "flex-none snap-start h-full min-w-0 cursor-pointer glass-panel interactive-glow-card rounded-xl overflow-hidden group hover:z-10 transition-[transform,box-shadow,border-color] duration-300 relative flex flex-col focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40";
 
     const handleCardClick = () => {
       if (isInLibrary) {
@@ -482,35 +482,34 @@ export default function Discover() {
         style={!isGrid ? { width: `${posterSize}px`, minWidth: `${posterSize}px` } : undefined}
       >
         {isInLibrary && (
-          <div 
+          <div
             style={{
               top: `${cardScale.cornerOffset}px`,
               left: `${cardScale.cornerOffset}px`,
               width: `${cardScale.badgeSize}px`,
               height: `${cardScale.badgeSize}px`,
             }}
-            className="absolute z-20 bg-slate-900/80 rounded-full shadow-lg flex items-center justify-center group-hover:opacity-0 transition-opacity duration-200" 
+            className="absolute z-20 bg-slate-900/80 rounded-full shadow-lg flex items-center justify-center group-hover:opacity-0 transition-opacity duration-200"
             title="In Library"
           >
-            <CheckCircle2 
+            <CheckCircle2
               style={{
                 width: `${cardScale.badgeIconSize}px`,
                 height: `${cardScale.badgeIconSize}px`,
               }}
-              className="text-emerald-400 fill-emerald-400/20" 
+              className="text-emerald-400 fill-emerald-400/20"
             />
           </div>
         )}
 
         {isTrending && watchers && (
-          <div 
+          <div
             style={{
               top: `${cardScale.cornerOffset}px`,
               right: `${cardScale.cornerOffset}px`,
             }}
-            className={`absolute z-20 bg-slate-950/80 backdrop-blur font-bold rounded-md text-orange-400 border border-orange-500/30 shadow-lg group-hover:opacity-0 transition-opacity duration-200 ${
-              isCompact ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-1'
-            }`}
+            className={`absolute z-20 bg-slate-950/80 backdrop-blur font-bold rounded-md text-orange-400 border border-orange-500/30 shadow-lg group-hover:opacity-0 transition-opacity duration-200 ${isCompact ? 'text-[9px] px-1 py-0.5' : 'text-xs px-2 py-1'
+              }`}
           >
             🔥 {watchers} {isCompact ? '' : 'watching'}
           </div>
@@ -518,7 +517,7 @@ export default function Discover() {
 
         <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
           {isWatched ? (
-            <div 
+            <div
               style={{
                 top: !(isTrending && watchers) ? `${cardScale.cornerOffset}px` : undefined,
                 bottom: (isTrending && watchers) ? `${cardScale.cornerOffset}px` : undefined,
@@ -527,21 +526,57 @@ export default function Discover() {
                 width: `${cardScale.badgeSize}px`,
                 height: `${cardScale.badgeSize}px`,
               }}
-              className="absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 shadow-lg group-hover:opacity-0 transition-opacity duration-200" 
+              className="absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 shadow-lg"
               title="Watched"
             >
-              <Eye 
+              <Eye
                 style={{
                   width: `${cardScale.badgeIconSize}px`,
                   height: `${cardScale.badgeIconSize}px`,
                 }}
-                className="text-emerald-400" 
+                className="text-emerald-400"
               />
             </div>
           ) : null}
 
+          {!(downloadInfo && !isDownloaded) && (() => {
+            const hasRating = rating !== 'N/A' && rawRating > 0;
+            return (
+              <div
+                style={{
+                  height: `${cardScale.badgeSize}px`,
+                  bottom: `${cardScale.cornerOffset}px`,
+                  paddingLeft: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
+                  paddingRight: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
+                  gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
+                }}
+                className={`absolute right-0 z-20 flex items-center justify-center rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l shadow-lg pointer-events-none ${
+                  hasRating
+                    ? 'border-amber-500/30 text-amber-300'
+                    : 'border-white/15 text-slate-400'
+                }`}
+              >
+                <Star
+                  style={{
+                    width: `${cardScale.seasonIconSize}px`,
+                    height: `${cardScale.seasonIconSize}px`,
+                  }}
+                  className={hasRating ? 'text-amber-400 fill-amber-400 shrink-0' : 'text-slate-400 shrink-0'}
+                />
+                <span
+                  style={{
+                    fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.92))}px`,
+                  }}
+                  className={`tabular-nums leading-none ${hasRating ? 'font-bold' : 'font-semibold'}`}
+                >
+                  {hasRating ? rating : 'N/A'}
+                </span>
+              </div>
+            );
+          })()}
+
           {downloadInfo && !isDownloaded && (
-            <div 
+            <div
               style={{
                 bottom: `${cardScale.cornerOffset}px`,
                 left: `${cardScale.cornerOffset}px`,
@@ -550,11 +585,10 @@ export default function Discover() {
               className="absolute z-20 pointer-events-none group-hover:opacity-0 transition-opacity duration-200"
               title={downloadInfo.isAvailable ? "Available to download now" : `Probable download release: ${downloadInfo.dateStr || downloadInfo.text}`}
             >
-              <div className={`w-full backdrop-blur-md rounded-md flex items-center justify-center gap-1 shadow-lg shadow-black/80 font-bold tracking-tight truncate border ${
-                downloadInfo.isAvailable
-                  ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-300'
-                  : 'bg-slate-950/90 border-cyan-500/35 text-cyan-200'
-              } ${isCompact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px]'}`}>
+              <div className={`w-full backdrop-blur-md rounded-md flex items-center justify-center gap-1 shadow-lg shadow-black/80 font-bold tracking-tight truncate border ${downloadInfo.isAvailable
+                ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-300'
+                : 'bg-slate-950/90 border-cyan-500/35 text-cyan-200'
+                } ${isCompact ? 'px-1 py-0.5 text-[9px]' : 'px-1.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px]'}`}>
                 {downloadInfo.isAvailable ? (
                   <DownloadCloud className={`${isCompact ? 'w-2.5 h-2.5' : 'w-3 h-3'} text-emerald-400 shrink-0`} />
                 ) : (
@@ -573,8 +607,8 @@ export default function Discover() {
           </div>
 
           {poster && (
-            <img 
-              src={poster} 
+            <img
+              src={poster}
               alt={title}
               width="500"
               height="750"
@@ -587,8 +621,8 @@ export default function Discover() {
                 // Fallback 1: If current src is our local proxy, try direct TMDB CDN
                 if (!target.dataset.triedCdn && media.poster_path) {
                   target.dataset.triedCdn = 'true';
-                  target.src = media.poster_path.startsWith('http') 
-                    ? media.poster_path 
+                  target.src = media.poster_path.startsWith('http')
+                    ? media.poster_path
                     : `https://image.tmdb.org/t/p/w500${media.poster_path}`;
                   return;
                 }
@@ -596,8 +630,8 @@ export default function Discover() {
                 // Fallback 2: Try smaller TMDB CDN size (w342)
                 if (!target.dataset.triedSmall && media.poster_path) {
                   target.dataset.triedSmall = 'true';
-                  target.src = media.poster_path.startsWith('http') 
-                    ? media.poster_path 
+                  target.src = media.poster_path.startsWith('http')
+                    ? media.poster_path
                     : `https://image.tmdb.org/t/p/w342${media.poster_path}`;
                   return;
                 }
@@ -619,24 +653,22 @@ export default function Discover() {
               className="w-full h-full object-cover relative z-10"
             />
           )}
-          
-          <div className={`absolute inset-0 bg-slate-950/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center z-10 pointer-events-none ${
-            isCompact ? 'p-2 gap-1.5' : 'p-4 gap-3'
-          }`}>
+
+          <div className={`absolute inset-0 bg-slate-950/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center z-10 pointer-events-none ${isCompact ? 'p-2 gap-1.5' : 'p-4 gap-3'
+            }`}>
             {!isInLibrary ? (
-              <button 
+              <button
                 onClick={(e) => {
                   e.stopPropagation();
                   handleAddMedia(tmdbId, displayType);
                 }}
-                className={`bg-cyan-500 hover:bg-cyan-400 text-slate-950 w-full rounded-lg font-bold flex items-center justify-center shadow-lg pointer-events-auto ${
-                  isCompact ? 'py-1 px-1 text-xs gap-1' : 'py-1.5 px-2 text-sm gap-1.5'
-                }`}
+                className={`bg-cyan-500 hover:bg-cyan-400 text-slate-950 w-full rounded-lg font-bold flex items-center justify-center shadow-lg pointer-events-auto ${isCompact ? 'py-1 px-1 text-xs gap-1' : 'py-1.5 px-2 text-sm gap-1.5'
+                  }`}
               >
                 <Plus className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} /> Add {isCompact ? '' : (mode === 'movies' ? 'Movie' : 'Show')}
               </button>
             ) : (
-              <button 
+              <button
                 onClick={(e) => {
                   e.stopPropagation();
                   const libraryId = libraryItems.get(tmdbId);
@@ -644,45 +676,42 @@ export default function Discover() {
                     navigate(displayType === 'movie' ? `/movies/${libraryId}` : `/shows/${libraryId}`);
                   }
                 }}
-                className={`bg-emerald-500/20 hover:bg-emerald-500/30 transition-colors text-emerald-400 border border-emerald-500/30 font-bold flex items-center justify-center shadow-lg cursor-pointer pointer-events-auto ${
-                  isCompact ? 'rounded-full hover:scale-110 transition-transform p-0' : 'w-full rounded-lg py-1.5 px-2 text-sm gap-1.5'
-                }`}
+                className={`bg-emerald-500/20 hover:bg-emerald-500/30 transition-colors text-emerald-400 border border-emerald-500/30 font-bold flex items-center justify-center shadow-lg cursor-pointer pointer-events-auto ${isCompact ? 'rounded-full hover:scale-110 transition-transform p-0' : 'w-full rounded-lg py-1.5 px-2 text-sm gap-1.5'
+                  }`}
                 style={isCompact ? { width: `${cardScale.dockBtnSize}px`, height: `${cardScale.dockBtnSize}px` } : undefined}
                 title="In Library"
               >
-                <CheckCircle2 
+                <CheckCircle2
                   style={isCompact ? { width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` } : undefined}
-                  className={`${isCompact ? '' : 'w-4 h-4'} flex-shrink-0`} 
+                  className={`${isCompact ? '' : 'w-4 h-4'} flex-shrink-0`}
                 />
                 {!isCompact && <span>In Library</span>}
               </button>
             )}
           </div>
         </div>
-        <div className={`${isCompact ? 'p-1.5 sm:p-2.5' : 'p-2 sm:p-3 md:p-4'} w-full flex-1 flex flex-col justify-between relative z-20 bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors`}>
-          <div className="flex items-center justify-between gap-1">
-            <h3 className={`font-semibold ${isCompact ? 'text-[11px] sm:text-xs leading-snug' : 'text-xs sm:text-sm'} text-slate-100 group-hover:text-cyan-400 transition-colors truncate tracking-wide flex-1`} title={title}>
-              {title}
-            </h3>
-            {!isCompact && (
-              <ArrowRight className="w-3.5 h-3.5 text-cyan-400 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 flex-shrink-0 hidden sm:block" />
+        <div className={`${isCompact ? 'p-1.5 sm:p-2' : 'px-2.5 py-2 sm:px-3 sm:py-2.5'} w-full flex-1 flex flex-col justify-between relative z-20 bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors`}>
+          <h3
+            className={`font-semibold ${isCompact ? 'text-[11px] sm:text-xs leading-snug' : 'text-xs sm:text-sm'} text-slate-100 group-hover:text-cyan-400 transition-colors truncate tracking-wide`}
+            title={releaseYear && releaseYear !== 'Unknown' ? `${title} (${releaseYear})` : title}
+          >
+            {title}
+          </h3>
+          <div className={`flex items-center justify-between gap-2 ${isCompact ? 'mt-0.5' : 'mt-1'}`}>
+            <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} text-slate-400 font-medium tabular-nums`}>
+              {releaseYear && releaseYear !== 'Unknown' ? releaseYear : ''}
+            </span>
+            {downloadInfo && !isDownloaded && (
+              <span
+                className={`shrink-0 rounded-full tabular-nums leading-none ${isCompact ? 'text-[10px] px-1.5 py-0.5' : 'text-[11px] sm:text-xs px-2 py-0.5'} ${
+                  rating !== 'N/A' && rawRating > 0
+                    ? 'bg-amber-400 text-slate-950 font-extrabold shadow-sm'
+                    : 'bg-slate-800/60 text-slate-400 border border-white/10 font-medium'
+                }`}
+              >
+                {rating !== 'N/A' && rawRating > 0 ? rating : 'N/A'}
+              </span>
             )}
-          </div>
-          <div className={`flex justify-between items-center ${isCompact ? 'mt-0.5' : 'mt-1 sm:mt-2'}`}>
-            <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} text-slate-500 font-medium tracking-wider uppercase`}>{releaseYear}</span>
-            <div className="flex items-center gap-1">
-              {rating !== 'N/A' && rawRating > 0 ? (
-                <div className={`flex items-center gap-1 bg-amber-500/10 ${isCompact ? 'px-1 py-0.5' : 'px-1.5 sm:px-2 py-0.5'} rounded-md border border-amber-500/20`}>
-                  <Star className={`${isCompact ? 'w-2 h-2 sm:w-2.5 sm:h-2.5' : 'w-2.5 h-2.5 sm:w-3 sm:h-3'} text-amber-400 fill-amber-400`} />
-                  <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-bold text-amber-300`}>{rating}</span>
-                </div>
-              ) : (
-                <div className={`flex items-center gap-1 bg-slate-800/40 ${isCompact ? 'px-1 py-0.5' : 'px-1.5 sm:px-2 py-0.5'} rounded-md border border-white/5`}>
-                  <Star className={`${isCompact ? 'w-2 h-2 sm:w-2.5 sm:h-2.5' : 'w-2.5 h-2.5 sm:w-3 sm:h-3'} text-slate-500`} />
-                  <span className={`${isCompact ? 'text-[10px]' : 'text-[11px] sm:text-xs'} font-medium text-slate-400`}>N/A</span>
-                </div>
-              )}
-            </div>
           </div>
         </div>
       </div>
@@ -694,172 +723,24 @@ export default function Discover() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
-              <SearchIcon className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
-              <span className="truncate">Discover</span>
-            </h1>
-            <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
-              Search and add new media to your library.
-            </p>
-          </div>
-          
-          {/* Mode Toggle, Poster Size Slider & Options */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 flex-wrap">
-            {/* Poster resize slider (desktop) */}
-            <div className="hidden sm:flex items-center gap-2.5 shrink-0 bg-[#101e31] px-3 py-1.5 rounded-xl border border-[#1c2d46] shadow-inner select-none">
-              <button
-                type="button"
-                onClick={() => setPosterSize(prev => Math.max(90, prev - 15))}
-                className="text-slate-400 hover:text-white transition-colors"
-                title="Smaller posters"
-                aria-label="Smaller posters"
-              >
-                <Grid3x3 className="w-3.5 h-3.5" />
-              </button>
-              <input
-                type="range"
-                min="90"
-                max="240"
-                step="5"
-                value={posterSize}
-                onChange={e => setPosterSize(Number(e.target.value))}
-                onDoubleClick={() => setPosterSize(180)}
-                title={`Poster size: ${posterSize}px (double-click to reset)`}
-                aria-label="Poster size"
-                style={{
-                  background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)`
-                }}
-                className="w-20 sm:w-28 md:w-32 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#42a8f8] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
-              />
-              <button
-                type="button"
-                onClick={() => setPosterSize(prev => Math.min(240, prev + 15))}
-                className="text-slate-400 hover:text-white transition-colors"
-                title="Larger posters"
-                aria-label="Larger posters"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
-              <button 
-                type="button"
-                onClick={() => setMode('movies')}
-                className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-                  mode === 'movies' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-                }`}
-              >
-                {mode === 'movies' && (
-                  <motion.div
-                    layoutId="discover-mode-slider"
-                    className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
-                )}
-                <Film className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${mode === 'movies' ? 'text-slate-950' : 'text-slate-100'}`} />
-                <span className="relative z-10 hidden sm:inline">Movies</span>
-              </button>
-              <button 
-                type="button"
-                onClick={() => setMode('shows')}
-                className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-                  mode === 'shows' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-                }`}
-              >
-                {mode === 'shows' && (
-                  <motion.div
-                    layoutId="discover-mode-slider"
-                    className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
-                )}
-                <Tv className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${mode === 'shows' ? 'text-slate-950' : 'text-slate-100'}`} />
-                <span className="relative z-10 hidden sm:inline">TV Shows</span>
-              </button>
-            </div>
-            
-            {/* Row visibility options */}
-            {isDiscovering && !loading && (
-              <div ref={rowsMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setRowsMenuOpen(!rowsMenuOpen)}
-                  className={`h-10 w-10 flex items-center justify-center rounded-xl border transition-colors shadow-sm ${
-                    rowsMenuOpen || ROW_KEYS.some(k => (k !== 'upcoming' || mode === 'movies') && visibleRows[k] === false)
-                      ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273]'
-                      : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
-                  }`}
-                  title="Toggle visible rows"
-                  aria-label="Toggle visible rows"
-                >
-                  <ListFilter className={`w-5 h-5 transition-colors ${
-                    rowsMenuOpen || ROW_KEYS.some(k => (k !== 'upcoming' || mode === 'movies') && visibleRows[k] === false)
-                      ? 'text-cyan-400'
-                      : 'text-slate-400'
-                  }`} />
-                </button>
-                {rowsMenuOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-52 max-w-[calc(100vw-1rem)] bg-[#0e1a2b] border border-[#1c2d46] rounded-xl shadow-xl shadow-black/50 z-[60] py-1.5 overflow-hidden">
-                    <div className="px-3.5 py-1.5 border-b border-[#1c2d46] text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                      Visible Rows
-                    </div>
-                    <div className="flex flex-col">
-                      {ROW_KEYS.filter(k => k !== 'upcoming' || mode === 'movies').map(key => {
-                        const isSelected = !!visibleRows[key];
-                        return (
-                          <label
-                            key={key}
-                            className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#0d2b51]/60 text-white font-medium'
-                                : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
-                            }`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              setVisibleRows(prev => ({ ...prev, [key]: !prev[key] }));
-                            }}
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <div
-                                className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
-                                  isSelected
-                                    ? 'bg-[#0d2b51] border-[#1b4273]'
-                                    : 'bg-slate-900 border-slate-700/80'
-                                }`}
-                              >
-                                {isSelected && <Check className="w-3 h-3 text-[#e7ecf6]" />}
-                              </div>
-                              <span className="truncate">{ROW_LABELS[key]}</span>
-                            </div>
-                            <input
-                              type="checkbox"
-                              className="hidden"
-                              checked={isSelected}
-                              onChange={() => {}}
-                            />
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
+            <SearchIcon className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
+            <span className="truncate">Discover</span>
+          </h1>
+          <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
+            Search and add new media to your library.
+          </p>
         </div>
 
-        {/* Mobile secondary bar: poster resize slider */}
-        <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
-          <span className="text-xs text-slate-400 font-medium">
-            Poster size
-          </span>
-          <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
+        {/* Mode Toggle, Poster Size Slider & Options */}
+        <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 flex-wrap">
+          {/* Poster resize slider (desktop) */}
+          <div className="hidden sm:flex items-center gap-2.5 shrink-0 bg-[#101e31] px-3 py-1.5 rounded-xl border border-[#1c2d46] shadow-inner select-none">
             <button
               type="button"
               onClick={() => setPosterSize(prev => Math.max(90, prev - 15))}
-              className="p-1 text-slate-400 hover:text-white transition-colors"
+              className="text-slate-400 hover:text-white transition-colors"
               title="Smaller posters"
               aria-label="Smaller posters"
             >
@@ -873,24 +754,166 @@ export default function Discover() {
               value={posterSize}
               onChange={e => setPosterSize(Number(e.target.value))}
               onDoubleClick={() => setPosterSize(180)}
-              title={`Poster size: ${posterSize}px`}
+              title={`Poster size: ${posterSize}px (double-click to reset)`}
               aria-label="Poster size"
               style={{
                 background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)`
               }}
-              className="w-24 xs:w-28 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#42a8f8] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
+              className="w-20 sm:w-28 md:w-32 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#42a8f8] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
             />
             <button
               type="button"
               onClick={() => setPosterSize(prev => Math.min(240, prev + 15))}
-              className="p-1 text-slate-400 hover:text-white transition-colors"
+              className="text-slate-400 hover:text-white transition-colors"
               title="Larger posters"
               aria-label="Larger posters"
             >
               <LayoutGrid className="w-4 h-4" />
             </button>
           </div>
+
+          <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
+            <button
+              type="button"
+              onClick={() => setMode('movies')}
+              className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${mode === 'movies' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+                }`}
+            >
+              {mode === 'movies' && (
+                <motion.div
+                  layoutId="discover-mode-slider"
+                  className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                  transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                />
+              )}
+              <Film className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${mode === 'movies' ? 'text-slate-950' : 'text-slate-100'}`} />
+              <span className="relative z-10 hidden sm:inline">Movies</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('shows')}
+              className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${mode === 'shows' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+                }`}
+            >
+              {mode === 'shows' && (
+                <motion.div
+                  layoutId="discover-mode-slider"
+                  className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                  transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                />
+              )}
+              <Tv className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${mode === 'shows' ? 'text-slate-950' : 'text-slate-100'}`} />
+              <span className="relative z-10 hidden sm:inline">TV Shows</span>
+            </button>
+          </div>
+
+          {/* Row visibility options */}
+          {isDiscovering && !loading && (
+            <div ref={rowsMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setRowsMenuOpen(!rowsMenuOpen)}
+                className={`h-10 w-10 flex items-center justify-center rounded-xl border transition-colors shadow-sm ${rowsMenuOpen || ROW_KEYS.some(k => (k !== 'upcoming' || mode === 'movies') && visibleRows[k] === false)
+                  ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273]'
+                  : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
+                  }`}
+                title="Toggle visible rows"
+                aria-label="Toggle visible rows"
+              >
+                <ListFilter className={`w-5 h-5 transition-colors ${rowsMenuOpen || ROW_KEYS.some(k => (k !== 'upcoming' || mode === 'movies') && visibleRows[k] === false)
+                  ? 'text-cyan-400'
+                  : 'text-slate-400'
+                  }`} />
+              </button>
+              {rowsMenuOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-52 max-w-[calc(100vw-1rem)] bg-[#0e1a2b] border border-[#1c2d46] rounded-xl shadow-xl shadow-black/50 z-[60] py-1.5 overflow-hidden">
+                  <div className="px-3.5 py-1.5 border-b border-[#1c2d46] text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                    Visible Rows
+                  </div>
+                  <div className="flex flex-col">
+                    {ROW_KEYS.filter(k => k !== 'upcoming' || mode === 'movies').map(key => {
+                      const isSelected = !!visibleRows[key];
+                      return (
+                        <label
+                          key={key}
+                          className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${isSelected
+                            ? 'bg-[#0d2b51]/60 text-white font-medium'
+                            : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
+                            }`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setVisibleRows(prev => ({ ...prev, [key]: !prev[key] }));
+                          }}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <div
+                              className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isSelected
+                                ? 'bg-[#0d2b51] border-[#1b4273]'
+                                : 'bg-slate-900 border-slate-700/80'
+                                }`}
+                            >
+                              {isSelected && <Check className="w-3 h-3 text-[#e7ecf6]" />}
+                            </div>
+                            <span className="truncate">{ROW_LABELS[key]}</span>
+                          </div>
+                          <input
+                            type="checkbox"
+                            className="hidden"
+                            checked={isSelected}
+                            onChange={() => { }}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
+      </div>
+
+      {/* Mobile secondary bar: poster resize slider */}
+      <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
+        <span className="text-xs text-slate-400 font-medium">
+          Poster size
+        </span>
+        <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
+          <button
+            type="button"
+            onClick={() => setPosterSize(prev => Math.max(90, prev - 15))}
+            className="p-1 text-slate-400 hover:text-white transition-colors"
+            title="Smaller posters"
+            aria-label="Smaller posters"
+          >
+            <Grid3x3 className="w-3.5 h-3.5" />
+          </button>
+          <input
+            type="range"
+            min="90"
+            max="240"
+            step="5"
+            value={posterSize}
+            onChange={e => setPosterSize(Number(e.target.value))}
+            onDoubleClick={() => setPosterSize(180)}
+            title={`Poster size: ${posterSize}px`}
+            aria-label="Poster size"
+            style={{
+              background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)`
+            }}
+            className="w-24 xs:w-28 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#42a8f8] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
+          />
+          <button
+            type="button"
+            onClick={() => setPosterSize(prev => Math.min(240, prev + 15))}
+            className="p-1 text-slate-400 hover:text-white transition-colors"
+            title="Larger posters"
+            aria-label="Larger posters"
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
 
 
 
@@ -908,7 +931,7 @@ export default function Discover() {
               </div>
             </div>
           )}
-          
+
           <div
             className="transition-opacity duration-200"
             style={{
@@ -919,11 +942,11 @@ export default function Discover() {
             {visibleRows.recent && <MediaRow title="Recently Added" items={recentResults} badgeText="From your library" renderMediaCard={renderMediaCard} />}
             {visibleRows.trending && <MediaRow title="Trending Right Now" items={trendingResults} badgeText="Powered by TMDB" isTrending={true} renderMediaCard={renderMediaCard} />}
             {visibleRows.upcoming && (
-              <MediaRow 
-                title={mode === 'movies' ? "In Cinemas & Upcoming" : "Upcoming Shows"} 
-                items={upcomingResults} 
-                badgeText="Powered by TMDB" 
-                renderMediaCard={(item, isTrending, isGrid) => renderMediaCard(item, isTrending, isGrid, true)} 
+              <MediaRow
+                title={mode === 'movies' ? "In Cinemas & Upcoming" : "Upcoming Shows"}
+                items={upcomingResults}
+                badgeText="Powered by TMDB"
+                renderMediaCard={(item, isTrending, isGrid) => renderMediaCard(item, isTrending, isGrid, true)}
               />
             )}
             {visibleRows.recommended && <MediaRow title="Recommended For You" items={recommendedResults} badgeText="Powered by TMDB" renderMediaCard={renderMediaCard} />}
@@ -940,27 +963,27 @@ export default function Discover() {
 
       {!isDiscovering && results.length > 0 && !(loading || isTyping) && (
         <div className="mt-8 min-h-[50vh]">
-           <h2 className="text-base sm:text-lg font-bold text-slate-100 mb-4">
-             Search Results
-           </h2>
-           <div
-             className="dashboard-poster-grid gap-3 sm:gap-4 relative"
-             style={{ '--poster-size': `${posterSize}px` }}
-           >
-             {results.map((item) => renderMediaCard(item, false, true))}
-           </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-100 mb-4">
+            Search Results
+          </h2>
+          <div
+            className="dashboard-poster-grid gap-3 sm:gap-4 relative"
+            style={{ '--poster-size': `${posterSize}px` }}
+          >
+            {results.map((item) => renderMediaCard(item, false, true))}
+          </div>
         </div>
       )}
 
       {!isDiscovering && results.length === 0 && !loading && !isTyping && !error && (
         <div className="mt-16 flex flex-col items-center justify-center text-slate-500 min-h-[50vh]">
-           <SearchIcon className="w-16 h-16 mb-4 text-slate-600/50" />
-           <p className="text-xl font-medium text-slate-400">No results found for "{query}"</p>
-           <p className="text-sm mt-2 text-slate-500">Try adjusting your search terms</p>
+          <SearchIcon className="w-16 h-16 mb-4 text-slate-600/50" />
+          <p className="text-xl font-medium text-slate-400">No results found for "{query}"</p>
+          <p className="text-sm mt-2 text-slate-500">Try adjusting your search terms</p>
         </div>
       )}
 
-      <MediaDetailsModal  
+      <MediaDetailsModal
         isOpen={!!selectedMediaId}
         onClose={() => setSelectedMediaId(null)}
         mediaId={selectedMediaId}
