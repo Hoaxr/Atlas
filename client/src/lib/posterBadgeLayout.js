@@ -24,6 +24,11 @@ export const POSTER_BADGE_META = {
     label: 'Rating',
     description: 'TMDB star rating pill',
   },
+  release: {
+    id: 'release',
+    label: 'Release / Availability',
+    description: 'Upcoming download date or Available pill',
+  },
 };
 
 export const CORNER_PRESETS = {
@@ -38,6 +43,7 @@ export const DEFAULT_POSTER_BADGE_LAYOUT = {
   status: { x: 88, y: 8, enabled: true },
   watched: { x: 12, y: 92, enabled: true },
   rating: { x: 84, y: 92, enabled: true },
+  release: { x: 26, y: 79, enabled: true },
 };
 
 const VALID_BADGES = Object.keys(POSTER_BADGE_META);
@@ -69,8 +75,10 @@ export function normalizePosterBadgeLayout(raw) {
   for (const badgeId of VALID_BADGES) {
     const entry = raw[badgeId];
     if (entry && typeof entry === 'object' && entry.x !== undefined && entry.y !== undefined) {
+      const minX = badgeId === 'release' ? 22 : badgeId === 'rating' ? 14 : 8;
+      const maxX = badgeId === 'release' ? 78 : badgeId === 'rating' ? 86 : 92;
       result[badgeId] = {
-        x: clampCoord(entry.x, badgeId === 'rating' ? 14 : 8, badgeId === 'rating' ? 86 : 92),
+        x: clampCoord(entry.x, minX, maxX),
         y: clampCoord(entry.y, 6, 94),
         enabled: entry.enabled !== false,
       };

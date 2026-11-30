@@ -566,7 +566,7 @@ export default function Discover() {
             );
           })()}
 
-          {isBadgeEnabled(posterBadgeLayout, 'watched') && (isWatched || !(downloadInfo && !isDownloaded && (posterBadgeLayout?.watched?.y ?? 92) > 75 && (posterBadgeLayout?.watched?.x ?? 12) < 50)) && (
+          {isBadgeEnabled(posterBadgeLayout, 'watched') && (
             <div
               style={{
                 ...getBadgePositionStyle(posterBadgeLayout, 'watched'),
@@ -632,17 +632,17 @@ export default function Discover() {
             );
           })()}
 
-          {downloadInfo && !isDownloaded && (
+          {isBadgeEnabled(posterBadgeLayout, 'release') && downloadInfo && !isDownloaded && (
             <div
               style={{
+                ...getBadgePositionStyle(posterBadgeLayout, 'release'),
                 height: `${cardScale.badgeSize}px`,
-                bottom: `${cardScale.cornerOffset}px`,
                 paddingLeft: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
                 paddingRight: `${Math.max(6, Math.round(cardScale.badgeSize * 0.28))}px`,
                 gap: `${Math.max(3, Math.round(cardScale.seasonIconSize * 0.25))}px`,
-                maxWidth: '64%',
+                maxWidth: '72%',
               }}
-              className={`absolute left-0 z-20 pointer-events-none flex items-center rounded-r-lg bg-slate-900/90 backdrop-blur border-y border-r shadow-lg ${downloadInfo.isAvailable
+              className={`absolute z-20 pointer-events-none flex items-center rounded-lg border bg-slate-900/90 backdrop-blur shadow-lg ${downloadInfo.isAvailable
                 ? 'border-emerald-500/40 text-emerald-300'
                 : 'border-cyan-500/35 text-cyan-200'
                 }`}

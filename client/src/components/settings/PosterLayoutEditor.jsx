@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Bookmark, CheckCircle2, Eye, Star, RotateCcw, Grid3x3, LayoutGrid, Move } from 'lucide-react';
+import { Bookmark, CheckCircle2, Eye, Star, RotateCcw, Grid3x3, LayoutGrid, Move, Calendar } from 'lucide-react';
 import {
   POSTER_BADGE_META,
   CORNER_PRESETS,
@@ -45,6 +45,15 @@ function renderBadgeVisual(badgeId, compact = false) {
           <span className="text-[11px] font-bold tabular-nums leading-none">8.4</span>
         </div>
       );
+    case 'release':
+      return (
+        <div
+          className={`${compact ? 'h-7 px-2' : 'h-8 px-2.5'} flex items-center justify-center gap-1 rounded-lg bg-slate-900/90 backdrop-blur border border-cyan-500/35 text-cyan-200 shadow-lg whitespace-nowrap`}
+        >
+          <Calendar className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} text-cyan-400 shrink-0`} />
+          <span className="text-[11px] font-semibold tracking-tight leading-none">~Jan 30</span>
+        </div>
+      );
     default:
       return null;
   }
@@ -83,8 +92,8 @@ export default function PosterLayoutEditor() {
 
     const rawX = ((clientX - rect.left) / rect.width) * 100;
     const rawY = ((clientY - rect.top) / rect.height) * 100;
-    const minX = badgeId === 'rating' ? 14 : 8;
-    const maxX = badgeId === 'rating' ? 86 : 92;
+    const minX = badgeId === 'release' ? 22 : badgeId === 'rating' ? 14 : 8;
+    const maxX = badgeId === 'release' ? 78 : badgeId === 'rating' ? 86 : 92;
 
     setLayout((prev) => ({
       ...prev,
