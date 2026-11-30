@@ -470,11 +470,11 @@ export default function SystemTasks() {
                                 </span>
                               </div>
 
-                              {(log.title || log.type || log.language) && (
+                              {(log.title || log.type || log.language || log.taskName || log.duration) && (
                                 <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs text-slate-400">
-                                  {log.type && (
+                                  {(log.type || log.taskName) && (
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-md shrink-0">
-                                      {log.type}
+                                      {log.type || log.taskName}
                                     </span>
                                   )}
                                   {log.title && (
@@ -485,6 +485,11 @@ export default function SystemTasks() {
                                   {log.language && (
                                     <span className="text-[10px] font-semibold uppercase bg-[#101e31] px-1.5 py-0.5 rounded text-slate-400 border border-[#1c2d46] shrink-0">
                                       {log.language}
+                                    </span>
+                                  )}
+                                  {log.duration && (
+                                    <span className="text-[10px] font-mono bg-[#101e31] px-1.5 py-0.5 rounded text-slate-400 border border-[#1c2d46] shrink-0">
+                                      {log.duration}
                                     </span>
                                   )}
                                 </div>

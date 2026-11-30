@@ -66,11 +66,14 @@ const executeTask = async (id) => {
       if (id !== 'database_backup') {
         const durationMs = tasks[id]?.lastRunDuration;
         const durationSec = durationMs ? (durationMs / 1000).toFixed(1) : null;
+        const summary = typeof result === 'string'
+          ? result
+          : (result && typeof result === 'object' && typeof result.message === 'string' ? result.message : undefined);
         eventBus.info('Scheduled task completed', {
           taskId: id,
           taskName: task.name,
           duration: durationSec ? `${durationSec}s` : undefined,
-          message: typeof result === 'string' ? result : undefined
+          message: summary
         });
       }
     }

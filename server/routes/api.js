@@ -65,7 +65,10 @@ router.get('/logs', requireAdmin, (req, res, next) => {
       }
       try {
         const data = JSON.parse(log.message);
-        const msg = data.message || (data.taskName ? `${data.taskName} completed${data.duration ? ` in ${data.duration}` : ''}` : 'Scheduled task completed');
+        const isGenericTaskMsg = !data.message || data.message === 'Scheduled task completed';
+        const msg = !isGenericTaskMsg
+          ? data.message
+          : (data.taskName ? `${data.taskName} completed${data.duration ? ` in ${data.duration}` : ''}` : 'Scheduled task completed');
         return { id: log.id, ...data, message: msg, created_at: created };
       } catch {
         return { id: log.id, level: 'info', message: log.message, created_at: created };

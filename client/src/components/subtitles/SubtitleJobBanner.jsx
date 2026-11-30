@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { Languages, X } from 'lucide-react';
 import api from '../../lib/api';
 
 export default function SubtitleJobBanner() {
@@ -61,19 +61,19 @@ export default function SubtitleJobBanner() {
       {jobs.map(job => (
         <div
           key={job.id}
-          className="p-4 rounded-2xl bg-slate-900/95 border border-pink-500/30 shadow-2xl backdrop-blur-xl animate-fade-in flex flex-col gap-2.5"
+          className="p-4 rounded-2xl bg-[#101e31]/95 border border-cyan-500/30 shadow-2xl backdrop-blur-xl animate-fade-in flex flex-col gap-2.5"
         >
           {/* Header */}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-pink-400 animate-pulse" />
+              <Languages className="w-4 h-4 text-cyan-400 shrink-0" />
               <span className="text-xs font-bold text-slate-100 truncate max-w-[220px]">
                 {job.title}
               </span>
             </div>
             <button
               onClick={() => handleCancel(job.id)}
-              className="text-slate-500 hover:text-slate-300 p-0.5 rounded transition-colors text-xs"
+              className="text-slate-400 hover:text-white p-0.5 rounded transition-colors text-xs"
               title="Cancel translation"
             >
               <X className="w-4 h-4" />
@@ -82,10 +82,10 @@ export default function SubtitleJobBanner() {
 
           {/* Subtitle Target & Step */}
           <div className="flex items-center justify-between text-[11px]">
-            <span className="text-pink-300 font-medium">
+            <span className="text-cyan-400 font-medium">
               Translating into {job.targetLang}
             </span>
-            <span className="text-slate-400 font-mono">
+            <span className="text-slate-400 font-mono tabular-nums">
               {job.progress || 0}%
             </span>
           </div>
@@ -93,13 +93,13 @@ export default function SubtitleJobBanner() {
           {/* Progress Bar */}
           <div className="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-pink-500 to-purple-500 transition-all duration-300 rounded-full"
+              className="h-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-300 rounded-full"
               style={{ width: `${Math.max(5, job.progress || 0)}%` }}
             />
           </div>
 
           {/* Current Step */}
-          <p className="text-[10px] text-slate-500 truncate">
+          <p className="text-[10px] text-slate-400 truncate">
             {job.currentStep || 'Processing cues...'}
           </p>
         </div>

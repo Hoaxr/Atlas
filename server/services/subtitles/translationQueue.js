@@ -279,60 +279,80 @@ class SubtitleTranslationQueue {
       this.emitJobUpdate(job);
 
       const providerInstance = getTranslationProvider(job.provider, job.overrides);
-      const batchSize = providerInstance.name === 'googleTranslate' ? 20 : 25;
+      const batchSize = providerInstance.name === 'googleTranslate' ? 50 : 75;
+      const concurrency = providerInstance.name === 'googleTranslate' ? 3 : 2;
       const batches = createCueBatches(cues, batchSize);
+      const batchResults = new Array(batches.length);
+      const translationCache = new Map();
+      let completedBatches = 0;
+      let processedCount = 0;
+      let nextBatchIndex = 0;
 
-      const translatedCues = [];
+      const runWorker = async () => {
+        while (true) {
+          if (job.cancelled) return;
+          const i = nextBatchIndex++;
+          if (i >= batches.length) return;
 
-      for (let i = 0; i < batches.length; i++) {
-        if (job.cancelled) {
-          job.status = 'cancelled';
-          job.currentStep = 'Cancelled by user';
-          job.completedAt = new Date().toISOString();
-          this.emitJobUpdate(job);
-          return;
-        }
-
-        const batch = batches[i];
-        const startCue = i * batchSize + 1;
-        const endCue = Math.min((i + 1) * batchSize, cues.length);
-        job.currentStep = `Translating batch ${i + 1}/${batches.length} (cues ${startCue}-${endCue} of ${cues.length})...`;
-        this.emitJobUpdate(job);
-
-        const translatedBatch = await providerInstance.translateBatch(
-          batch,
-          job.sourceLang,
-          job.targetLang,
-          {
-            ...job.overrides,
-            onStep: (stepMsg) => {
-              job.currentStep = stepMsg;
-              this.emitJobUpdate(job);
+          const batch = batches[i];
+          const uncachedCues = [];
+          const uncachedSeen = new Set();
+          for (const cue of batch) {
+            if (!translationCache.has(cue.text) && !uncachedSeen.has(cue.text)) {
+              uncachedSeen.add(cue.text);
+              uncachedCues.push(cue);
             }
           }
-        );
 
-        // Map translated text back to original cues to guarantee 100% timing integrity
-        for (let j = 0; j < batch.length; j++) {
-          const originalCue = batch[j];
-          const transResult = translatedBatch.find(t => String(t.id) === String(originalCue.id)) || translatedBatch[j];
-          translatedCues.push({
+          const translatedMap = new Map();
+          if (uncachedCues.length > 0) {
+            const translatedBatch = await providerInstance.translateBatch(
+              uncachedCues,
+              job.sourceLang,
+              job.targetLang,
+              {
+                ...job.overrides,
+                onStep: (stepMsg) => {
+                  job.currentStep = stepMsg;
+                  this.emitJobUpdate(job);
+                }
+              }
+            );
+            for (let j = 0; j < uncachedCues.length; j++) {
+              const orig = uncachedCues[j];
+              const transResult = translatedBatch.find(t => String(t.id) === String(orig.id)) || translatedBatch[j];
+              const translatedText = transResult?.text || orig.text;
+              translatedMap.set(orig.text, translatedText);
+              translationCache.set(orig.text, translatedText);
+            }
+          }
+
+          batchResults[i] = batch.map((originalCue) => ({
             ...originalCue,
-            text: transResult?.text || originalCue.text
-          });
-        }
+            text: translationCache.get(originalCue.text) ?? translatedMap.get(originalCue.text) ?? originalCue.text
+          }));
 
-        job.processedCues = translatedCues.length;
-        job.progress = Math.min(95, 10 + Math.round((job.processedCues / job.totalCues) * 85));
-        job.currentStep = `Translated ${job.processedCues} of ${job.totalCues} cues (${job.progress}%)`;
+          completedBatches++;
+          processedCount += batch.length;
+          job.processedCues = processedCount;
+          job.progress = Math.min(95, 10 + Math.round((job.processedCues / job.totalCues) * 85));
+          job.currentStep = `Translated ${job.processedCues} of ${job.totalCues} cues (batch ${completedBatches}/${batches.length}, ${job.progress}%)`;
+          this.emitJobUpdate(job);
+        }
+      };
+
+      const workerCount = Math.min(concurrency, batches.length);
+      await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+
+      if (job.cancelled) {
+        job.status = 'cancelled';
+        job.currentStep = 'Cancelled by user';
+        job.completedAt = new Date().toISOString();
         this.emitJobUpdate(job);
-
-        // Pacing between batches to respect provider rate limits
-        if (i < batches.length - 1) {
-          const pacingMs = providerInstance.name === 'gemini' ? 1500 : (providerInstance.name === 'googleTranslate' ? 200 : 1000);
-          await new Promise(r => setTimeout(r, pacingMs));
-        }
+        return;
       }
+
+      const translatedCues = batchResults.flat();
 
       job.currentStep = 'Writing translated subtitle to disk...';
       job.progress = 96;

@@ -63,10 +63,15 @@ class GoogleTranslateProvider extends BaseTranslationProvider {
       const q = lines.join('\n');
       for (let attempt = 0; attempt < retries; attempt++) {
         try {
-          const res = await axios.get('https://translate.googleapis.com/translate_a/single', {
-            params: { client: 'gtx', sl: source, tl: target, dt: 't', q },
-            timeout: 15000
-          });
+          const res = await axios.post(
+            'https://translate.googleapis.com/translate_a/single',
+            new URLSearchParams({ q }).toString(),
+            {
+              params: { client: 'gtx', sl: source, tl: target, dt: 't' },
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              timeout: 15000
+            }
+          );
           const segments = res.data?.[0] || [];
           let fullText = '';
           for (const seg of segments) fullText += (seg?.[0] || '');
@@ -125,7 +130,7 @@ class GoogleTranslateProvider extends BaseTranslationProvider {
   }
 }
 
-const callWithTimeout = (promise, ms = 25000) => {
+const callWithTimeout = (promise, ms = 45000) => {
   let timer;
   const timeoutPromise = new Promise((_, reject) => {
     timer = setTimeout(() => reject(new Error(`Gemini request timed out after ${Math.round(ms / 1000)}s`)), ms);
@@ -143,11 +148,14 @@ class GeminiProvider extends BaseTranslationProvider {
     const dbModel = db.prepare("SELECT value FROM settings WHERE key = 'geminiModel'").get()?.value;
     this.modelName = modelName || dbModel || 'gemini-2.5-flash';
     this.fallbackGtx = new GoogleTranslateProvider();
+    this.geminiDisabledForJob = false;
   }
 
   async translateBatch(cues, sourceLang, targetLang, options = {}) {
-    if (!this.apiKey) {
-      console.warn('[GeminiProvider] No API key configured, falling back to Google Translate');
+    if (!this.apiKey || this.geminiDisabledForJob) {
+      if (!this.apiKey) {
+        console.warn('[GeminiProvider] No API key configured, falling back to Google Translate');
+      }
       return await this.fallbackGtx.translateBatch(cues, sourceLang, targetLang, options);
     }
     if (!cues || cues.length === 0) return [];
@@ -243,9 +251,10 @@ Output ONLY a valid JSON array (no markdown code fences, no extra commentary):`;
     }
 
     if (!rawOutput) {
-      console.warn(`[GeminiProvider] All Gemini models failed (${lastErr?.message}). Gracefully falling back to Google Translate for this batch.`);
+      console.warn(`[GeminiProvider] All Gemini models failed (${lastErr?.message}). Switching this job to Google Translate.`);
+      this.geminiDisabledForJob = true;
       if (typeof options.onStep === 'function') {
-        options.onStep('Falling back to Google Translate...');
+        options.onStep('Switched to Google Translate...');
       }
       return await this.fallbackGtx.translateBatch(cues, sourceLang, targetLang, options);
     }
