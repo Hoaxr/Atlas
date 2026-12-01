@@ -288,7 +288,7 @@ export default function Layout() {
           setWatcherCount(res.data.data.length);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     const cleanupWebSocket = onEvent((data) => {
       if (data.type === 'WATCHERS_UPDATE') {
@@ -360,7 +360,7 @@ export default function Layout() {
           setLibStats(res.data.data);
           try { localStorage.setItem('atlas_lib_stats', JSON.stringify(res.data.data)); } catch { /* ignore */ }
         }
-      }).catch(() => {});
+      }).catch(() => { });
 
       api.get('/clients/torrents').then(res => {
         if (res.data?.status === 'success' && Array.isArray(res.data?.data)) {
@@ -370,7 +370,7 @@ export default function Layout() {
           setDownloadCount(count);
           try { localStorage.setItem('atlas_download_count', String(count)); } catch { /* ignore */ }
         }
-      }).catch(() => {});
+      }).catch(() => { });
 
       api.get('/clients/stats').then(res => {
         if (res.data?.status === 'success' && res.data?.data) {
@@ -385,13 +385,13 @@ export default function Layout() {
         if (res.data?.status === 'success') {
           setSystemIssues(res.data.data || []);
         }
-      }).catch(() => {});
+      }).catch(() => { });
 
       api.get('/requests/pending-count').then(res => {
         if (res.data?.status === 'success') {
           setPendingRequests(res.data.data.count || 0);
         }
-      }).catch(() => {});
+      }).catch(() => { });
     };
     initialFetch();
     prefetchLibrary();
@@ -493,7 +493,7 @@ export default function Layout() {
   }, [sidebarOpen]);
 
   return (
-      <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-[#0a1320]" style={{ height: '100dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-[#0a1320]" style={{ height: '100dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       {/* Mobile overlay — sits above the header (z-40) but below the sidebar (z-50)
@@ -553,193 +553,193 @@ export default function Layout() {
           </div>
 
           <div className="relative flex-1 overflow-hidden flex flex-col min-h-0">
-          <nav 
-            ref={navRef}
-            onScroll={updateScrollState}
-            className="flex-1 px-3 py-3 space-y-4 overflow-y-auto hide-scrollbar"
-          >
-            {navSections.map((section) => (
-              <div key={section.title} className="space-y-1">
-                <div className="px-3 mb-1.5">
-                  <h3 className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                    {section.title}
-                  </h3>
-                </div>
-                <div className="space-y-0.5">
-                  {section.items.map((item) => (
-                    <NavLink
-                      key={item.name}
-                      to={item.path}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) =>
-                        clsx(
-                          'group relative flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
-                          isActive
-                            ? 'font-semibold'
-                            : 'font-medium text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40'
-                        )
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          {isActive && (
-                            <div className="absolute inset-0 bg-[#0d274a] rounded-xl border border-[#1b3d68]/60 shadow-sm animate-fade-in-fast">
-                              <div className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-[#32a2f6] shadow-[0_0_8px_rgba(50,162,246,0.6)] rounded-r-full" />
+            <nav
+              ref={navRef}
+              onScroll={updateScrollState}
+              className="flex-1 px-3 py-3 space-y-4 overflow-y-auto hide-scrollbar"
+            >
+              {navSections.map((section) => (
+                <div key={section.title} className="space-y-1">
+                  <div className="px-3 mb-1.5">
+                    <h3 className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                      {section.title}
+                    </h3>
+                  </div>
+                  <div className="space-y-0.5">
+                    {section.items.map((item) => (
+                      <NavLink
+                        key={item.name}
+                        to={item.path}
+                        onClick={() => setSidebarOpen(false)}
+                        className={({ isActive }) =>
+                          clsx(
+                            'group relative flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
+                            isActive
+                              ? 'font-semibold'
+                              : 'font-medium text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40'
+                          )
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            {isActive && (
+                              <div className="absolute inset-0 bg-[#0d274a] rounded-xl border border-[#1b3d68]/60 shadow-sm animate-fade-in-fast">
+                                <div className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-[#32a2f6] shadow-[0_0_8px_rgba(50,162,246,0.6)] rounded-r-full" />
+                              </div>
+                            )}
+                            <div className="relative z-10 flex items-center space-x-3">
+                              <item.icon className={clsx(
+                                "w-[18px] h-[18px] shrink-0 transition-colors",
+                                isActive
+                                  ? "text-slate-100"
+                                  : "text-[#839eb5] group-hover:text-slate-200"
+                              )} />
+                              <span className={clsx(
+                                "truncate transition-colors",
+                                isActive
+                                  ? "text-[#33bbf5]"
+                                  : "text-[#839eb5] group-hover:text-slate-200"
+                              )}>
+                                {item.name}
+                              </span>
                             </div>
-                          )}
-                          <div className="relative z-10 flex items-center space-x-3">
-                            <item.icon className={clsx(
-                              "w-[18px] h-[18px] shrink-0 transition-colors",
-                              isActive
-                                ? "text-slate-100"
-                                : "text-[#839eb5] group-hover:text-slate-200"
-                            )} />
-                            <span className={clsx(
-                              "truncate transition-colors",
-                              isActive
-                                ? "text-[#33bbf5]"
-                                : "text-[#839eb5] group-hover:text-slate-200"
-                            )}>
-                              {item.name}
-                            </span>
-                          </div>
-                          <div className="relative z-10 flex items-center">
-                            {item.path === '/movies' && libStats?.movies > 0 && (
-                              <span className={clsx(
-                                "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                isActive
-                                  ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                  : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
-                              )}>
-                                {libStats.movies.toLocaleString()}
-                              </span>
-                            )}
-                            {item.path === '/shows' && libStats?.shows > 0 && (
-                              <span className={clsx(
-                                "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                isActive
-                                  ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                  : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
-                              )}>
-                                {libStats.shows.toLocaleString()}
-                              </span>
-                            )}
-                            {item.path === '/music' && libStats?.artists > 0 && (
-                              <span className={clsx(
-                                "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                isActive
-                                  ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                  : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
-                              )}>
-                                {libStats.artists.toLocaleString()}
-                              </span>
-                            )}
-                            {item.name === 'Requests' && pendingRequests > 0 && (
-                              <span className={clsx(
-                                "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                isActive
-                                  ? "bg-amber-500/20 border-amber-400/40 text-amber-200 font-bold"
-                                  : "bg-amber-500/10 border-amber-500/25 text-amber-400 group-hover:bg-amber-500/20 group-hover:border-amber-500/40 group-hover:text-amber-300"
-                              )}>
-                                {pendingRequests}
-                              </span>
-                            )}
-                            {item.name === 'Downloads' && downloadCount > 0 && (
-                              <span className={clsx(
-                                "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                isActive
-                                  ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200 font-bold"
-                                  : "bg-emerald-500/10 border-emerald-500/25 text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-500/40 group-hover:text-emerald-300"
-                              )}>
-                                {downloadCount}
-                              </span>
-                            )}
-                            {item.name === 'Watchers' && watcherCount > 0 && (
-                              <span className={clsx(
-                                "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                isActive
-                                  ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-200 font-bold"
-                                  : "bg-cyan-500/10 border-cyan-500/25 text-cyan-400 group-hover:bg-cyan-500/20 group-hover:border-cyan-500/40 group-hover:text-cyan-300"
-                              )}>
-                                {watcherCount}
-                              </span>
-                            )}
-                          </div>
-                        </>
-                      )}
-                    </NavLink>
-                  ))}
+                            <div className="relative z-10 flex items-center">
+                              {item.path === '/movies' && libStats?.movies > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
+                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
+                                )}>
+                                  {libStats.movies.toLocaleString()}
+                                </span>
+                              )}
+                              {item.path === '/shows' && libStats?.shows > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
+                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
+                                )}>
+                                  {libStats.shows.toLocaleString()}
+                                </span>
+                              )}
+                              {item.path === '/music' && libStats?.artists > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
+                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
+                                )}>
+                                  {libStats.artists.toLocaleString()}
+                                </span>
+                              )}
+                              {item.name === 'Requests' && pendingRequests > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-amber-500/20 border-amber-400/40 text-amber-200 font-bold"
+                                    : "bg-amber-500/10 border-amber-500/25 text-amber-400 group-hover:bg-amber-500/20 group-hover:border-amber-500/40 group-hover:text-amber-300"
+                                )}>
+                                  {pendingRequests}
+                                </span>
+                              )}
+                              {item.name === 'Downloads' && downloadCount > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200 font-bold"
+                                    : "bg-emerald-500/10 border-emerald-500/25 text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-500/40 group-hover:text-emerald-300"
+                                )}>
+                                  {downloadCount}
+                                </span>
+                              )}
+                              {item.name === 'Watchers' && watcherCount > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-200 font-bold"
+                                    : "bg-cyan-500/10 border-cyan-500/25 text-cyan-400 group-hover:bg-cyan-500/20 group-hover:border-cyan-500/40 group-hover:text-cyan-300"
+                                )}>
+                                  {watcherCount}
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </nav>
+              ))}
+            </nav>
 
-          {/* Subtle Slate/Cyan custom scrollbar */}
-          {scrollState.canScroll && (
-            <div className="absolute right-1 top-2 bottom-2 w-1 bg-slate-800/20 dark:bg-white/5 rounded-full pointer-events-none z-30">
-              <div 
-                className={clsx(
-                  "w-full rounded-full absolute transition-colors duration-300",
-                  isScrolling 
-                    ? "bg-cyan-500 shadow-[0_0_6px_rgba(6,182,212,0.5)]" 
-                    : "bg-slate-400/50 dark:bg-slate-600/70"
+            {/* Subtle Slate/Cyan custom scrollbar */}
+            {scrollState.canScroll && (
+              <div className="absolute right-1 top-2 bottom-2 w-1 bg-slate-800/20 dark:bg-white/5 rounded-full pointer-events-none z-30">
+                <div
+                  className={clsx(
+                    "w-full rounded-full absolute transition-colors duration-300",
+                    isScrolling
+                      ? "bg-cyan-500 shadow-[0_0_6px_rgba(6,182,212,0.5)]"
+                      : "bg-slate-400/50 dark:bg-slate-600/70"
+                  )}
+                  style={{
+                    top: `${scrollState.thumbTop}%`,
+                    height: `${scrollState.thumbHeight}%`
+                  }}
+                />
+
+                {/* Bottom animated chevron indicator when more content is below */}
+                {scrollState.thumbTop + scrollState.thumbHeight < 96 && (
+                  <div className="absolute -bottom-3 -left-1 flex justify-center w-3 animate-bounce opacity-80">
+                    <svg className="w-2.5 h-2.5 text-cyan-500/80 dark:text-cyan-400/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 9 12 15 18 9" />
+                    </svg>
+                  </div>
                 )}
-                style={{
-                  top: `${scrollState.thumbTop}%`,
-                  height: `${scrollState.thumbHeight}%`
-                }}
-              />
+              </div>
+            )}
+          </div>
 
-              {/* Bottom animated chevron indicator when more content is below */}
-              {scrollState.thumbTop + scrollState.thumbHeight < 96 && (
-                <div className="absolute -bottom-3 -left-1 flex justify-center w-3 animate-bounce opacity-80">
-                  <svg className="w-2.5 h-2.5 text-cyan-500/80 dark:text-cyan-400/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="6 9 12 15 18 9" />
-                  </svg>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        <div className="relative shrink-0 flex justify-end gap-2 px-3 py-3 border-t border-slate-200 dark:border-slate-800/80">
-          <a
-            href="https://bdekker.nl"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setSidebarOpen(false)}
-            className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-800/40 transition-colors"
-            aria-label="Created by BDekker.nl"
-            title="Created by BDekker.nl"
-          >
-            <img src={bdekkerLogo} alt="Created by BDekker.nl" className="h-6 w-6 object-contain" />
-          </a>
-          <a
-            href="https://github.com/Hoaxr/Atlas"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setSidebarOpen(false)}
-            className="group flex items-center justify-center p-2 rounded-lg text-white hover:bg-slate-800/40 transition-colors"
-            aria-label="Atlas on GitHub (opens in new tab)"
-            title="Atlas on GitHub"
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.67 2.3 3.82 1.61.1-.72.39-1.21.71-1.49-2.47-.28-5.07-1.24-5.07-5.51 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.53.23 2.67.11 2.95.71.78 1.15 1.78 1.15 3 0 4.28-2.61 5.23-5.09 5.51.4.35.76 1.02.76 2.06v3.05c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
-            </svg>
-          </a>
-          <a
-            href="https://hub.docker.com/r/bdekkernl/atlas"
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => setSidebarOpen(false)}
-            className="group flex items-center justify-center p-2 rounded-lg text-white hover:bg-slate-800/40 transition-colors"
-            aria-label="Atlas on Docker Hub (opens in new tab)"
-            title="Atlas on Docker Hub"
-          >
-            <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M1.5 13.5h20.2c-.3 3.8-3.2 6.5-7.4 6.5H9c-4.2 0-7.1-2.3-7.5-6.5Zm5.1-4.1h2.7v2.7H6.6V9.4Zm3.2 0h2.7v2.7H9.8V9.4Zm3.2 0h2.7v2.7H13V9.4Zm-3.2-3.2h2.7v2.7H9.8V6.2Zm3.2 0h2.7v2.7H13V6.2Zm3.2 3.2h2.7v2.7h-2.7V9.4Zm5.6 1.3c.1-.9-.3-1.7-1-2.2.7-.2 1.5-.1 2.2.3-.2.9-.6 1.5-1.2 1.9Z" />
-            </svg>
-          </a>
+          <div className="relative shrink-0 flex justify-end gap-2 px-3 py-3 border-t border-slate-200 dark:border-slate-800/80">
+            <a
+              href="https://bdekker.nl"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setSidebarOpen(false)}
+              className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-800/40 transition-colors"
+              aria-label="Created by BDekker.nl"
+              title="Created by BDekker.nl"
+            >
+              <img src={bdekkerLogo} alt="Created by BDekker.nl" className="h-6 w-6 object-contain" />
+            </a>
+            <a
+              href="https://github.com/Hoaxr/Atlas"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setSidebarOpen(false)}
+              className="group flex items-center justify-center p-2 rounded-lg text-white hover:bg-slate-800/40 transition-colors"
+              aria-label="Atlas on GitHub (opens in new tab)"
+              title="Atlas on GitHub"
+            >
+              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.67 2.3 3.82 1.61.1-.72.39-1.21.71-1.49-2.47-.28-5.07-1.24-5.07-5.51 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.53.23 2.67.11 2.95.71.78 1.15 1.78 1.15 3 0 4.28-2.61 5.23-5.09 5.51.4.35.76 1.02.76 2.06v3.05c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
+              </svg>
+            </a>
+            <a
+              href="https://hub.docker.com/r/bdekkernl/atlas"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setSidebarOpen(false)}
+              className="group flex items-center justify-center p-2 rounded-lg text-white hover:bg-slate-800/40 transition-colors"
+              aria-label="Atlas on Docker Hub (opens in new tab)"
+              title="Atlas on Docker Hub"
+            >
+              <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M1.5 13.5h20.2c-.3 3.8-3.2 6.5-7.4 6.5H9c-4.2 0-7.1-2.3-7.5-6.5Zm5.1-4.1h2.7v2.7H6.6V9.4Zm3.2 0h2.7v2.7H9.8V9.4Zm3.2 0h2.7v2.7H13V9.4Zm-3.2-3.2h2.7v2.7H9.8V6.2Zm3.2 0h2.7v2.7H13V6.2Zm3.2 3.2h2.7v2.7h-2.7V9.4Zm5.6 1.3c.1-.9-.3-1.7-1-2.2.7-.2 1.5-.1 2.2.3-.2.9-.6 1.5-1.2 1.9Z" />
+              </svg>
+            </a>
           </div>
         </div>
       </aside>
@@ -774,7 +774,7 @@ export default function Layout() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="absolute inset-0 z-40 bg-slate-50/90 dark:bg-[#0a1320]/90 backdrop-blur-md pointer-events-none"
+                className="absolute inset-0 z-40 bg-slate-50 dark:bg-[#0a1320] pointer-events-none"
               >
                 <div className="sticky top-[38vh]">
                   <LoadingState text={`Loading ${activeRouteLabel}...`} className="py-0 min-h-0" />
