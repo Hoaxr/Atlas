@@ -31,7 +31,11 @@ export default function Dashboard() {
   const [movies, setMovies] = useState(cachedMovies || []);
   const [shows, setShows] = useState(cachedShows || []);
   const [posterBadgeLayout] = usePosterBadgeLayout();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    const initialMode = location.pathname.includes('shows') ? 'shows' : 'movies';
+    const cached = initialMode === 'shows' ? cachedShows : cachedMovies;
+    return !(cached && cached.length > 0);
+  });
   const [error, setError] = useState(null);
   const [isReordering, setIsReordering] = useState(false);
   const reorderTimerRef = useRef(null);
@@ -252,7 +256,7 @@ export default function Dashboard() {
 
     // Fetch data for the current view (avoid flashing loading spinner if already cached)
     const hasCached = viewMode === 'movies' ? movies.length > 0 : shows.length > 0;
-    if (!hasCached) setLoading(true);
+    setLoading(!hasCached);
     fetchViewData(viewMode, hasCached);
     // scopeKey is derived from viewMode, which is already a dependency
     // eslint-disable-next-line react-hooks/exhaustive-deps
