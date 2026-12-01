@@ -28,10 +28,10 @@ export default function Music() {
   const searchInputRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [scrollElement, setScrollElement] = useState(null);
+  const [scrollElement, setScrollElement] = useState(() => (typeof document !== 'undefined' ? document.querySelector('main') : null));
   useEffect(() => {
-    setScrollElement(document.querySelector('main'));
-  }, []);
+    if (!scrollElement) setScrollElement(document.querySelector('main'));
+  }, [scrollElement]);
 
   // Audio player hook
   const { playTrack, playAlbum, currentTrack, isPlaying, togglePlay } = useAudioPlayer();

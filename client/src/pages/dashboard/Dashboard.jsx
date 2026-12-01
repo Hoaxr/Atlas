@@ -41,10 +41,10 @@ export default function Dashboard() {
   const reorderTimerRef = useRef(null);
   const initialRender = useRef(true);
 
-  const [scrollElement, setScrollElement] = useState(null);
+  const [scrollElement, setScrollElement] = useState(() => (typeof document !== 'undefined' ? document.querySelector('main') : null));
   useEffect(() => {
-    setScrollElement(document.querySelector('main'));
-  }, []);
+    if (!scrollElement) setScrollElement(document.querySelector('main'));
+  }, [scrollElement]);
 
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [searchMediaId, setSearchMediaId] = useState(null);
@@ -278,9 +278,11 @@ export default function Dashboard() {
     setPage(1);
     if (initialRender.current) {
       initialRender.current = false;
-    } else {
+    } else if (!loading) {
       triggerReorderFlash();
     }
+    // Only flash when user changes filters/sort while loaded
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sort, statusFilter, watchedFilter, genreFilter, qualityFilter, resolutionFilter, codecFilter, yearFilter, tmdbStatusFilter, alphaFilter]);
 
   const initialViewModeRef = useRef(viewMode);
@@ -316,8 +318,13 @@ export default function Dashboard() {
       const res = await api.get(endpoint);
       if (res.data.status === 'success') {
         const data = res.data.data;
-        if (mode === 'movies') { setCachedMovies(data); setMovies(data); }
-        else { setCachedShows(data); setShows(data); }
+        if (mode === 'movies') {
+          setCachedMovies(data);
+          setMovies(prev => (isBackground && prev.length === data.length && JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
+        } else {
+          setCachedShows(data);
+          setShows(prev => (isBackground && prev.length === data.length && JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
+        }
         if (!isBackground && activeViewModeRef.current === mode) setError(null);
 
         if (!isBackground) {
