@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
+import { cachedMusic, setCachedMusic } from '../lib/libraryCache';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
 import { useGlobalPosterSize } from '../lib/posterSize';
@@ -40,12 +41,12 @@ export default function Music() {
   const setTab = (t) => setSearchParams({ tab: t });
 
   // Data states
-  const [artists, setArtists] = useState([]);
-  const [albums, setAlbums] = useState([]);
-  const [tracks, setTracks] = useState([]);
-  const [musicPaths, setMusicPaths] = useState([]);
-  const [_stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [artists, setArtists] = useState(() => cachedMusic?.artists || []);
+  const [albums, setAlbums] = useState(() => cachedMusic?.albums || []);
+  const [tracks, setTracks] = useState(() => cachedMusic?.tracks || []);
+  const [musicPaths, setMusicPaths] = useState(() => cachedMusic?.musicPaths || []);
+  const [_stats, setStats] = useState(() => cachedMusic?.stats || null);
+  const [loading, setLoading] = useState(() => !cachedMusic);
 
   // Filters & search
   const [query, setQuery] = useState('');
@@ -127,22 +128,30 @@ export default function Music() {
         api.get('/library/paths')
       ]);
 
-      if (artistsRes.status === 'fulfilled' && artistsRes.value.data.status === 'success') {
-        setArtists(artistsRes.value.data.data || []);
-      }
-      if (albumsRes.status === 'fulfilled' && albumsRes.value.data.status === 'success') {
-        setAlbums(albumsRes.value.data.data || []);
-      }
-      if (tracksRes.status === 'fulfilled' && tracksRes.value.data.status === 'success') {
-        setTracks(tracksRes.value.data.data || []);
-      }
-      if (statsRes.status === 'fulfilled' && statsRes.value.data.status === 'success') {
-        setStats(statsRes.value.data.data || null);
-      }
-      if (pathsRes.status === 'fulfilled' && pathsRes.value.data.status === 'success') {
-        const all = pathsRes.value.data.data || [];
-        setMusicPaths(all.filter((p) => p.type === 'music'));
-      }
+      const nextArtists = artistsRes.status === 'fulfilled' && artistsRes.value.data.status === 'success'
+        ? (artistsRes.value.data.data || []) : (cachedMusic?.artists || []);
+      const nextAlbums = albumsRes.status === 'fulfilled' && albumsRes.value.data.status === 'success'
+        ? (albumsRes.value.data.data || []) : (cachedMusic?.albums || []);
+      const nextTracks = tracksRes.status === 'fulfilled' && tracksRes.value.data.status === 'success'
+        ? (tracksRes.value.data.data || []) : (cachedMusic?.tracks || []);
+      const nextStats = statsRes.status === 'fulfilled' && statsRes.value.data.status === 'success'
+        ? (statsRes.value.data.data || null) : (cachedMusic?.stats || null);
+      const nextPaths = pathsRes.status === 'fulfilled' && pathsRes.value.data.status === 'success'
+        ? (pathsRes.value.data.data || []).filter((p) => p.type === 'music') : (cachedMusic?.musicPaths || []);
+
+      if (artistsRes.status === 'fulfilled' && artistsRes.value.data.status === 'success') setArtists(nextArtists);
+      if (albumsRes.status === 'fulfilled' && albumsRes.value.data.status === 'success') setAlbums(nextAlbums);
+      if (tracksRes.status === 'fulfilled' && tracksRes.value.data.status === 'success') setTracks(nextTracks);
+      if (statsRes.status === 'fulfilled' && statsRes.value.data.status === 'success') setStats(nextStats);
+      if (pathsRes.status === 'fulfilled' && pathsRes.value.data.status === 'success') setMusicPaths(nextPaths);
+
+      setCachedMusic({
+        artists: nextArtists,
+        albums: nextAlbums,
+        tracks: nextTracks,
+        stats: nextStats,
+        musicPaths: nextPaths,
+      });
 
       if (artistsRes.status === 'rejected' && albumsRes.status === 'rejected') {
         toast.error('Failed to load music library', { id: 'music-load-error' });
@@ -156,7 +165,7 @@ export default function Music() {
   }, []);
 
   useEffect(() => {
-    fetchData();
+    fetchData(Boolean(cachedMusic));
   }, [fetchData]);
 
   const { onEvent } = useWebSocket();

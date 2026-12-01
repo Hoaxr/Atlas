@@ -8,7 +8,7 @@ import CommandPalette from './CommandPalette';
 import clsx from 'clsx';
 import api from '../../lib/api';
 import useWebSocket, { closeWebSocket } from '../../lib/useWebSocket';
-import { setCachedMovies, setCachedShows, setCachedDiscover, warmTopPosters } from '../../lib/libraryCache';
+import { setCachedMovies, setCachedShows, setCachedDiscover, setCachedTracker, setCachedMusic, setCachedCalendar, warmTopPosters } from '../../lib/libraryCache';
 import { invalidateLibraryIndex } from '../../lib/libraryIndex';
 import useKeyboardShortcuts from '../../lib/useKeyboardShortcuts';
 import ShortcutsModal from '../shared/ShortcutsModal';
@@ -190,6 +190,9 @@ export default function Layout() {
     setCachedShows(null);
     setCachedDiscover('movies', null);
     setCachedDiscover('shows', null);
+    setCachedTracker(null);
+    setCachedMusic(null);
+    setCachedCalendar(null);
     invalidateLibraryIndex();
     closeWebSocket();
     navigate('/login');
