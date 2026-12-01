@@ -8,7 +8,7 @@ import CommandPalette from './CommandPalette';
 import clsx from 'clsx';
 import api from '../../lib/api';
 import useWebSocket, { closeWebSocket } from '../../lib/useWebSocket';
-import { setCachedMovies, setCachedShows } from '../../lib/libraryCache';
+import { setCachedMovies, setCachedShows, warmTopPosters } from '../../lib/libraryCache';
 import { invalidateLibraryIndex } from '../../lib/libraryIndex';
 import useKeyboardShortcuts from '../../lib/useKeyboardShortcuts';
 import ShortcutsModal from '../shared/ShortcutsModal';
@@ -221,16 +221,26 @@ export default function Layout() {
         window.requestIdleCallback(async () => {
           const secondRes = await api.get(secondEndpoint).catch(() => null);
           if (secondRes?.data?.status === 'success') {
-            if (isShowsRoute) setCachedMovies(secondRes.data.data);
-            else setCachedShows(secondRes.data.data);
+            if (isShowsRoute) {
+              setCachedMovies(secondRes.data.data);
+              warmTopPosters('movies', secondRes.data.data, 24);
+            } else {
+              setCachedShows(secondRes.data.data);
+              warmTopPosters('shows', secondRes.data.data, 24);
+            }
           }
         }, { timeout: 3000 });
       } else {
         setTimeout(async () => {
           const secondRes = await api.get(secondEndpoint).catch(() => null);
           if (secondRes?.data?.status === 'success') {
-            if (isShowsRoute) setCachedMovies(secondRes.data.data);
-            else setCachedShows(secondRes.data.data);
+            if (isShowsRoute) {
+              setCachedMovies(secondRes.data.data);
+              warmTopPosters('movies', secondRes.data.data, 24);
+            } else {
+              setCachedShows(secondRes.data.data);
+              warmTopPosters('shows', secondRes.data.data, 24);
+            }
           }
         }, 1500);
       }

@@ -5,7 +5,7 @@ import { VirtuosoGrid } from 'react-virtuoso';
 import api from '../../lib/api';
 import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Check, Grid3x3 } from 'lucide-react';
 import { customAlert, customConfirm } from '../../utils/alerts';
-import { cachedMovies, cachedShows, setCachedMovies, setCachedShows } from '../../lib/libraryCache';
+import { cachedMovies, cachedShows, setCachedMovies, setCachedShows, warmTopPosters } from '../../lib/libraryCache';
 import { parseResolution, parseCodec } from '../../lib/format';
 import { sortItems } from '../../lib/sortItems';
 import { renderColumnCell } from '../../components/dashboard/TableCellRenderers';
@@ -321,18 +321,9 @@ export default function Dashboard() {
         if (!isBackground && activeViewModeRef.current === mode) setError(null);
 
         if (!isBackground) {
-          // Warm up browser image cache for top visible items in background without blocking UI render
-          try {
-            const currentSort = localStorage.getItem(`atlas_${mode}_Sort`) || 'added_desc';
-            const sortedData = sortItems([...data], currentSort);
-            const topItems = sortedData.slice(0, 12);
-            topItems.filter(item => item.poster_path && item.tmdb_id).forEach(item => {
-              const img = new window.Image();
-              img.src = posterUrl(mode, item.tmdb_id, item.poster_path);
-            });
-          } catch {
-            // Non-critical background warmup
-          }
+          warmTopPosters(mode, data, 24);
+        } else {
+          setTimeout(() => warmTopPosters(mode, data, 24), 200);
         }
       }
     } catch (err) {
