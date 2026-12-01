@@ -8,7 +8,7 @@ import CommandPalette from './CommandPalette';
 import clsx from 'clsx';
 import api from '../../lib/api';
 import useWebSocket, { closeWebSocket } from '../../lib/useWebSocket';
-import { setCachedMovies, setCachedShows, warmTopPosters } from '../../lib/libraryCache';
+import { setCachedMovies, setCachedShows, setCachedDiscover, warmTopPosters } from '../../lib/libraryCache';
 import { invalidateLibraryIndex } from '../../lib/libraryIndex';
 import useKeyboardShortcuts from '../../lib/useKeyboardShortcuts';
 import ShortcutsModal from '../shared/ShortcutsModal';
@@ -188,6 +188,8 @@ export default function Layout() {
     localStorage.removeItem('atlas_user');
     setCachedMovies(null);
     setCachedShows(null);
+    setCachedDiscover('movies', null);
+    setCachedDiscover('shows', null);
     invalidateLibraryIndex();
     closeWebSocket();
     navigate('/login');

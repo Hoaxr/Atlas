@@ -5,12 +5,14 @@ import { posterUrl } from './posterUrl';
 // Shared between Layout (prefetch) and Dashboard (display)
 let cachedMovies = null;
 let cachedShows = null;
+const cachedDiscover = { movies: null, shows: null };
 const warmedPosterUrls = new Set();
 
-export { cachedMovies, cachedShows };
+export { cachedMovies, cachedShows, cachedDiscover };
 
 export const setCachedMovies = (data) => { cachedMovies = data; };
 export const setCachedShows = (data) => { cachedShows = data; };
+export const setCachedDiscover = (mode, data) => { cachedDiscover[mode] = data; };
 
 export const warmTopPosters = (mode, data, limit = 24) => {
   if (!Array.isArray(data) || data.length === 0 || typeof window === 'undefined') return;
