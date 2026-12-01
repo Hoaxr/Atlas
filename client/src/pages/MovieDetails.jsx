@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { customAlert, customConfirm } from '../utils/alerts';
 import { useOutsideClick } from '../lib/useOutsideClick';
-import { posterUrl, backdropUrl } from '../lib/posterUrl';
+import { posterUrl, backdropUrl, tmdbImgUrl } from '../lib/posterUrl';
 
 import TrailerModal from '../components/TrailerModal';
 import ManualSearchModal from '../components/ManualSearchModal';
@@ -937,11 +937,22 @@ export default function MovieDetails() {
                             <svg className="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
                             {person.profile_path && (
                               <img
-                                src={`https://image.tmdb.org/t/p/w185${person.profile_path}`}
+                                src={tmdbImgUrl(person.profile_path, 'w185')}
                                 alt={person.name}
-                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                onError={(e) => {
+                                  const target = e.currentTarget;
+                                  const attempts = parseInt(target.dataset.retryCount || '0', 10);
+                                  if (attempts < 2) {
+                                    target.dataset.retryCount = String(attempts + 1);
+                                    setTimeout(() => {
+                                      const base = tmdbImgUrl(person.profile_path, 'w185');
+                                      if (base) target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                                    }, 500);
+                                  } else {
+                                    target.style.display = 'none';
+                                  }
+                                }}
                                 className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                                loading="lazy"
                               />
                             )}
                           </div>

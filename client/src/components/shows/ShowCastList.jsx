@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { tmdbImgUrl } from '../../lib/posterUrl';
 
 export default function ShowCastList({ credits, aggregateCredits }) {
   const rawCast = aggregateCredits?.cast?.length ? aggregateCredits.cast : (credits?.cast || []);
@@ -25,11 +26,22 @@ export default function ShowCastList({ credits, aggregateCredits }) {
               </svg>
               {person.profile_path && (
                 <img
-                  src={`https://image.tmdb.org/t/p/w185${person.profile_path}`}
+                  src={tmdbImgUrl(person.profile_path, 'w185')}
                   alt={person.name}
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                  onError={(e) => {
+                    const target = e.currentTarget;
+                    const attempts = parseInt(target.dataset.retryCount || '0', 10);
+                    if (attempts < 2) {
+                      target.dataset.retryCount = String(attempts + 1);
+                      setTimeout(() => {
+                        const base = tmdbImgUrl(person.profile_path, 'w185');
+                        if (base) target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                      }, 500);
+                    } else {
+                      target.style.display = 'none';
+                    }
+                  }}
                   className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                  loading="lazy"
                 />
               )}
             </div>
