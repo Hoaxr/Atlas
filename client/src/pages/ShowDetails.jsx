@@ -12,7 +12,8 @@ import TrailerModal from '../components/TrailerModal';
 import ManualSearchModal from '../components/ManualSearchModal';
 import EpisodeDetailsModal from '../components/EpisodeDetailsModal';
 import RemapModal from '../components/RemapModal';
-import { cachedShows } from '../lib/libraryCache';
+import { cachedShows, setCachedShows } from '../lib/libraryCache';
+import { invalidateLibraryIndex } from '../lib/libraryIndex';
 import { posterUrl, backdropUrl } from '../lib/posterUrl';
 import InlineError from '../components/shared/InlineError';
 
@@ -100,7 +101,7 @@ export default function ShowDetails() {
     } catch (e) {
       if (reqId !== fetchRequestIdRef.current) return;
       if (e.response?.status === 404) {
-        navigate('/');
+        navigate('/shows');
         return;
       }
       console.error(e);
@@ -109,8 +110,32 @@ export default function ShowDetails() {
   }, [id, navigate]);
 
   useEffect(() => {
+    setDetailsModalEpisode(null);
+    setSubManagerEpisode(null);
+    setDeleteMenuOpen(false);
+    setMobileDeleteMenuOpen(false);
+    setIsOverviewExpanded(false);
     fetchShowData(false);
   }, [fetchShowData]);
+
+  const handleDeleteShow = useCallback(async (deleteFiles) => {
+    setDeleteMenuOpen(false);
+    setMobileDeleteMenuOpen(false);
+    if (!show) return;
+    const confirmed = deleteFiles
+      ? await customConfirm(`Delete "${show.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Show + Files', type: 'warning', confirmText: 'Delete Files' })
+      : await customConfirm(`Remove "${show.title}" from your library? Files on disk will be kept.`);
+    if (!confirmed) return;
+    try {
+      await api.delete(`/library/shows/${show.id}?deleteFiles=${deleteFiles}`);
+      setCachedShows(null);
+      invalidateLibraryIndex();
+      customAlert(deleteFiles ? 'Show and files removed.' : 'Show removed from library.', 'success');
+      navigate('/shows');
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to remove show.', 'error');
+    }
+  }, [show, navigate]);
 
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true);
@@ -229,7 +254,9 @@ export default function ShowDetails() {
               const target = e.currentTarget;
               if (tmdbDetails.backdrop_path && !target.dataset.fallback) {
                 target.dataset.fallback = 'true';
-                target.src = `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
+                target.src = tmdbDetails.backdrop_path.startsWith('http')
+                  ? tmdbDetails.backdrop_path
+                  : `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
               } else {
                 target.style.display = 'none';
               }
@@ -281,17 +308,7 @@ export default function ShowDetails() {
                     <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
                   </div>
                   <button
-                    onClick={async () => {
-                      setMobileDeleteMenuOpen(false);
-                      if (!await customConfirm(`Delete "${show.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Show + Files', type: 'warning', confirmText: 'Delete Files' })) return;
-                      try {
-                        await api.delete(`/library/shows/${show.id}?deleteFiles=true`);
-                        customAlert('Show and files removed.', 'success');
-                        navigate('/shows');
-                      } catch (err) {
-                        customAlert(err.response?.data?.message || 'Failed to remove show.', 'error');
-                      }
-                    }}
+                    onClick={() => handleDeleteShow(true)}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10 transition-colors text-left"
                   >
                     <Trash2 className="w-4 h-4 shrink-0" />
@@ -302,17 +319,7 @@ export default function ShowDetails() {
                   </button>
                   <div className="border-t border-slate-800" />
                   <button
-                    onClick={async () => {
-                      setMobileDeleteMenuOpen(false);
-                      if (!await customConfirm(`Remove "${show.title}" from your library? Files on disk will be kept.`)) return;
-                      try {
-                        await api.delete(`/library/shows/${show.id}?deleteFiles=false`);
-                        customAlert('Show removed from library.', 'success');
-                        navigate('/shows');
-                      } catch (err) {
-                        customAlert(err.response?.data?.message || 'Failed to remove show.', 'error');
-                      }
-                    }}
+                    onClick={() => handleDeleteShow(false)}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800/60 transition-colors text-left"
                   >
                     <X className="w-4 h-4 shrink-0" />
@@ -365,7 +372,9 @@ export default function ShowDetails() {
                     const target = e.currentTarget;
                     if (show.poster_path && !target.dataset.fallback) {
                       target.dataset.fallback = 'true';
-                      target.src = `https://image.tmdb.org/t/p/w500${show.poster_path}`;
+                      target.src = show.poster_path.startsWith('http')
+                        ? show.poster_path
+                        : `https://image.tmdb.org/t/p/w500${show.poster_path}`;
                     } else {
                       target.style.display = 'none';
                     }
@@ -551,17 +560,7 @@ export default function ShowDetails() {
                           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
                         </div>
                         <button
-                          onClick={async () => {
-                            setDeleteMenuOpen(false);
-                            if (!await customConfirm(`Delete "${show.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Show + Files', type: 'warning', confirmText: 'Delete Files' })) return;
-                            try {
-                              await api.delete(`/library/shows/${show.id}?deleteFiles=true`);
-                              customAlert('Show and files removed.', 'success');
-                              navigate('/shows');
-                            } catch (err) {
-                              customAlert(err.response?.data?.message || 'Failed to remove show.', 'error');
-                            }
-                          }}
+                          onClick={() => handleDeleteShow(true)}
                           className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors text-left"
                         >
                           <Trash2 className="w-4 h-4 shrink-0" />
@@ -572,17 +571,7 @@ export default function ShowDetails() {
                         </button>
                         <div className="border-t border-white/5" />
                         <button
-                          onClick={async () => {
-                            setDeleteMenuOpen(false);
-                            if (!await customConfirm(`Remove "${show.title}" from your library? Files on disk will be kept.`)) return;
-                            try {
-                              await api.delete(`/library/shows/${show.id}?deleteFiles=false`);
-                              customAlert('Show removed from library.', 'success');
-                              navigate('/shows');
-                            } catch (err) {
-                              customAlert(err.response?.data?.message || 'Failed to remove show.', 'error');
-                            }
-                          }}
+                          onClick={() => handleDeleteShow(false)}
                           className="w-full flex items-center gap-3 px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition-colors text-left"
                         >
                           <X className="w-4 h-4 shrink-0" />

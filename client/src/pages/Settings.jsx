@@ -1,8 +1,8 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../lib/api';
-import { AlertCircle, CheckCircle2, Search, Download, Settings2, FolderTree, Languages, ShieldAlert, Network, Users, Sliders, FileText } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Search, Download, Settings2, FolderTree, Languages, ShieldAlert, Network, Users, Sliders, FileText } from 'lucide-react';
 import { customAlert } from '../utils/alerts';
 import { invalidateSettingsCache } from '../lib/useSettings';
 import StickyBar from '../components/shared/StickyBar';
@@ -188,6 +188,17 @@ export default function Settings() {
   const [simklUserCode, setSimklUserCode] = useState('');
   const [simklVerificationUrl, setSimklVerificationUrl] = useState('');
   const [simklPolling, setSimklPolling] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const simklTimerRef = useRef(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (simklTimerRef.current) clearTimeout(simklTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     fetchSettings();
@@ -501,7 +512,8 @@ export default function Settings() {
         deepseekApiKey: settings.deepseekApiKey,
         claudeApiKey: settings.claudeApiKey,
         targetLangs: settings.targetLangs,
-        autoTranslate: settings.autoTranslate
+        autoTranslate: settings.autoTranslate,
+        preferNativeBeforeTranslate: settings.preferNativeBeforeTranslate
       });
       invalidateSettingsCache();
       customAlert('Subtitle settings saved!', 'success');
@@ -511,6 +523,8 @@ export default function Settings() {
   };
 
   const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
     try {
       const payload = { ...settings };
       if (payload.authEnabled !== undefined) {
@@ -531,6 +545,8 @@ export default function Settings() {
     } catch (err) {
       const msg = err.response?.data?.errors?.join(', ') || err.response?.data?.message || 'Failed to save settings.';
       customAlert(msg, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -560,7 +576,10 @@ export default function Settings() {
       await api.post('/library/paths', { path: newPath.trim(), type: newPathType });
       setNewPath('');
       fetchPaths();
-    } catch { /* path add failed silently — fetchPaths not called */ }
+      customAlert('Library path added!', 'success');
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to add library path.', 'error');
+    }
   };
 
   const handleScan = async (mode = 'full') => {
@@ -586,11 +605,14 @@ export default function Settings() {
 
   // Simkl helpers
   const pollSimkl = (userCode, deviceCode, interval) => {
+    if (simklTimerRef.current) clearTimeout(simklTimerRef.current);
     let attempts = 0;
     const poll = async () => {
+      if (!mountedRef.current) return;
       attempts++;
       try {
         const res = await api.post('/auth/simkl/device-token', { userCode, deviceCode });
+        if (!mountedRef.current) return;
         if (res.data.status === 'success') {
           setSimklPolling(false);
           setSimklDeviceCode(null);
@@ -599,20 +621,23 @@ export default function Settings() {
           return;
         }
         if (res.data.status === 'pending' && attempts < 60) {
-          setTimeout(poll, (interval || 5) * 1000);
+          simklTimerRef.current = setTimeout(poll, (interval || 5) * 1000);
           return;
         }
         if (res.data.status === 'error') {
           customAlert(res.data.message || 'Simkl authorization failed', 'error');
         }
       } catch (err) {
+        if (!mountedRef.current) return;
         const msg = err.response?.data?.message || err.message || 'Connection failed';
         customAlert(`Simkl error: ${msg}`, 'error');
       }
-      setSimklPolling(false);
-      setSimklDeviceCode(null);
+      if (mountedRef.current) {
+        setSimklPolling(false);
+        setSimklDeviceCode(null);
+      }
     };
-    setTimeout(poll, (interval || 5) * 1000);
+    simklTimerRef.current = setTimeout(poll, (interval || 5) * 1000);
   };
 
   const connectSimkl = async () => {
@@ -893,9 +918,11 @@ export default function Settings() {
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-end">
             <button
               onClick={handleSave}
-              className="px-6 py-2.5 text-sm font-bold text-slate-950 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:brightness-110 rounded-xl transition-all flex items-center justify-center gap-2 w-full sm:w-auto shadow-[0_0_15px_rgba(56,167,244,0.3)] active:scale-95"
+              disabled={saving}
+              className="px-6 py-2.5 text-sm font-bold text-slate-950 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:brightness-110 rounded-xl transition-all flex items-center justify-center gap-2 w-full sm:w-auto shadow-[0_0_15px_rgba(56,167,244,0.3)] active:scale-95 disabled:opacity-60 disabled:pointer-events-none"
             >
-              <CheckCircle2 className="w-4 h-4" /> Save Changes
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+              {saving ? 'Saving...' : 'Save Changes'}
             </button>
           </div>
         </div>

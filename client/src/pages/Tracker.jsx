@@ -330,9 +330,11 @@ const Tracker = () => {
     try {
       await api.delete(`/tracker/history/${historyId}`);
       setHistory(prev => prev.filter(item => item.history_id !== historyId));
+      toast.success('Removed from history');
       await fetchData();
     } catch (err) {
       console.error('Failed to delete history entry', err);
+      toast.error('Failed to remove from history');
     }
   };
 
@@ -345,9 +347,11 @@ const Tracker = () => {
         episode: item.episode_number
       });
       setHistory(prev => prev.filter(h => h.history_id !== item.history_id));
+      toast.success('Marked as unwatched');
       await fetchData();
     } catch (err) {
       console.error('Failed to mark unwatched', err);
+      toast.error('Failed to mark as unwatched');
     }
   };
 
@@ -444,7 +448,14 @@ const Tracker = () => {
       <div ref={headerRef} className="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900/70 backdrop-blur-sm p-4 sm:p-5">
         {(activeWatching?.poster || currently?.backdrop) && (
           <div className="absolute inset-0 z-0 opacity-15 filter blur-3xl scale-110 pointer-events-none">
-            <img src={tmdbImgUrl(activeWatching?.poster || currently?.backdrop, 'w1280')} alt="" className="w-full h-full object-cover" />
+            <img
+              src={(activeWatching?.poster || currently?.backdrop)?.startsWith('/api')
+                ? (activeWatching?.poster || currently?.backdrop)
+                : tmdbImgUrl(activeWatching?.poster || currently?.backdrop, 'w1280')}
+              alt=""
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              className="w-full h-full object-cover"
+            />
           </div>
         )}
         
@@ -484,7 +495,7 @@ const Tracker = () => {
                 className="w-11 sm:w-12 aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
               >
                 <div className="absolute inset-0 flex items-center justify-center text-cyan-400 bg-slate-900">
-                  <Tv className="w-6 h-6" />
+                  {activeWatching.type === 'movie' ? <Film className="w-5 h-5" /> : <Tv className="w-5 h-5" />}
                 </div>
                 {activeWatching.poster && (
                   <img 
@@ -588,7 +599,7 @@ const Tracker = () => {
                 className="w-11 sm:w-12 aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
               >
                 <div className="absolute inset-0 flex items-center justify-center text-slate-600 bg-slate-900">
-                  <Tv className="w-5 h-5" />
+                  {currently.type === 'movie' ? <Film className="w-5 h-5" /> : <Tv className="w-5 h-5" />}
                 </div>
                 {(currently.poster || currently.tmdb_id) && (
                   <img 
@@ -742,6 +753,11 @@ const Tracker = () => {
           </div>
         </div>
 
+        {history.length === 0 ? (
+          <div className="py-12 text-center text-slate-400 text-sm">
+            No watch activity recorded yet.
+          </div>
+        ) : (
         <div className="space-y-6">
           {Object.entries(groupedHistory).map(([groupTitle, groupData]) => {
             if (!groupData?.items || groupData.items.length === 0) return null;
@@ -774,6 +790,7 @@ const Tracker = () => {
             );
           })}
         </div>
+        )}
       </div>
 
     </div>

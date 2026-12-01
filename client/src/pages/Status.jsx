@@ -161,7 +161,8 @@ export default function Status() {
   const apiKeys = ['tmdb', 'simkl', 'opensubtitles', 'subdl', 'subsource', 'gemini', 'deepseek', 'claude'];
   const downloadClients = services.downloadClients || [];
   const mounts = services.mounts || {};
-  const hasIssues = issues.length > 0 || mounts.issues?.length > 0;
+  const issueCount = issues.length > 0 ? issues.length : (mounts.issues?.length || 0);
+  const hasIssues = issueCount > 0;
 
   const levelConfig = {
     success: { bg: 'bg-emerald-500/10', text: 'text-emerald-400', dot: 'bg-emerald-400', border: 'border-l-emerald-400' },
@@ -196,7 +197,7 @@ export default function Status() {
                   : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
               )}>
                 {hasIssues ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                <span>{hasIssues ? `${issues.length} ${issues.length === 1 ? 'Issue' : 'Issues'}` : 'All Systems Healthy'}</span>
+                <span>{hasIssues ? `${issueCount} ${issueCount === 1 ? 'Issue' : 'Issues'}` : 'All Systems Healthy'}</span>
               </div>
               <VersionBadge version={statusData?.version} updateUrl={updateUrl} isLatest={isLatest} />
             </>
@@ -204,7 +205,12 @@ export default function Status() {
         </div>
       </div>
 
-      <StickyBar visible={stickyVisible} />
+      <StickyBar visible={stickyVisible}>
+        <div className="flex items-center gap-2">
+          <Activity className="w-5 h-5 text-cyan-400" />
+          <span className="font-semibold text-slate-200">System Status</span>
+        </div>
+      </StickyBar>
 
       {/* Tabs */}
       <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none w-fit">

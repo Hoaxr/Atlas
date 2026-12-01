@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -12,6 +12,13 @@ const PARTICLE_ANGLES = Array.from({ length: 10 }, (_, i) => (i * 36 * Math.PI) 
 export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
   const navigate = useNavigate();
   const [animState, setAnimState] = useState('idle'); // 'idle' | 'animating' | 'exiting'
+  const exitTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    };
+  }, []);
 
   const isEpisode = type === 'episode';
   const itemKey = isEpisode ? `ep-${item.episode_id}` : `movie-${item.id}`;
@@ -103,18 +110,18 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
 
     setAnimState('animating');
 
+    if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    exitTimerRef.current = setTimeout(() => setAnimState('exiting'), 600);
+
     requestPromise.catch(err => {
+      if (exitTimerRef.current) {
+        clearTimeout(exitTimerRef.current);
+        exitTimerRef.current = null;
+      }
       console.error('Failed to mark as watched', err);
       toast.error('Failed to mark as watched');
       setAnimState('idle');
     });
-
-    // Sequence timing:
-    // 0-600ms: Celebration burst, progress fill to 100%, status text to Watched ✓
-    // 600ms: Start smooth exit slide/fade; the parent refetches on success and
-    // this card unmounts, so we intentionally do NOT reset animState — the next
-    // episode gets a fresh card. The reset above only runs if the request failed.
-    setTimeout(() => setAnimState('exiting'), 600);
   };
 
   const isCompleted = animState === 'animating' || animState === 'exiting';

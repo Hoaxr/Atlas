@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import LoadingState from '../components/shared/LoadingState';
 import EmptyState from '../components/shared/EmptyState';
+import InlineError from '../components/shared/InlineError';
 import StickyBar from '../components/shared/StickyBar';
 import ModalShell from '../components/shared/ModalShell';
 import { useStickyBar } from '../lib/useStickyBar';
@@ -52,6 +53,7 @@ export default function Statistics() {
   const [stats, setStats] = useState(null);
   const [musicStats, setMusicStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [missingSubsModal, setMissingSubsModal] = useState(false);
   const [missingSubsData, setMissingSubsData] = useState(null);
   const [missingSubsLoading, setMissingSubsLoading] = useState(false);
@@ -61,8 +63,6 @@ export default function Statistics() {
   const [syncIssuesLoading, setSyncIssuesLoading] = useState(false);
   const [autoRepairLoading, setAutoRepairLoading] = useState(false);
   const [actionLoadingFile, setActionLoadingFile] = useState(null);
-  const [, setDeletableData] = useState(null);
-  const [, setDeletableLoading] = useState(false);
 
   const handleAutoRepair = async () => {
     if (!await customConfirm('Automatically repair all high-confidence subtitle offsets and framerate drifts across your library? Safe .bak backups will be created.', 'Auto-Repair Subtitles')) {
@@ -158,31 +158,16 @@ export default function Statistics() {
     }
   };
 
-  const fetchDeletable = async (withTmdb = false) => {
-    setDeletableLoading(true);
-    try {
-      const url = withTmdb ? '/library/deletable?tmdb=true' : '/library/deletable';
-      const res = await api.get(url);
-      if (res.data.status === 'success') setDeletableData(res.data.data);
-    } catch (e) {
-      console.error('Failed to fetch deletable movies', e);
-    } finally {
-      setDeletableLoading(false);
-    }
-  };
-
   useEffect(() => {
     fetchStats();
-    // Load fast results first, then auto-enrich with TMDB
-    fetchDeletable().then(() => fetchDeletable(true));
   }, []);
 
   const fetchStats = async () => {
+    setError('');
     try {
       const [libRes, musicRes] = await Promise.all([
         api.get('/library/stats'),
         api.get('/library/music/stats').catch(() => ({ data: {} })),
-        api.get('/simkl/stats').catch(() => ({ data: {} }))
       ]);
 
       if (libRes.data.status === 'success') {
@@ -194,6 +179,7 @@ export default function Statistics() {
 
     } catch (err) {
       console.error('Failed to fetch stats', err);
+      setError('Failed to load statistics. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -203,6 +189,13 @@ export default function Statistics() {
     <div className="space-y-3">
       <PageHeader headerRef={headerRef} stickyVisible={stickyVisible} />
       <LoadingState className="min-h-[40vh] py-16" />
+    </div>
+  );
+
+  if (error && !stats) return (
+    <div className="space-y-3">
+      <PageHeader headerRef={headerRef} stickyVisible={stickyVisible} />
+      <InlineError message={error} onRetry={fetchStats} />
     </div>
   );
 
@@ -690,7 +683,7 @@ export default function Statistics() {
             </p>
             <div className="pt-2">
               <button
-                onClick={() => { setSyncIssuesModal(false); navigate('/health'); }}
+                onClick={() => { setSyncIssuesModal(false); navigate('/stats/health'); }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-400 border border-white/5 transition-colors cursor-pointer"
               >
                 View Full Health in Media Health &rarr;

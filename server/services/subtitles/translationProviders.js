@@ -342,12 +342,13 @@ Output ONLY valid JSON array:`;
     });
 
     const rawOutput = res.data?.choices?.[0]?.message?.content?.trim() || '';
-    let parsedArray = [];
+    let parsedArray;
     try {
       const cleaned = rawOutput.replace(/```json/gi, '').replace(/```/g, '').trim();
       parsedArray = JSON.parse(cleaned);
     } catch (e) {
-      console.warn('[DeepSeekProvider] JSON parse failed:', e.message);
+      console.warn('[DeepSeekProvider] JSON parse failed, falling back to Google Translate:', e.message);
+      return await new GoogleTranslateProvider().translateBatch(cues, sourceLang, targetLang, _options);
     }
 
     const resultMap = new Map();
@@ -425,12 +426,13 @@ Output ONLY valid JSON array:`;
     });
 
     const rawOutput = res.data?.content?.[0]?.text?.trim() || '';
-    let parsedArray = [];
+    let parsedArray;
     try {
       const cleaned = rawOutput.replace(/```json/gi, '').replace(/```/g, '').trim();
       parsedArray = JSON.parse(cleaned);
     } catch (e) {
-      console.warn('[ClaudeProvider] JSON parse failed:', e.message);
+      console.warn('[ClaudeProvider] JSON parse failed, falling back to Google Translate:', e.message);
+      return await new GoogleTranslateProvider().translateBatch(cues, sourceLang, targetLang, _options);
     }
 
     const resultMap = new Map();

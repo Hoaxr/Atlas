@@ -17,6 +17,7 @@ class CleanupWorker {
     
     // Then every 12 hours (12 * 60 * 60 * 1000)
     this.intervalId = setInterval(() => this.calculateDeletable(), 43200000);
+    this.intervalId.unref?.();
   }
 
   stop() {

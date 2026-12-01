@@ -55,6 +55,12 @@ export default function AlbumDetails() {
   }, [id]);
 
   useEffect(() => {
+    setAlbum(null);
+    setFullTracklist(null);
+    setLoading(true);
+    setManualSearchOpen(false);
+    setDeleteModalOpen(false);
+    setDeleteFiles(false);
     fetchAlbum();
     fetchFullTracklist();
   }, [fetchAlbum, fetchFullTracklist]);

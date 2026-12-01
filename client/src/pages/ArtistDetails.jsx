@@ -54,6 +54,13 @@ export default function ArtistDetails() {
   }, [id]);
 
   useEffect(() => {
+    setArtist(null);
+    setLoading(true);
+    setActiveTab('albums');
+    setSelectedAlbumId(null);
+    setDeleteModalOpen(false);
+    setDeleteFiles(false);
+    setManualSearchAlbum(null);
     fetchArtist();
   }, [fetchArtist]);
 

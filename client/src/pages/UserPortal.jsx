@@ -90,7 +90,7 @@ export default function UserPortal() {
       ]);
       let reqs = reqsRes.data?.data || [];
 
-      const missing = reqs.filter(r => !r.poster_path);
+      const missing = reqs.filter(r => !r.poster_path && (r.type === 'movie' || r.type === 'tv' || r.type === 'show') && r.tmdb_id);
       if (missing.length > 0) {
         const results = await Promise.allSettled(
           missing.map(r => {
@@ -123,23 +123,28 @@ export default function UserPortal() {
   useEffect(() => {
     if (!query.trim()) {
       setResults([]);
+      setSearching(false);
       return;
     }
 
+    let cancelled = false;
     if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     searchTimerRef.current = setTimeout(async () => {
       setSearching(true);
       try {
         const res = await api.get(`/tmdb/search/multi?query=${encodeURIComponent(query)}`);
-        setResults(res.data?.data?.filter(item => item.media_type === 'movie' || item.media_type === 'tv') || []);
+        if (!cancelled) {
+          setResults(res.data?.data?.filter(item => item.media_type === 'movie' || item.media_type === 'tv') || []);
+        }
       } catch {
-        customAlert('Search failed');
+        if (!cancelled) customAlert('Search failed');
       } finally {
-        setSearching(false);
+        if (!cancelled) setSearching(false);
       }
     }, 500);
 
     return () => {
+      cancelled = true;
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
     };
   }, [query]);
@@ -741,7 +746,11 @@ export default function UserPortal() {
                                   const fallbackPath = req.poster_path || libraryItem?.poster_path;
                                   if (fallbackPath && !e.currentTarget.dataset.fallback) {
                                     e.currentTarget.dataset.fallback = 'true';
-                                    e.currentTarget.src = `https://image.tmdb.org/t/p/w92${fallbackPath}`;
+                                    e.currentTarget.src = fallbackPath.startsWith('http')
+                                      ? fallbackPath
+                                      : `https://image.tmdb.org/t/p/w92${fallbackPath}`;
+                                  } else {
+                                    e.currentTarget.style.display = 'none';
                                   }
                                 }}
                                 className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"

@@ -5,7 +5,8 @@ import api from '../lib/api';
 import { formatSize, parseResolution, parseCodec, parseAudio, getReleaseTitleFromPath, LANG_NAME } from '../lib/format';
 import { useSettings } from '../lib/useSettings';
 import { useTMDBDetails } from '../lib/useTMDBDetails';
-import { cachedMovies } from '../lib/libraryCache';
+import { cachedMovies, setCachedMovies } from '../lib/libraryCache';
+import { invalidateLibraryIndex } from '../lib/libraryIndex';
 import {
   ArrowLeft, Search, Download, Film, PlayCircle, Bookmark, BookmarkMinus,
   Star, X, RefreshCw, Loader2, ChevronDown, ChevronRight, ChevronLeft,
@@ -112,7 +113,7 @@ export default function MovieDetails() {
     } catch (e) {
       if (reqId !== fetchRequestIdRef.current) return;
       if (e.response?.status === 404) {
-        navigate('/');
+        navigate('/movies');
         return;
       }
       console.error(e);
@@ -122,7 +123,36 @@ export default function MovieDetails() {
 
   const toggleFiles = () => setFilesExpanded(prev => !prev);
 
+  const handleDeleteMovie = async (deleteFiles) => {
+    setDeleteMenuOpen(false);
+    setMobileDeleteMenuOpen(false);
+    if (!movie) return;
+    const confirmed = deleteFiles
+      ? await customConfirm(`Delete "${movie.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Movie + Files', type: 'warning', confirmText: 'Delete Files' })
+      : await customConfirm(`Remove "${movie.title}" from your library? Files on disk will be kept.`);
+    if (!confirmed) return;
+    try {
+      await api.delete(`/library/movies/${movie.id}?deleteFiles=${deleteFiles}`);
+      setCachedMovies(null);
+      invalidateLibraryIndex();
+      customAlert(deleteFiles ? 'Movie and files removed.' : 'Movie removed from library.', 'success');
+      navigate('/movies');
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to remove movie.', 'error');
+    }
+  };
+
   useEffect(() => {
+    setFilesExpanded(false);
+    setDeleteMenuOpen(false);
+    setMobileDeleteMenuOpen(false);
+    setSearchModalOpen(false);
+    setRemapModalOpen(false);
+    setSubSearchModal({ open: false, code: '', label: '' });
+    setSubManagerOpen(false);
+    setFolderBrowserOpen(false);
+    setIsTrailerOpen(false);
+    setOpenLangMenu(null);
     fetchMovieData(false);
   }, [fetchMovieData]);
 
@@ -288,7 +318,9 @@ export default function MovieDetails() {
               const target = e.currentTarget;
               if (tmdbDetails.backdrop_path && !target.dataset.fallback) {
                 target.dataset.fallback = 'true';
-                target.src = `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
+                target.src = tmdbDetails.backdrop_path.startsWith('http')
+                  ? tmdbDetails.backdrop_path
+                  : `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
               } else {
                 target.style.display = 'none';
               }
@@ -340,17 +372,7 @@ export default function MovieDetails() {
                     <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
                   </div>
                   <button
-                    onClick={async () => {
-                      setMobileDeleteMenuOpen(false);
-                      if (!await customConfirm(`Delete "${movie.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Movie + Files', type: 'warning', confirmText: 'Delete Files' })) return;
-                      try {
-                        await api.delete(`/library/movies/${movie.id}?deleteFiles=true`);
-                        customAlert('Movie and files removed.', 'success');
-                        navigate('/movies');
-                      } catch (err) {
-                        customAlert(err.response?.data?.message || 'Failed to remove movie.', 'error');
-                      }
-                    }}
+                    onClick={() => handleDeleteMovie(true)}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10 transition-colors text-left"
                   >
                     <Trash2 className="w-4 h-4 shrink-0" />
@@ -361,17 +383,7 @@ export default function MovieDetails() {
                   </button>
                   <div className="border-t border-slate-800" />
                   <button
-                    onClick={async () => {
-                      setMobileDeleteMenuOpen(false);
-                      if (!await customConfirm(`Remove "${movie.title}" from your library? Files on disk will be kept.`)) return;
-                      try {
-                        await api.delete(`/library/movies/${movie.id}?deleteFiles=false`);
-                        customAlert('Movie removed from library.', 'success');
-                        navigate('/movies');
-                      } catch (err) {
-                        customAlert(err.response?.data?.message || 'Failed to remove movie.', 'error');
-                      }
-                    }}
+                    onClick={() => handleDeleteMovie(false)}
                     className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800/60 transition-colors text-left"
                   >
                     <X className="w-4 h-4 shrink-0" />
@@ -424,7 +436,9 @@ export default function MovieDetails() {
                     const target = e.currentTarget;
                     if (movie.poster_path && !target.dataset.fallback) {
                       target.dataset.fallback = 'true';
-                      target.src = `https://image.tmdb.org/t/p/w500${movie.poster_path}`;
+                      target.src = movie.poster_path.startsWith('http')
+                        ? movie.poster_path
+                        : `https://image.tmdb.org/t/p/w500${movie.poster_path}`;
                     } else {
                       target.style.display = 'none';
                     }
@@ -638,17 +652,7 @@ export default function MovieDetails() {
                           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
                         </div>
                         <button
-                          onClick={async () => {
-                            setDeleteMenuOpen(false);
-                            if (!await customConfirm(`Delete "${movie.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Movie + Files', type: 'warning', confirmText: 'Delete Files' })) return;
-                            try {
-                              await api.delete(`/library/movies/${movie.id}?deleteFiles=true`);
-                              customAlert('Movie and files removed.', 'success');
-                              navigate('/movies');
-                            } catch (err) {
-                              customAlert(err.response?.data?.message || 'Failed to remove movie.', 'error');
-                            }
-                          }}
+                          onClick={() => handleDeleteMovie(true)}
                           className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors text-left"
                         >
                           <Trash2 className="w-4 h-4 shrink-0" />
@@ -659,17 +663,7 @@ export default function MovieDetails() {
                         </button>
                         <div className="border-t border-white/5" />
                         <button
-                          onClick={async () => {
-                            setDeleteMenuOpen(false);
-                            if (!await customConfirm(`Remove "${movie.title}" from your library? Files on disk will be kept.`)) return;
-                            try {
-                              await api.delete(`/library/movies/${movie.id}?deleteFiles=false`);
-                              customAlert('Movie removed from library.', 'success');
-                              navigate('/movies');
-                            } catch (err) {
-                              customAlert(err.response?.data?.message || 'Failed to remove movie.', 'error');
-                            }
-                          }}
+                          onClick={() => handleDeleteMovie(false)}
                           className="w-full flex items-center gap-3 px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition-colors text-left"
                         >
                           <X className="w-4 h-4 shrink-0" />

@@ -454,8 +454,10 @@ class WatcherService {
     this.pollInterval = setInterval(() => {
       this.pollSessions();
     }, 10000);
+    this.pollInterval.unref?.();
     // Initial poll
-    setTimeout(() => this.pollSessions(), 1000);
+    const initialPoll = setTimeout(() => this.pollSessions(), 1000);
+    initialPoll.unref?.();
   }
 
   stopPolling() {

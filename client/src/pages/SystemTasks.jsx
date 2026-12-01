@@ -54,14 +54,27 @@ const getTaskIcon = (id, name) => {
 
 export default function SystemTasks() {
   const { headerRef, stickyVisible } = useStickyBar();
-  const [activeTab, setActiveTab] = useState('tasks');
+  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('atlas_tasks_tab') || 'tasks');
   const [tasks, setTasks] = useState([]);
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [runningTaskId, setRunningTaskId] = useState(null);
   const [recentlyRan, setRecentlyRan] = useState({});
   const prevLastRunRef = useRef({});
-  const prevLogCountRef = useRef(0);
+  const prevLogTopIdRef = useRef(null);
+  const prevLogLenRef = useRef(0);
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    try { localStorage.setItem('atlas_tasks_tab', activeTab); } catch { /* ignore */ }
+  }, [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+    };
+  }, []);
 
   const fetchTasks = useCallback(async () => {
     try {
@@ -86,13 +99,14 @@ export default function SystemTasks() {
           }
           if (Object.keys(updated).length > 0) {
             setRecentlyRan(prev => ({ ...prev, ...updated }));
-            setTimeout(() => {
+            const timer = setTimeout(() => {
               setRecentlyRan(prev => {
                 const next = { ...prev };
                 for (const id of Object.keys(updated)) delete next[id];
                 return next;
               });
             }, 4000);
+            timersRef.current.push(timer);
           }
         }
       }
@@ -105,16 +119,18 @@ export default function SystemTasks() {
     try {
       const res = await api.get('/logs', { params: { limit: 30 } });
       if (res.data.status === 'success') {
-        const topId = res.data.data?.[0]?.id;
-        if (topId !== prevLogCountRef.current || res.data.data.length !== logs.length) {
-          setLogs(res.data.data);
-          prevLogCountRef.current = topId;
+        const nextLogs = res.data.data || [];
+        const topId = nextLogs[0]?.id ?? null;
+        if (topId !== prevLogTopIdRef.current || nextLogs.length !== prevLogLenRef.current) {
+          setLogs(nextLogs);
+          prevLogTopIdRef.current = topId;
+          prevLogLenRef.current = nextLogs.length;
         }
       }
     } catch (err) {
       console.error('Failed to fetch logs', err);
     }
-  }, [logs.length]);
+  }, []);
 
   useEffect(() => {
     Promise.all([fetchTasks(), fetchLogs()]).finally(() => {
@@ -184,6 +200,7 @@ export default function SystemTasks() {
       fetchTasks();
     } catch (err) {
       console.error('Failed to run task', err);
+      customAlert(err.response?.data?.message || 'Failed to trigger task', 'error');
     } finally {
       setRunningTaskId(null);
     }
@@ -387,6 +404,8 @@ export default function SystemTasks() {
                   try {
                     await api.delete('/logs');
                     setLogs([]);
+                    prevLogTopIdRef.current = null;
+                    prevLogLenRef.current = 0;
                     customAlert('Activity logs cleared', 'success');
                   } catch (e) {
                     console.error('Failed to clear logs', e);

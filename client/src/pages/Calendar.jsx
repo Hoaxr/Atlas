@@ -5,6 +5,7 @@ import api from '../lib/api';
 import { Calendar as CalendarIcon, Tv, Film, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import LoadingState from '../components/shared/LoadingState';
 import EmptyState from '../components/shared/EmptyState';
+import InlineError from '../components/shared/InlineError';
 import StickyBar from '../components/shared/StickyBar';
 import { useStickyBar } from '../lib/useStickyBar';
 
@@ -24,6 +25,7 @@ export default function Calendar() {
   const navigate = useNavigate();
   const [episodes, setEpisodes] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const { headerRef, stickyVisible: stickyBarVisible } = useStickyBar();
 
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('calendarViewMode') || 'month');
@@ -33,25 +35,27 @@ export default function Calendar() {
     localStorage.setItem('calendarViewMode', viewMode);
   }, [viewMode]);
 
-  useEffect(() => {
-    const fetchUpcoming = async () => {
-      setLoading(true);
-      try {
-        const res = await api.get('/library/calendar');
-        if (res.data.status === 'success') {
-          setEpisodes(res.data.data);
-        }
-      } catch (err) {
-        console.error('Failed to fetch calendar', err);
-      } finally {
-        setLoading(false);
+  const fetchUpcoming = async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.get('/library/calendar');
+      if (res.data.status === 'success') {
+        setEpisodes(res.data.data);
+        setError('');
       }
-    };
+    } catch (err) {
+      console.error('Failed to fetch calendar', err);
+      if (!silent) setError('Failed to load calendar releases. Please try again.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
 
-    fetchUpcoming();
+  useEffect(() => {
+    fetchUpcoming(false);
 
     const REFRESH_INTERVAL = 5 * 60 * 1000;
-    const interval = setInterval(fetchUpcoming, REFRESH_INTERVAL);
+    const interval = setInterval(() => fetchUpcoming(true), REFRESH_INTERVAL);
     return () => clearInterval(interval);
   }, []);
 
@@ -59,7 +63,7 @@ export default function Calendar() {
     const groups = {};
     episodes.forEach(item => {
       if (!item.date) return;
-      const dateKey = getLocalDateKey(item.date, item.type);
+      const dateKey = getLocalDateKey(item.date);
       if (!dateKey) return;
       if (!groups[dateKey]) groups[dateKey] = [];
       groups[dateKey].push(item);
@@ -135,7 +139,9 @@ export default function Calendar() {
       weekEnd.setDate(weekStart.getDate() + 6);
 
       const opts = { month: 'short', day: 'numeric' };
-      label = `${weekStart.toLocaleDateString('en-US', opts)} – ${weekEnd.toLocaleDateString('en-US', opts)}${weekEnd.getFullYear() !== weekStart.getFullYear() ? `, ${weekEnd.getFullYear()}` : ''}, ${weekEnd.getFullYear()}`;
+      label = weekEnd.getFullYear() !== weekStart.getFullYear()
+        ? `${weekStart.toLocaleDateString('en-US', { ...opts, year: 'numeric' })} – ${weekEnd.toLocaleDateString('en-US', { ...opts, year: 'numeric' })}`
+        : `${weekStart.toLocaleDateString('en-US', opts)} – ${weekEnd.toLocaleDateString('en-US', opts)}, ${weekEnd.getFullYear()}`;
 
       for (let i = 0; i < 7; i++) {
         const cellDate = new Date(weekStart);
@@ -253,7 +259,40 @@ export default function Calendar() {
             Today
           </button>
         </div>
+
+        {/* Mobile date navigation controls */}
+        <div className="flex sm:hidden items-center justify-between gap-2 w-full">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={prev}
+              className="h-9 w-9 flex items-center justify-center rounded-xl bg-[#101e31] hover:bg-[#16273f] border border-[#1c2d46] text-slate-100 transition-colors"
+              aria-label="Previous"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={next}
+              className="h-9 w-9 flex items-center justify-center rounded-xl bg-[#101e31] hover:bg-[#16273f] border border-[#1c2d46] text-slate-100 transition-colors"
+              aria-label="Next"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+          <span className="text-sm font-bold text-slate-100 truncate">
+            {displayLabel}
+          </span>
+          <button
+            onClick={goToToday}
+            className="h-9 px-3 text-xs font-bold rounded-xl bg-[#101e31] hover:bg-[#16273f] text-slate-100 border border-[#1c2d46] transition-colors shrink-0"
+          >
+            Today
+          </button>
+        </div>
       </div>
+
+      {error && (
+        <InlineError message={error} onRetry={() => fetchUpcoming(false)} />
+      )}
 
       <StickyBar visible={stickyBarVisible}>
         <div className="flex items-center gap-1 ml-auto sm:hidden">

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, forwardRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, forwardRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
@@ -14,6 +14,7 @@ import api from '../lib/api';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
 import { useGlobalPosterSize } from '../lib/posterSize';
+import useWebSocket from '../lib/useWebSocket';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import AddArtistModal from '../components/music/AddArtistModal';
 import ManualSearchModal from '../components/ManualSearchModal';
@@ -115,8 +116,8 @@ export default function Music() {
   }), [posterSize]);
 
   // Fetch data
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [artistsRes, albumsRes, tracksRes, statsRes, pathsRes] = await Promise.allSettled([
         api.get('/library/music/artists'),
@@ -142,17 +143,34 @@ export default function Music() {
         const all = pathsRes.value.data.data || [];
         setMusicPaths(all.filter((p) => p.type === 'music'));
       }
+
+      if (artistsRes.status === 'rejected' && albumsRes.status === 'rejected') {
+        toast.error('Failed to load music library', { id: 'music-load-error' });
+      }
     } catch (err) {
       console.error('Failed to load music library:', err);
       toast.error('Failed to load music library', { id: 'music-load-error' });
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchData();
-  }, []);
+  }, [fetchData]);
+
+  const { onEvent } = useWebSocket();
+  useEffect(() => {
+    return onEvent((data) => {
+      if (
+        data.type === 'MUSIC_ADDED' ||
+        data.type === 'ALBUM_ADDED' ||
+        (data.message && data.message.toLowerCase().includes('scan complete'))
+      ) {
+        fetchData(true);
+      }
+    });
+  }, [onEvent, fetchData]);
 
   // Batch actions
   const toggleSelectAlbum = (id) => {
@@ -174,7 +192,7 @@ export default function Music() {
         toast.success(res.data.message);
         setSelectedAlbumIds(new Set());
         setSelectMode(false);
-        fetchData();
+        fetchData(true);
       }
     } catch (err) {
       toast.error(err.response?.data?.message || `Failed to perform ${action}`);
@@ -794,9 +812,11 @@ export default function Music() {
                                 <img
                                   src={album.cover_url || albumCoverUrl(album)}
                                   alt=""
+                                  loading="lazy"
+                                  decoding="async"
                                   className="w-full h-full object-cover"
                                   onError={(e) => {
-                                    e.target.style.display = 'none';
+                                    e.currentTarget.style.display = 'none';
                                   }}
                                 />
                                 {isDownloaded && (
@@ -988,6 +1008,8 @@ export default function Music() {
                               <img
                                 src={imgUrl}
                                 alt=""
+                                loading="lazy"
+                                decoding="async"
                                 onError={(e) => { e.currentTarget.style.display = 'none'; }}
                                 className="w-full h-full object-cover relative z-10"
                               />

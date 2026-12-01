@@ -26,29 +26,9 @@ export default function Setup() {
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(true);
+  const [statusError, setStatusError] = useState(false);
   const navigate = useNavigate();
   const timersRef = useRef([]);
-
-  // Check backend setup status
-  useEffect(() => {
-    api.get('/auth/status')
-      .then(res => {
-        if (res.data.status === 'success') {
-          const needs = !!res.data.data.needsSetup;
-          setNeedsSetup(needs);
-          // If setup is already done and not in preview mode, immediately redirect to login
-          const searchParams = new URLSearchParams(window.location.search);
-          const isPreview = searchParams.has('preview') || searchParams.has('test');
-          if (!needs && !isPreview) {
-            navigate('/login', { replace: true });
-          }
-        }
-      })
-      .catch(() => {
-        navigate('/login', { replace: true });
-      })
-      .finally(() => setChecking(false));
-  }, [navigate]);
 
   const clearAllBootTimers = useCallback(() => {
     timersRef.current.forEach(t => clearTimeout(t));
@@ -87,10 +67,37 @@ export default function Setup() {
     });
   }, [clearAllBootTimers]);
 
+  // Check backend setup status
   useEffect(() => {
-    runBootSequence();
-    return () => clearAllBootTimers();
-  }, [runBootSequence, clearAllBootTimers]);
+    let active = true;
+    api.get('/auth/status')
+      .then(res => {
+        if (!active) return;
+        if (res.data.status === 'success') {
+          const needs = !!res.data.data.needsSetup;
+          setNeedsSetup(needs);
+          const searchParams = new URLSearchParams(window.location.search);
+          const isPreview = searchParams.has('preview') || searchParams.has('test');
+          if (!needs && !isPreview) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          runBootSequence();
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setStatusError(true);
+        setBootStage('ready');
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+      clearAllBootTimers();
+    };
+  }, [navigate, runBootSequence, clearAllBootTimers]);
 
   const handleSkipBoot = () => {
     clearAllBootTimers();
@@ -139,8 +146,8 @@ export default function Setup() {
         const { token, user } = res.data.data;
         if (token) localStorage.setItem('atlas_token', token);
         if (user) localStorage.setItem('atlas_user', JSON.stringify(user));
-        customAlert('Account created successfully');
-        navigate('/');
+        customAlert('Admin account created! Configure your connections and library paths to get started.', 'success');
+        navigate('/settings?tab=connections');
       } else {
         customAlert(res.data?.message || 'Failed to complete setup', 'error');
       }
@@ -244,7 +251,13 @@ export default function Setup() {
               <p className="text-slate-400 mt-1.5 text-sm font-medium">Set up your administrator credentials to get started</p>
             </div>
 
-            {!needsSetup && (
+            {statusError && (
+              <div className="mb-6 px-3.5 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs text-center font-medium">
+                Could not reach the Atlas backend. Make sure the server is running and refresh this page.
+              </div>
+            )}
+
+            {!needsSetup && !statusError && (
               <div className="mb-6 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300/90 text-xs text-center font-medium">
                 Preview mode — an admin account already exists
               </div>
@@ -264,6 +277,7 @@ export default function Setup() {
                     type="text"
                     required
                     autoFocus
+                    autoComplete="username"
                     value={username}
                     onChange={e => setUsername(e.target.value)}
                     className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
@@ -282,6 +296,7 @@ export default function Setup() {
                   </div>
                   <input
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
@@ -300,12 +315,16 @@ export default function Setup() {
                   </div>
                   <PasswordInput
                     required
+                    autoComplete="new-password"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-11 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
                     placeholder="Minimum 8 characters"
                   />
                 </div>
+                {password.length > 0 && password.length < 8 && (
+                  <p className="text-[11px] text-amber-400 mt-1.5">Password must be at least 8 characters.</p>
+                )}
               </div>
 
               <div>
@@ -318,6 +337,7 @@ export default function Setup() {
                   </div>
                   <PasswordInput
                     required
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={e => setConfirmPassword(e.target.value)}
                     className={`w-full bg-slate-950/40 border rounded-xl pl-11 pr-11 py-3 text-slate-200 focus:outline-none focus:ring-2 transition-all placeholder:text-slate-650 shadow-inner text-sm ${
@@ -328,6 +348,9 @@ export default function Setup() {
                     placeholder="Repeat password"
                   />
                 </div>
+                {confirmPassword && password !== confirmPassword && (
+                  <p className="text-[11px] text-rose-400 mt-1.5">Passwords do not match.</p>
+                )}
               </div>
 
               <button

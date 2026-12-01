@@ -32,6 +32,7 @@ const decodeHtml = (str) => {
     .replace(/&egrave;/gi, 'è')
     .replace(/&aring;/gi, 'å')
     .replace(/&oslash;/gi, 'ø')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(dec));
 };
 
@@ -257,7 +258,10 @@ export default function Downloads() {
   const [openMenuHash, setOpenMenuHash] = useState(null);
   const [activeTab, setActiveTab] = useState('active');
   const [sortBy, setSortBy] = useState('progress');
-  const [viewMode, setViewMode] = useState('list');
+  const [viewMode, setViewMode] = useState(() => localStorage.getItem('atlas_downloads_view_mode') || 'list');
+  useEffect(() => {
+    try { localStorage.setItem('atlas_downloads_view_mode', viewMode); } catch { /* ignore */ }
+  }, [viewMode]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [addUrl, setAddUrl] = useState('');
@@ -1185,11 +1189,19 @@ export default function Downloads() {
 
       {/* Add Torrent Modal */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in">
-          <div className="bg-[#0c1624] border border-[#1c2d46] rounded-2xl p-6 w-full max-w-lg shadow-2xl relative">
+        <div
+          onClick={() => setIsAddModalOpen(false)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setIsAddModalOpen(false); }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#0c1624] border border-[#1c2d46] rounded-2xl p-6 w-full max-w-lg shadow-2xl relative"
+          >
             <button
               onClick={() => setIsAddModalOpen(false)}
               className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
+              aria-label="Close modal"
             >
               <X className="w-5 h-5" />
             </button>
@@ -1202,8 +1214,10 @@ export default function Downloads() {
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">Magnet Link or Torrent URL</label>
                 <input
                   type="text"
+                  autoFocus
                   value={addUrl}
                   onChange={(e) => setAddUrl(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !addLoading) handleAddTorrent(); }}
                   placeholder="magnet:?xt=urn:btih:..."
                   className="w-full bg-[#101e31] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-slate-200 focus:outline-none focus:border-cyan-500/50 transition-colors"
                 />

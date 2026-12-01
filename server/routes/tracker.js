@@ -146,7 +146,7 @@ router.get('/stats', async (req, res) => {
       let poster = currentlyRow.type === 'movie' ? currentlyRow.movie_poster : currentlyRow.show_poster;
       let tmdbRuntime = null;
 
-      if ((!title || (currentlyRow.type === 'movie' && !currentlyRow.movie_runtime && !currentlyRow.history_runtime)) && currentlyRow.tmdb_id) {
+      if ((!title || !poster || (currentlyRow.type === 'movie' && !currentlyRow.movie_runtime && !currentlyRow.history_runtime)) && currentlyRow.tmdb_id) {
         try {
           const details = currentlyRow.type === 'movie' 
             ? await tmdbService.getMovieById(currentlyRow.tmdb_id) 
@@ -175,7 +175,7 @@ router.get('/stats', async (req, res) => {
         episode: currentlyRow.episode_number,
         episode_title: currentlyRow.episode_title,
         runtime: itemRuntime,
-        progress: currentlyRow.watch_progress || 0
+        progress: currentlyRow.watch_progress > 0 ? currentlyRow.watch_progress : 100
       };
     }
 

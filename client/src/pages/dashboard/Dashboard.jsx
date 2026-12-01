@@ -246,11 +246,14 @@ export default function Dashboard() {
     setCodecFilter(localStorage.getItem(scopeKey('CodecFilter')) || 'all');
     setYearFilter(localStorage.getItem(scopeKey('YearFilter')) || 'all');
     setSort(localStorage.getItem(scopeKey('Sort')) || 'added_desc');
+    setTmdbStatusFilter('all');
+    setRatingFilter('all');
     setPage(1);
 
-    // Fetch data for the current view
-    setLoading(true);
-    fetchViewData(viewMode, false);
+    // Fetch data for the current view (avoid flashing loading spinner if already cached)
+    const hasCached = viewMode === 'movies' ? movies.length > 0 : shows.length > 0;
+    if (!hasCached) setLoading(true);
+    fetchViewData(viewMode, hasCached);
     // scopeKey is derived from viewMode, which is already a dependency
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode]);
@@ -265,7 +268,12 @@ export default function Dashboard() {
     }
   }, [sort, statusFilter, watchedFilter, genreFilter, qualityFilter, resolutionFilter, codecFilter, yearFilter, tmdbStatusFilter, alphaFilter]);
 
-  // Capture initial viewMode for the mount-once effect (prevents stale closure)
+  // Capture active viewMode for async guards
+  const activeViewModeRef = useRef(viewMode);
+  useEffect(() => {
+    activeViewModeRef.current = viewMode;
+  }, [viewMode]);
+
   const initialViewModeRef = useRef(viewMode);
   if (initialViewModeRef.current === null) initialViewModeRef.current = viewMode;
 
@@ -291,7 +299,7 @@ export default function Dashboard() {
         fetchViewData('shows', true);
       }
     });
-  }, [onEvent, viewMode]);
+  }, [onEvent]);
 
   const fetchViewData = async (mode, isBackground) => {
     try {
@@ -301,7 +309,7 @@ export default function Dashboard() {
         const data = res.data.data;
         if (mode === 'movies') { setCachedMovies(data); setMovies(data); }
         else { setCachedShows(data); setShows(data); }
-        if (!isBackground) setError(null);
+        if (!isBackground && activeViewModeRef.current === mode) setError(null);
 
         if (!isBackground) {
           // Warm up browser image cache for top visible items in background without blocking UI render
@@ -320,9 +328,11 @@ export default function Dashboard() {
       }
     } catch (err) {
       console.error(`Failed to fetch ${mode}`, err);
-      if (!isBackground) setError('Failed to load library. Check your connection and try again.');
+      if (!isBackground && activeViewModeRef.current === mode) {
+        setError('Failed to load library. Check your connection and try again.');
+      }
     } finally {
-      if (!isBackground) setLoading(false);
+      if (!isBackground && activeViewModeRef.current === mode) setLoading(false);
     }
   };
 
@@ -340,6 +350,9 @@ export default function Dashboard() {
         : `/library/shows/${item.id}/watched`;
       const res = await api.patch(endpoint, { watched: newWatched });
       if (res.data.status === 'success') {
+        const updateList = list => list.map(m => (m.id === item.id ? { ...m, watched: newWatched } : m));
+        if (viewMode === 'movies') setMovies(updateList);
+        else setShows(updateList);
         refreshLibrary();
         customAlert(newWatched ? 'Marked as watched' : 'Marked as unwatched');
       }
@@ -1154,118 +1167,103 @@ export default function Dashboard() {
                       >
                         <div className="w-full aspect-[2/3] relative bg-slate-800 flex-shrink-0 overflow-hidden">
                           {isBadgeEnabled(posterBadgeLayout, 'monitored') && (
-                          <div
-                            style={getBadgePositionStyle(posterBadgeLayout, 'monitored')}
-                            className="absolute z-20"
-                          >
-                            <button
-                              onClick={async (e) => {
-                                e.stopPropagation(); e.preventDefault();
-                                try {
-                                  const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/toggle-monitor` : `/library/shows/${item.id}/toggle-monitor`;
-                                  const res = await api.post(endpoint);
-                                  if (res.data.status === 'success') {
-                                    refreshLibrary();
-                                    customAlert(res.data.data?.monitored ? 'Now monitored' : 'Now unmonitored');
-                                  }
-                                } catch {
-                                  customAlert('Failed to toggle monitor status', 'error');
-                                }
-                              }}
-                              style={{
-                                width: `${cardScale.badgeSize}px`,
-                                height: `${cardScale.badgeSize}px`,
-                              }}
-                              className={`rounded-full bg-slate-900/80 backdrop-blur border hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/btn ${item.monitored ? 'border-emerald-500/30' : 'border-rose-500/30'}`}
-                              title={item.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
+                            <div
+                              style={getBadgePositionStyle(posterBadgeLayout, 'monitored')}
+                              className="absolute z-20"
                             >
-                              {item.monitored ? (
-                                <Bookmark
-                                  style={{
-                                    width: `${cardScale.badgeIconSize}px`,
-                                    height: `${cardScale.badgeIconSize}px`,
-                                  }}
-                                  className="text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent"
-                                />
-                              ) : (
-                                <Bookmark
-                                  style={{
-                                    width: `${cardScale.badgeIconSize}px`,
-                                    height: `${cardScale.badgeIconSize}px`,
-                                  }}
-                                  className="text-rose-400 group-hover/btn:text-emerald-400"
-                                />
-                              )}
-                            </button>
-                          </div>
-                          )}
-
-                          {isBadgeEnabled(posterBadgeLayout, 'status') && (
-                          <div
-                            style={{
-                              ...getBadgePositionStyle(posterBadgeLayout, 'status'),
-                              gap: `${cardScale.badgeGap}px`,
-                            }}
-                            className="absolute z-20 flex"
-                          >
-                            {(item.status === 'downloading' || (viewMode === 'shows' && item.downloading_episodes > 0)) && (
-                              <div
+                              <button
+                                onClick={async (e) => {
+                                  e.stopPropagation(); e.preventDefault();
+                                  try {
+                                    const endpoint = viewMode === 'movies' ? `/library/movies/${item.id}/toggle-monitor` : `/library/shows/${item.id}/toggle-monitor`;
+                                    const res = await api.post(endpoint);
+                                    if (res.data.status === 'success') {
+                                      const nextMonitored = res.data.data?.monitored;
+                                      if (nextMonitored !== undefined) {
+                                        const updateList = list => list.map(m => (m.id === item.id ? { ...m, monitored: nextMonitored } : m));
+                                        if (viewMode === 'movies') setMovies(updateList);
+                                        else setShows(updateList);
+                                      }
+                                      refreshLibrary();
+                                      customAlert(nextMonitored ? 'Now monitored' : 'Now unmonitored');
+                                    }
+                                  } catch {
+                                    customAlert('Failed to toggle monitor status', 'error');
+                                  }
+                                }}
                                 style={{
                                   width: `${cardScale.badgeSize}px`,
                                   height: `${cardScale.badgeSize}px`,
                                 }}
-                                className="rounded-full bg-slate-900/80 backdrop-blur border border-blue-500/30 flex items-center justify-center shadow-lg"
-                                title="Downloading"
+                                className={`rounded-full bg-slate-900/80 backdrop-blur border hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/btn ${item.monitored ? 'border-emerald-500/30' : 'border-rose-500/30'}`}
+                                title={item.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
                               >
-                                <Activity
-                                  style={{
-                                    width: `${cardScale.badgeIconSize}px`,
-                                    height: `${cardScale.badgeIconSize}px`,
-                                  }}
-                                  className="text-blue-400 animate-pulse"
-                                />
-                              </div>
-                            )}
-                            {viewMode === 'shows' && item.status !== 'downloading' && !item.downloading_episodes && (
-                              item.missing_episodes > 0 ? (
+                                {item.monitored ? (
+                                  <Bookmark
+                                    style={{
+                                      width: `${cardScale.badgeIconSize}px`,
+                                      height: `${cardScale.badgeIconSize}px`,
+                                    }}
+                                    className="text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent"
+                                  />
+                                ) : (
+                                  <Bookmark
+                                    style={{
+                                      width: `${cardScale.badgeIconSize}px`,
+                                      height: `${cardScale.badgeIconSize}px`,
+                                    }}
+                                    className="text-rose-400 group-hover/btn:text-emerald-400"
+                                  />
+                                )}
+                              </button>
+                            </div>
+                          )}
+
+                          {isBadgeEnabled(posterBadgeLayout, 'status') && (
+                            <div
+                              style={{
+                                ...getBadgePositionStyle(posterBadgeLayout, 'status'),
+                                gap: `${cardScale.badgeGap}px`,
+                              }}
+                              className="absolute z-20 flex"
+                            >
+                              {(item.status === 'downloading' || (viewMode === 'shows' && item.downloading_episodes > 0)) && (
                                 <div
                                   style={{
                                     width: `${cardScale.badgeSize}px`,
                                     height: `${cardScale.badgeSize}px`,
                                   }}
-                                  className="rounded-full bg-slate-900/80 backdrop-blur border border-amber-500/30 flex items-center justify-center shadow-lg"
-                                  title={`${item.missing_episodes} Missing Episode${item.missing_episodes > 1 ? 's' : ''}`}
+                                  className="rounded-full bg-slate-900/80 backdrop-blur border border-blue-500/30 flex items-center justify-center shadow-lg"
+                                  title="Downloading"
                                 >
-                                  <AlertCircle
+                                  <Activity
                                     style={{
                                       width: `${cardScale.badgeIconSize}px`,
                                       height: `${cardScale.badgeIconSize}px`,
                                     }}
-                                    className="text-amber-500"
+                                    className="text-blue-400 animate-pulse"
                                   />
                                 </div>
-                              ) : (item.downloaded_episodes > 0 || item.status === 'downloaded') ? (
-                                <div
-                                  style={{
-                                    width: `${cardScale.badgeSize}px`,
-                                    height: `${cardScale.badgeSize}px`,
-                                  }}
-                                  className="rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 flex items-center justify-center shadow-lg"
-                                  title="Available"
-                                >
-                                  <CheckCircle2
+                              )}
+                              {viewMode === 'shows' && item.status !== 'downloading' && !item.downloading_episodes && (
+                                item.missing_episodes > 0 ? (
+                                  <div
                                     style={{
-                                      width: `${cardScale.badgeIconSize}px`,
-                                      height: `${cardScale.badgeIconSize}px`,
+                                      width: `${cardScale.badgeSize}px`,
+                                      height: `${cardScale.badgeSize}px`,
                                     }}
-                                    className="text-emerald-400 fill-emerald-400/20"
-                                  />
-                                </div>
-                              ) : null
-                            )}
-                            {viewMode === 'movies' && item.status !== 'downloading' && (
-                              <>
-                                {item.status === 'downloaded' && (
+                                    className="rounded-full bg-slate-900/80 backdrop-blur border border-amber-500/30 flex items-center justify-center shadow-lg"
+                                    title={`${item.missing_episodes} Missing Episode${item.missing_episodes > 1 ? 's' : ''}`}
+                                  >
+                                    <AlertCircle
+                                      style={{
+                                        width: `${cardScale.badgeIconSize}px`,
+                                        height: `${cardScale.badgeIconSize}px`,
+                                      }}
+                                      className="text-amber-500"
+                                    />
+                                  </div>
+                                ) : (item.downloaded_episodes > 0 || item.status === 'downloaded') ? (
                                   <div
                                     style={{
                                       width: `${cardScale.badgeSize}px`,
@@ -1282,32 +1280,53 @@ export default function Dashboard() {
                                       className="text-emerald-400 fill-emerald-400/20"
                                     />
                                   </div>
-                                )}
-                                {item.status === 'monitored' && (
-                                  <div
-                                    style={{
-                                      width: `${cardScale.badgeSize}px`,
-                                      height: `${cardScale.badgeSize}px`,
-                                    }}
-                                    className="rounded-full bg-slate-900/80 backdrop-blur border border-amber-500/30 flex items-center justify-center shadow-lg"
-                                    title={
-                                      item.release_date && new Date(item.release_date) > new Date()
-                                        ? 'Missing / Not Released Yet'
-                                        : 'Missing'
-                                    }
-                                  >
-                                    <AlertCircle
+                                ) : null
+                              )}
+                              {viewMode === 'movies' && item.status !== 'downloading' && (
+                                <>
+                                  {item.status === 'downloaded' && (
+                                    <div
                                       style={{
-                                        width: `${cardScale.badgeIconSize}px`,
-                                        height: `${cardScale.badgeIconSize}px`,
+                                        width: `${cardScale.badgeSize}px`,
+                                        height: `${cardScale.badgeSize}px`,
                                       }}
-                                      className={item.release_date && new Date(item.release_date) > new Date() ? 'text-amber-400' : 'text-amber-500'}
-                                    />
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
+                                      className="rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 flex items-center justify-center shadow-lg"
+                                      title="Available"
+                                    >
+                                      <CheckCircle2
+                                        style={{
+                                          width: `${cardScale.badgeIconSize}px`,
+                                          height: `${cardScale.badgeIconSize}px`,
+                                        }}
+                                        className="text-emerald-400 fill-emerald-400/20"
+                                      />
+                                    </div>
+                                  )}
+                                  {item.status === 'monitored' && (
+                                    <div
+                                      style={{
+                                        width: `${cardScale.badgeSize}px`,
+                                        height: `${cardScale.badgeSize}px`,
+                                      }}
+                                      className="rounded-full bg-slate-900/80 backdrop-blur border border-amber-500/30 flex items-center justify-center shadow-lg"
+                                      title={
+                                        item.release_date && new Date(item.release_date) > new Date()
+                                          ? 'Missing / Not Released Yet'
+                                          : 'Missing'
+                                      }
+                                    >
+                                      <AlertCircle
+                                        style={{
+                                          width: `${cardScale.badgeIconSize}px`,
+                                          height: `${cardScale.badgeIconSize}px`,
+                                        }}
+                                        className={item.release_date && new Date(item.release_date) > new Date() ? 'text-amber-400' : 'text-amber-500'}
+                                      />
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                            </div>
                           )}
 
                           {/* Placeholder backdrop icon */}
@@ -1332,36 +1351,36 @@ export default function Dashboard() {
                           </div>
 
                           {isBadgeEnabled(posterBadgeLayout, 'watched') && (
-                          <button
-                            type="button"
-                            onClick={(e) => handleToggleWatched(e, item)}
-                            style={{
-                              ...getBadgePositionStyle(posterBadgeLayout, 'watched'),
-                              width: `${cardScale.badgeSize}px`,
-                              height: `${cardScale.badgeSize}px`,
-                            }}
-                            className={`absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border shadow-lg transition-transform hover:scale-110 ${item.watched
-                              ? 'border-emerald-500/30 text-emerald-400 hover:bg-slate-900'
-                              : 'border-white/15 text-slate-400 hover:text-white hover:border-white/30 hover:bg-slate-900'
-                              }`}
-                            title={item.watched ? 'Watched (click to mark unwatched)' : 'Not watched (click to mark watched)'}
-                          >
-                            {item.watched ? (
-                              <Eye
-                                style={{
-                                  width: `${cardScale.badgeIconSize}px`,
-                                  height: `${cardScale.badgeIconSize}px`,
-                                }}
-                              />
-                            ) : (
-                              <EyeOff
-                                style={{
-                                  width: `${cardScale.badgeIconSize}px`,
-                                  height: `${cardScale.badgeIconSize}px`,
-                                }}
-                              />
-                            )}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={(e) => handleToggleWatched(e, item)}
+                              style={{
+                                ...getBadgePositionStyle(posterBadgeLayout, 'watched'),
+                                width: `${cardScale.badgeSize}px`,
+                                height: `${cardScale.badgeSize}px`,
+                              }}
+                              className={`absolute z-20 flex items-center justify-center rounded-full bg-slate-900/80 backdrop-blur border shadow-lg transition-transform hover:scale-110 ${item.watched
+                                ? 'border-emerald-500/30 text-emerald-400 hover:bg-slate-900'
+                                : 'border-white/15 text-slate-400 hover:text-white hover:border-white/30 hover:bg-slate-900'
+                                }`}
+                              title={item.watched ? 'Watched (click to mark unwatched)' : 'Not watched (click to mark watched)'}
+                            >
+                              {item.watched ? (
+                                <Eye
+                                  style={{
+                                    width: `${cardScale.badgeIconSize}px`,
+                                    height: `${cardScale.badgeIconSize}px`,
+                                  }}
+                                />
+                              ) : (
+                                <EyeOff
+                                  style={{
+                                    width: `${cardScale.badgeIconSize}px`,
+                                    height: `${cardScale.badgeIconSize}px`,
+                                  }}
+                                />
+                              )}
+                            </button>
                           )}
                           {isBadgeEnabled(posterBadgeLayout, 'rating') && (() => {
                             const hasRating = item.rating > 0;
@@ -1413,7 +1432,9 @@ export default function Dashboard() {
                                 target.dataset.retryCount = String(attempts + 1);
                                 setTimeout(() => {
                                   const base = posterUrl(viewMode, item.tmdb_id, item.poster_path);
-                                  target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                                  if (base) {
+                                    target.src = base.includes('?') ? `${base}&r=${Date.now()}` : `${base}?r=${Date.now()}`;
+                                  }
                                 }, 500);
                               } else if (item.poster_path && !target.dataset.fallback) {
                                 // Fallback directly to TMDB CDN if local server fails repeatedly

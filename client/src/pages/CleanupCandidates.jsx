@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
+import { setCachedMovies } from '../lib/libraryCache';
+import { invalidateLibraryIndex } from '../lib/libraryIndex';
 import { formatSize } from '../lib/format';
 import { Trash2, ArrowLeft, Loader2, ShieldAlert, AlertTriangle, ShieldCheck, Eye, AlertCircle } from 'lucide-react';
 import StickyBar from '../components/shared/StickyBar';
@@ -41,6 +43,8 @@ export default function CleanupCandidates() {
   };
 
   const handleDeleted = (id) => {
+    setCachedMovies(null);
+    invalidateLibraryIndex();
     setData(prev => {
       const filterItem = (arr) => arr.filter(m => m.id !== id);
       const newAll = filterItem(prev.all || []);

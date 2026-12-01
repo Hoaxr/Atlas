@@ -92,15 +92,21 @@ export default function Discover() {
 
   // Cache data per mode so switching is instant
   const cacheRef = useRef({ movies: null, shows: null });
+  const activeModeRef = useRef(mode);
+  useEffect(() => {
+    activeModeRef.current = mode;
+  }, [mode]);
 
   const fetchLibrary = useCallback(async () => {
+    const requestMode = mode;
     try {
       // Use ?badges=true to skip expensive subtitle scanning on movies, add cache-buster
-      const endpoint = mode === 'movies' ? `/library/movies?badges=true&_t=${Date.now()}` : `/library/shows?_t=${Date.now()}`;
+      const endpoint = requestMode === 'movies' ? `/library/movies?badges=true&_t=${Date.now()}` : `/library/shows?_t=${Date.now()}`;
       const [libRes, watchedRes] = await Promise.all([
         api.get(endpoint),
         api.get('/library/watched-tmdb'),
       ]);
+      if (activeModeRef.current !== requestMode) return;
       if (libRes.data.status === 'success') {
         const items = libRes.data.data;
         const itemMap = new Map();
@@ -226,6 +232,7 @@ export default function Discover() {
 
     if (!query) {
       setIsTyping(false);
+      setError('');
       setResults([]);
 
       if (cacheRef.current[mode]) {
@@ -281,24 +288,25 @@ export default function Discover() {
   }, [query, mode]);
 
   const fetchAllData = async (isBackgroundRefresh = false) => {
+    const requestMode = mode;
     if (!isBackgroundRefresh) setError('');
 
-    const trendingEnd = mode === 'movies' ? '/tmdb/trending/movies' : '/tmdb/trending/shows';
-    const recEnd = mode === 'movies' ? '/tmdb/recommended/movies' : '/tmdb/recommended/shows';
-    const upcomingEnd = mode === 'movies' ? '/tmdb/movies/upcoming' : '/tmdb/shows/upcoming';
+    const trendingEnd = requestMode === 'movies' ? '/tmdb/trending/movies' : '/tmdb/trending/shows';
+    const recEnd = requestMode === 'movies' ? '/tmdb/recommended/movies' : '/tmdb/recommended/shows';
+    const upcomingEnd = requestMode === 'movies' ? '/tmdb/movies/upcoming' : '/tmdb/shows/upcoming';
 
     // Fire all requests — each updates state independently as it resolves
     const setters = [
       api.get(trendingEnd).then(res => {
-        if (res.data?.status === 'success') setTrendingResults(res.data.data);
+        if (activeModeRef.current === requestMode && res.data?.status === 'success') setTrendingResults(res.data.data);
         return res;
       }),
       api.get(recEnd).then(res => {
-        if (res.data?.status === 'success') setRecommendedResults(res.data.data);
+        if (activeModeRef.current === requestMode && res.data?.status === 'success') setRecommendedResults(res.data.data);
         return res;
       }),
       api.get(upcomingEnd).then(res => {
-        if (res.data?.status === 'success') setUpcomingResults(res.data.data);
+        if (activeModeRef.current === requestMode && res.data?.status === 'success') setUpcomingResults(res.data.data);
         return res;
       }),
     ];
@@ -306,18 +314,18 @@ export default function Discover() {
     try {
       const results = await Promise.all(setters.map(p => p.catch(() => null)));
 
-      cacheRef.current[mode] = {
-        trending: results[0]?.data?.status === 'success' ? results[0].data.data : (cacheRef.current[mode]?.trending || []),
-        recommended: results[1]?.data?.status === 'success' ? results[1].data.data : (cacheRef.current[mode]?.recommended || []),
-        upcoming: results[2]?.data?.status === 'success' ? results[2].data.data : (cacheRef.current[mode]?.upcoming || []),
-        recent: cacheRef.current[mode]?.recent || [],
-        libraryIds: cacheRef.current[mode]?.libraryIds || new Map(),
-        watchedMap: cacheRef.current[mode]?.watchedMap || new Map(),
-        downloadedIds: cacheRef.current[mode]?.downloadedIds || new Set(),
-        detailsMap: cacheRef.current[mode]?.detailsMap || new Map(),
+      cacheRef.current[requestMode] = {
+        trending: results[0]?.data?.status === 'success' ? results[0].data.data : (cacheRef.current[requestMode]?.trending || []),
+        recommended: results[1]?.data?.status === 'success' ? results[1].data.data : (cacheRef.current[requestMode]?.recommended || []),
+        upcoming: results[2]?.data?.status === 'success' ? results[2].data.data : (cacheRef.current[requestMode]?.upcoming || []),
+        recent: cacheRef.current[requestMode]?.recent || [],
+        libraryIds: cacheRef.current[requestMode]?.libraryIds || new Map(),
+        watchedMap: cacheRef.current[requestMode]?.watchedMap || new Map(),
+        downloadedIds: cacheRef.current[requestMode]?.downloadedIds || new Set(),
+        detailsMap: cacheRef.current[requestMode]?.detailsMap || new Map(),
       };
     } catch (err) {
-      if (!isBackgroundRefresh) {
+      if (!isBackgroundRefresh && activeModeRef.current === requestMode) {
         setError(err.response?.data?.message || 'Failed to load media.');
       }
     }
@@ -325,15 +333,18 @@ export default function Discover() {
 
   const handleRefreshRecommended = useCallback(async () => {
     if (refreshingRecommended) return;
+    const requestMode = mode;
     setRefreshingRecommended(true);
     try {
-      const recEnd = mode === 'movies' ? '/tmdb/recommended/movies' : '/tmdb/recommended/shows';
+      const recEnd = requestMode === 'movies' ? '/tmdb/recommended/movies' : '/tmdb/recommended/shows';
       const res = await api.get(recEnd);
       if (res.data?.status === 'success') {
         const next = res.data.data || [];
-        setRecommendedResults(next);
-        if (cacheRef.current[mode]) {
-          cacheRef.current[mode].recommended = next;
+        if (cacheRef.current[requestMode]) {
+          cacheRef.current[requestMode].recommended = next;
+        }
+        if (activeModeRef.current === requestMode) {
+          setRecommendedResults(next);
         }
       }
     } catch {
@@ -345,23 +356,28 @@ export default function Discover() {
 
   const executeSearch = async (searchQuery) => {
     if (!searchQuery) return;
+    const requestMode = mode;
 
     setIsTyping(false);
     setLoading(true);
     setError('');
     try {
-      const endpoint = mode === 'movies' ? '/tmdb/search/movie' : '/tmdb/search/show';
+      const endpoint = requestMode === 'movies' ? '/tmdb/search/movie' : '/tmdb/search/show';
       const [res] = await Promise.all([
         api.get(`${endpoint}?query=${encodeURIComponent(searchQuery)}`),
         fetchLibrary(),
       ]);
-      if (res.data.status === 'success') {
+      if (activeModeRef.current === requestMode && res.data.status === 'success') {
         setResults(res.data.data);
       }
     } catch (err) {
-      setError(err.response?.data?.message || `Failed to search ${mode}. Check TMDB API key in Settings.`);
+      if (activeModeRef.current === requestMode) {
+        setError(err.response?.data?.message || `Failed to search ${requestMode}. Check TMDB API key in Settings.`);
+      }
     } finally {
-      setLoading(false);
+      if (activeModeRef.current === requestMode) {
+        setLoading(false);
+      }
     }
   };
 
@@ -740,13 +756,13 @@ export default function Discover() {
                 className={`bg-cyan-500 hover:bg-cyan-400 text-slate-950 w-full rounded-lg font-bold flex items-center justify-center shadow-lg pointer-events-auto ${isCompact ? 'py-1 px-1 text-xs gap-1' : 'py-1.5 px-2 text-sm gap-1.5'
                   }`}
               >
-                <Plus className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} /> Add {isCompact ? '' : (mode === 'movies' ? 'Movie' : 'Show')}
+                <Plus className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} /> Add {isCompact ? '' : (displayType === 'movie' ? 'Movie' : 'Show')}
               </button>
             ) : (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  const libraryId = libraryItems.get(tmdbId);
+                  const libraryId = libItem?.id || libraryItems.get(tmdbId) || libraryItems.get(Number(tmdbId)) || libraryItems.get(String(tmdbId));
                   if (libraryId) {
                     navigate(displayType === 'movie' ? `/movies/${libraryId}` : `/shows/${libraryId}`);
                   }
@@ -1069,12 +1085,27 @@ export default function Discover() {
         onClose={() => setSelectedMediaId(null)}
         mediaId={selectedMediaId}
         mediaType={selectedMediaType}
-        isInLibrary={selectedMediaId ? libraryItems.has(selectedMediaId) : false}
-        libraryId={selectedMediaId ? libraryItems.get(selectedMediaId) : null}
+        isInLibrary={Boolean(selectedMediaId && (libraryItems.has(selectedMediaId) || libraryItems.has(Number(selectedMediaId)) || libraryItems.has(String(selectedMediaId))))}
+        libraryId={selectedMediaId ? (libraryItems.get(selectedMediaId) || libraryItems.get(Number(selectedMediaId)) || libraryItems.get(String(selectedMediaId))) : null}
         mode={modalAction}
         onAdded={(tmdbId, details, createdItem) => {
           const numericTmdbId = Number(tmdbId || details?.id);
           const dbId = createdItem?.id || numericTmdbId;
+          const itemType = (selectedMediaType === 'tv' || selectedMediaType === 'show' || details?.media_type === 'tv') ? 'show' : 'movie';
+          const newDetails = {
+            id: dbId,
+            tmdb_id: numericTmdbId,
+            title: createdItem?.title || details?.title || details?.name,
+            monitored: createdItem?.monitored !== 0 && createdItem?.monitored !== false,
+            status: createdItem?.status || 'monitored',
+            release_date: createdItem?.release_date || (details?.release_date || details?.first_air_date),
+            year: createdItem?.year || (details?.release_date || details?.first_air_date || '').split('-')[0],
+            isDownloaded: createdItem?.status === 'downloaded' || Boolean(createdItem?.file_path),
+            season_count: createdItem?.season_count || 0,
+            missing_episodes: createdItem?.missing_episodes || (itemType === 'show' ? 1 : 0),
+            downloaded_episodes: createdItem?.downloaded_episodes || 0,
+            downloading_episodes: 0,
+          };
 
           // 1. Immediately mark as in library so cards instantly switch to "In Library"
           setLibraryItems(prev => {
@@ -1086,27 +1117,12 @@ export default function Discover() {
 
           setLibraryDetailsMap(prev => {
             const next = new Map(prev);
-            const itemType = (selectedMediaType === 'tv' || selectedMediaType === 'show' || details?.media_type === 'tv') ? 'show' : 'movie';
-            const newDetails = {
-              id: dbId,
-              tmdb_id: numericTmdbId,
-              title: createdItem?.title || details?.title || details?.name,
-              monitored: createdItem?.monitored !== 0 && createdItem?.monitored !== false,
-              status: createdItem?.status || 'monitored',
-              release_date: createdItem?.release_date || (details?.release_date || details?.first_air_date),
-              year: createdItem?.year || (details?.release_date || details?.first_air_date || '').split('-')[0],
-              isDownloaded: createdItem?.status === 'downloaded' || Boolean(createdItem?.file_path),
-              season_count: createdItem?.season_count || 0,
-              missing_episodes: createdItem?.missing_episodes || (itemType === 'show' ? 1 : 0),
-              downloaded_episodes: createdItem?.downloaded_episodes || 0,
-              downloading_episodes: 0,
-            };
             next.set(numericTmdbId, newDetails);
             next.set(String(numericTmdbId), newDetails);
             return next;
           });
 
-          if (createdItem?.status === 'downloaded' || (createdItem?.file_path && createdItem.file_path.trim() !== '')) {
+          if (newDetails.isDownloaded) {
             setDownloadedSet(prev => {
               const next = new Set(prev);
               next.add(numericTmdbId);
@@ -1117,11 +1133,10 @@ export default function Discover() {
 
           // 2. Prepend immediately to Recently Added
           if (details) {
-            const itemType = (selectedMediaType === 'tv' || selectedMediaType === 'show' || details.media_type === 'tv') ? 'tv' : 'movie';
             const newItem = {
-              id: dbId,
+              id: numericTmdbId,
               tmdb_id: numericTmdbId,
-              media_type: itemType,
+              media_type: itemType === 'show' ? 'tv' : 'movie',
               title: details.title || details.name,
               name: details.title || details.name,
               poster_path: details.poster_path,
@@ -1149,24 +1164,10 @@ export default function Discover() {
                 cacheRef.current[mode].libraryIds.set(String(numericTmdbId), dbId);
               }
               if (cacheRef.current[mode].detailsMap) {
-                const newDetails = {
-                  id: dbId,
-                  tmdb_id: numericTmdbId,
-                  title: createdItem?.title || details?.title || details?.name,
-                  monitored: createdItem?.monitored !== 0 && createdItem?.monitored !== false,
-                  status: createdItem?.status || 'monitored',
-                  release_date: createdItem?.release_date || (details?.release_date || details?.first_air_date),
-                  year: createdItem?.year || (details?.release_date || details?.first_air_date || '').split('-')[0],
-                  isDownloaded: createdItem?.status === 'downloaded' || Boolean(createdItem?.file_path),
-                  season_count: createdItem?.season_count || 0,
-                  missing_episodes: createdItem?.missing_episodes || (itemType === 'tv' ? 1 : 0),
-                  downloaded_episodes: createdItem?.downloaded_episodes || 0,
-                  downloading_episodes: 0,
-                };
                 cacheRef.current[mode].detailsMap.set(numericTmdbId, newDetails);
                 cacheRef.current[mode].detailsMap.set(String(numericTmdbId), newDetails);
               }
-              if ((createdItem?.status === 'downloaded' || createdItem?.file_path) && cacheRef.current[mode].downloadedIds) {
+              if (newDetails.isDownloaded && cacheRef.current[mode].downloadedIds) {
                 cacheRef.current[mode].downloadedIds.add(numericTmdbId);
                 cacheRef.current[mode].downloadedIds.add(String(numericTmdbId));
               }

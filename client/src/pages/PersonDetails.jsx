@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Film, Tv, Star, User, Loader2, CheckCircle2, ExternalLink, Plus, Info } from 'lucide-react';
 import api from '../lib/api';
+import { setCachedMovies, setCachedShows } from '../lib/libraryCache';
+import { invalidateLibraryIndex } from '../lib/libraryIndex';
 import MediaDetailsModal from '../components/MediaDetailsModal';
 import { customAlert } from '../utils/alerts';
 
@@ -37,6 +39,9 @@ export default function PersonDetails() {
       const endpoint = type === 'movie' ? '/library/movies' : '/library/shows';
       const res = await api.post(endpoint, { tmdbId });
       if (res.data.status === 'success') {
+        if (type === 'movie') setCachedMovies(null);
+        else setCachedShows(null);
+        invalidateLibraryIndex();
         customAlert(`${type === 'movie' ? 'Movie' : 'Show'} added to library successfully!`);
         // Update person state to mark this credit as inLibrary
         updateCredit(tmdbId, { inLibrary: true, libraryId: res.data.data?.id ?? null });
@@ -50,11 +55,18 @@ export default function PersonDetails() {
   };
 
   useEffect(() => {
+    let cancelled = false;
+    setPerson(null);
     setLoading(true);
+    setTab('acting');
+    setExpanded(false);
+    setSelectedMediaId(null);
+    setSelectedMediaType(null);
     api.get(`/tmdb/person/${id}`)
-      .then(res => { if (res.data.status === 'success') setPerson(res.data.data); })
+      .then(res => { if (!cancelled && res.data.status === 'success') setPerson(res.data.data); })
       .catch(() => { /* show empty */ })
-      .finally(() => setLoading(false));
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [id]);
 
   if (loading) {

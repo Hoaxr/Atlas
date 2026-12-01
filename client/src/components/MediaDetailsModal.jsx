@@ -329,7 +329,7 @@ export default function MediaDetailsModal({
                       const target = e.currentTarget;
                       if (details.backdrop_path && !target.dataset.fallback) {
                         target.dataset.fallback = 'true';
-                        target.src = `https://image.tmdb.org/t/p/original${details.backdrop_path}`;
+                        target.src = tmdbImgUrl(details.backdrop_path, 'original');
                       } else {
                         target.style.display = 'none';
                       }

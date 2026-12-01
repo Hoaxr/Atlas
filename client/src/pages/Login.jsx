@@ -64,6 +64,9 @@ export default function Login() {
           navigate('/');
         } else {
           setAuthOptions({ plexConfigured, jellyfinConfigured });
+          if (!plexConfigured && !jellyfinConfigured) {
+            setShowAtlasLogin(true);
+          }
         }
       }
     }).catch(() => {}).finally(() => setChecking(false));
@@ -189,8 +192,16 @@ export default function Login() {
       let attempts = 0;
       const MAX_ATTEMPTS = 150; // 5 minutes
       
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       pollIntervalRef.current = setInterval(async () => {
         attempts++;
+
+        if (popup.closed) {
+          clearInterval(pollIntervalRef.current);
+          setLoading(false);
+          setLoadingMethod(null);
+          return;
+        }
         
         if (attempts >= MAX_ATTEMPTS) {
           clearInterval(pollIntervalRef.current);
@@ -223,6 +234,7 @@ export default function Login() {
       
     } catch (err) {
       console.error(err);
+      if (popup && !popup.closed) popup.close();
       customAlert('Failed to initialize Plex login');
       setLoading(false);
       setLoadingMethod(null);
@@ -439,6 +451,8 @@ export default function Login() {
                         <input
                           type="text"
                           required
+                          autoFocus
+                          autoComplete="username"
                           value={username}
                           onChange={e => setUsername(e.target.value)}
                           className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
@@ -457,6 +471,7 @@ export default function Login() {
                         </div>
                         <PasswordInput
                           required
+                          autoComplete="current-password"
                           value={password}
                           onChange={e => setPassword(e.target.value)}
                           className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
@@ -490,8 +505,15 @@ export default function Login() {
 
       {/* Quick Connect Modal */}
       {qcModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col relative">
+        <div
+          onClick={closeQCModal}
+          onKeyDown={(e) => { if (e.key === 'Escape') closeQCModal(); }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col relative"
+          >
             <button 
               onClick={closeQCModal}
               className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"

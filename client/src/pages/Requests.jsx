@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, CheckCircle2, XCircle, Trash2, Inbox, CalendarClock, Music2, Film, Tv } from 'lucide-react';
 import api from '../lib/api';
+import useWebSocket from '../lib/useWebSocket';
 import { customAlert, customConfirm } from '../utils/alerts';
 import MediaDetailsModal from '../components/MediaDetailsModal';
 import StickyBar from '../components/shared/StickyBar';
@@ -17,25 +18,42 @@ export default function Requests() {
   const [selectedMedia, setSelectedMedia] = useState(null);
   const [currentRequestId, setCurrentRequestId] = useState(null);
   const [actionBusy, setActionBusy] = useState(null); // e.g. "12:deny"
+  const pendingCountRef = useRef(0);
+  const { onEvent } = useWebSocket();
 
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     try {
       const res = await api.get('/requests');
-      setRequests(res.data.data);
+      const list = res.data.data || [];
+      pendingCountRef.current = list.filter(r => r.status === 'pending').length;
+      setRequests(list);
     } catch {
       customAlert('Failed to load requests');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRequests();
-  }, []);
+  }, [fetchRequests]);
+
+  useEffect(() => {
+    return onEvent((data) => {
+      if (
+        data.type === 'REQUESTS_UPDATE' ||
+        (data.type === 'LAYOUT_UPDATE' && data.data && typeof data.data.pendingRequests === 'number' && data.data.pendingRequests !== pendingCountRef.current)
+      ) {
+        fetchRequests();
+      }
+    });
+  }, [onEvent, fetchRequests]);
 
   const handleApproveInit = async (req) => {
+    if (actionBusy) return;
     setCurrentRequestId(req.id);
     if (req.type === 'music' || req.type === 'artist') {
+      setActionBusy(`${req.id}:approve`);
       try {
         await api.post('/library/music/artists', { mbid: req.tmdb_id });
         await api.put(`/requests/${req.id}/approve`);
@@ -43,10 +61,13 @@ export default function Requests() {
         fetchRequests();
       } catch (err) {
         customAlert(err.response?.data?.message || 'Failed to approve request');
+      } finally {
+        setActionBusy(null);
       }
       return;
     }
     if (req.type === 'album') {
+      setActionBusy(`${req.id}:approve`);
       try {
         await api.post('/library/music/albums', { mbid: req.tmdb_id });
         await api.put(`/requests/${req.id}/approve`);
@@ -54,10 +75,28 @@ export default function Requests() {
         fetchRequests();
       } catch (err) {
         customAlert(err.response?.data?.message || 'Failed to approve request');
+      } finally {
+        setActionBusy(null);
       }
       return;
     }
-    setSelectedMedia({ id: req.tmdb_id, type: req.type });
+    setSelectedMedia({ id: req.tmdb_id, type: req.type, mode: 'add' });
+  };
+
+  const handleOpenDetails = (req) => {
+    if (req.type === 'album') {
+      navigate(`/music/albums/${req.tmdb_id}`);
+    } else if (req.type === 'music' || req.type === 'artist') {
+      navigate(`/music/artists/${req.tmdb_id}`);
+    } else {
+      setCurrentRequestId(req.id);
+      setSelectedMedia({
+        id: req.tmdb_id,
+        type: req.type,
+        mode: req.status === 'pending' ? 'add' : 'details',
+        isInLibrary: req.status === 'approved',
+      });
+    }
   };
 
   const handleAddedToLibrary = async () => {
@@ -224,9 +263,7 @@ export default function Requests() {
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (req.type === 'album') navigate(`/music/albums/${req.tmdb_id}`);
-                            else if (req.type === 'music' || req.type === 'artist') navigate(`/music/artists/${req.tmdb_id}`);
-                            else navigate(`/${req.type === 'movie' ? 'movies' : 'shows'}/${req.tmdb_id}`);
+                            handleOpenDetails(req);
                           }}
                           className="text-left font-semibold text-slate-100 hover:text-cyan-400 transition-colors cursor-pointer block truncate"
                         >
@@ -256,7 +293,8 @@ export default function Requests() {
                         <>
                           <button
                             onClick={() => handleApproveInit(req)}
-                            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition-colors text-xs shadow-xs"
+                            disabled={!!actionBusy}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition-colors text-xs shadow-xs disabled:opacity-50 disabled:pointer-events-none"
                           >
                             Approve
                           </button>
@@ -307,9 +345,7 @@ export default function Requests() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (req.type === 'album') navigate(`/music/albums/${req.tmdb_id}`);
-                          else if (req.type === 'music' || req.type === 'artist') navigate(`/music/artists/${req.tmdb_id}`);
-                          else navigate(`/${req.type === 'movie' ? 'movies' : 'shows'}/${req.tmdb_id}`);
+                          handleOpenDetails(req);
                         }}
                         className="font-bold text-slate-100 text-sm truncate text-left hover:text-cyan-400 transition-colors cursor-pointer block"
                       >
@@ -342,7 +378,8 @@ export default function Requests() {
                       <>
                         <button
                           onClick={() => handleApproveInit(req)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition-colors text-xs shadow-xs"
+                          disabled={!!actionBusy}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition-colors text-xs shadow-xs disabled:opacity-50 disabled:pointer-events-none"
                         >
                           Approve
                         </button>
@@ -400,9 +437,9 @@ export default function Requests() {
           onClose={() => setSelectedMedia(null)}
           mediaId={selectedMedia.id}
           mediaType={selectedMedia.type}
-          isInLibrary={false}
+          isInLibrary={Boolean(selectedMedia.isInLibrary)}
           onAdded={handleAddedToLibrary}
-          mode="add"
+          mode={selectedMedia.mode || 'add'}
           navigateOnAdd={false}
         />
       )}
