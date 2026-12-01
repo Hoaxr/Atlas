@@ -10,7 +10,7 @@ import MediaRow from '../components/MediaRow';
 import InlineError from '../components/shared/InlineError';
 import { useOutsideClick } from '../lib/useOutsideClick';
 import useWebSocket from '../lib/useWebSocket';
-import { cachedMovies, cachedShows, cachedDiscover, setCachedMovies, setCachedShows, setCachedDiscover } from '../lib/libraryCache';
+import { setCachedMovies, setCachedShows } from '../lib/libraryCache';
 import { invalidateLibraryIndex } from '../lib/libraryIndex';
 import { posterUrl } from '../lib/posterUrl';
 import {
@@ -28,12 +28,12 @@ export default function Discover() {
   const initialMode = searchParams.get('mode') === 'shows' ? 'shows' : 'movies';
   const [query, setQuery] = useState(searchParams.get('q') || '');
   const [results, setResults] = useState([]);
-  const [trendingResults, setTrendingResults] = useState(() => (!searchParams.get('q') && cachedDiscover[initialMode]?.trending) || []);
-  const [recentResults, setRecentResults] = useState(() => (!searchParams.get('q') && cachedDiscover[initialMode]?.recent) || []);
-  const [recommendedResults, setRecommendedResults] = useState(() => (!searchParams.get('q') && cachedDiscover[initialMode]?.recommended) || []);
+  const [trendingResults, setTrendingResults] = useState([]);
+  const [recentResults, setRecentResults] = useState([]);
+  const [recommendedResults, setRecommendedResults] = useState([]);
   const [refreshingRecommended, setRefreshingRecommended] = useState(false);
-  const [upcomingResults, setUpcomingResults] = useState(() => (!searchParams.get('q') && cachedDiscover[initialMode]?.upcoming) || []);
-  const [loading, setLoading] = useState(() => !searchParams.get('q') && !cachedDiscover[initialMode]);
+  const [upcomingResults, setUpcomingResults] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
   const [rowsMenuOpen, setRowsMenuOpen] = useState(false);
   const rowsMenuRef = useOutsideClick(() => setRowsMenuOpen(false), rowsMenuOpen);
@@ -90,7 +90,8 @@ export default function Discover() {
   const [selectedMediaType, setSelectedMediaType] = useState('movie');
   const [modalAction, setModalAction] = useState('add'); // 'add' or 'details'
 
-  // Cache data per mode at module level so revisiting Discover or switching tabs is instant
+  // Cache data per mode so switching is instant
+  const cacheRef = useRef({ movies: null, shows: null });
   const activeModeRef = useRef(mode);
   useEffect(() => {
     activeModeRef.current = mode;
@@ -188,15 +189,14 @@ export default function Discover() {
 
         setRecentResults(mappedRecent);
 
-        // Update module cache
-        setCachedDiscover(requestMode, {
-          ...(cachedDiscover[requestMode] || {}),
-          recent: mappedRecent,
-          libraryIds: itemMap,
-          watchedMap: watched,
-          downloadedIds: downloaded,
-          detailsMap: detailsMap,
-        });
+        // Update cache
+        if (cacheRef.current[mode]) {
+          cacheRef.current[mode].recent = mappedRecent;
+          cacheRef.current[mode].libraryIds = itemMap;
+          cacheRef.current[mode].watchedMap = watched;
+          cacheRef.current[mode].downloadedIds = downloaded;
+          cacheRef.current[mode].detailsMap = detailsMap;
+        }
       }
     } catch (err) {
       console.error('Failed to fetch library', err);
@@ -235,48 +235,33 @@ export default function Discover() {
       setError('');
       setResults([]);
 
-      if (cachedDiscover[mode]) {
+      if (cacheRef.current[mode]) {
         // Cached data available — show immediately, no loading
-        setTrendingResults(cachedDiscover[mode].trending || []);
-        setRecommendedResults(cachedDiscover[mode].recommended || []);
-        setUpcomingResults(cachedDiscover[mode].upcoming || []);
-        setRecentResults(cachedDiscover[mode].recent || []);
-        setLibraryItems(cachedDiscover[mode].libraryIds || new Map());
-        setWatchedMap(cachedDiscover[mode].watchedMap || new Map());
-        setDownloadedSet(cachedDiscover[mode].downloadedIds || new Set());
-        setLibraryDetailsMap(cachedDiscover[mode].detailsMap || new Map());
+        setTrendingResults(cacheRef.current[mode].trending);
+        setRecommendedResults(cacheRef.current[mode].recommended);
+        setUpcomingResults(cacheRef.current[mode].upcoming || []);
+        setRecentResults(cacheRef.current[mode].recent);
+        setLibraryItems(cacheRef.current[mode].libraryIds || new Map());
+        setWatchedMap(cacheRef.current[mode].watchedMap || new Map());
+        setDownloadedSet(cacheRef.current[mode].downloadedIds || new Set());
+        setLibraryDetailsMap(cacheRef.current[mode].detailsMap || new Map());
         setLoading(false);
       }
 
       // Fire requests concurrently. Don't block the UI for the slowest request.
       const loadInitialData = async () => {
-        const hasCache = !!cachedDiscover[mode];
+        const hasCache = !!cacheRef.current[mode];
         if (!hasCache) {
-          // If library is already prefetched in libraryCache, show Recently Added immediately without blocking on TMDB
-          const prefetchedLib = mode === 'movies' ? cachedMovies : cachedShows;
-          if (Array.isArray(prefetchedLib) && prefetchedLib.length > 0) {
-            setRecentResults(prefetchedLib.slice(0, 20).map(i => ({
-              ...i,
-              id: i.tmdb_id,
-              media_type: mode === 'movies' ? 'movie' : 'tv',
-              vote_average: i.rating,
-              release_date: i.year ? `${i.year}-01-01` : '',
-              first_air_date: i.year ? `${i.year}-01-01` : '',
-              title: i.title,
-              name: i.title,
-            })));
-            setLoading(false);
-          } else {
-            setLoading(true);
-          }
+          setLoading(true);
         }
 
         const libraryPromise = fetchLibrary();
         const allDataPromise = fetchAllData();
 
         if (!hasCache) {
-          // Clear loading as soon as either library or TMDB rows finish, rather than waiting on the slowest endpoint
-          await Promise.race([libraryPromise, allDataPromise]);
+          // Wait for both library and external TMDB data to load before hiding the overlay
+          // This prevents the spinner from flashing and hiding too early.
+          await Promise.all([libraryPromise, allDataPromise]);
           setLoading(false);
         }
       };
@@ -329,16 +314,16 @@ export default function Discover() {
     try {
       const results = await Promise.all(setters.map(p => p.catch(() => null)));
 
-      setCachedDiscover(requestMode, {
-        trending: results[0]?.data?.status === 'success' ? results[0].data.data : (cachedDiscover[requestMode]?.trending || []),
-        recommended: results[1]?.data?.status === 'success' ? results[1].data.data : (cachedDiscover[requestMode]?.recommended || []),
-        upcoming: results[2]?.data?.status === 'success' ? results[2].data.data : (cachedDiscover[requestMode]?.upcoming || []),
-        recent: cachedDiscover[requestMode]?.recent || [],
-        libraryIds: cachedDiscover[requestMode]?.libraryIds || new Map(),
-        watchedMap: cachedDiscover[requestMode]?.watchedMap || new Map(),
-        downloadedIds: cachedDiscover[requestMode]?.downloadedIds || new Set(),
-        detailsMap: cachedDiscover[requestMode]?.detailsMap || new Map(),
-      });
+      cacheRef.current[requestMode] = {
+        trending: results[0]?.data?.status === 'success' ? results[0].data.data : (cacheRef.current[requestMode]?.trending || []),
+        recommended: results[1]?.data?.status === 'success' ? results[1].data.data : (cacheRef.current[requestMode]?.recommended || []),
+        upcoming: results[2]?.data?.status === 'success' ? results[2].data.data : (cacheRef.current[requestMode]?.upcoming || []),
+        recent: cacheRef.current[requestMode]?.recent || [],
+        libraryIds: cacheRef.current[requestMode]?.libraryIds || new Map(),
+        watchedMap: cacheRef.current[requestMode]?.watchedMap || new Map(),
+        downloadedIds: cacheRef.current[requestMode]?.downloadedIds || new Set(),
+        detailsMap: cacheRef.current[requestMode]?.detailsMap || new Map(),
+      };
     } catch (err) {
       if (!isBackgroundRefresh && activeModeRef.current === requestMode) {
         setError(err.response?.data?.message || 'Failed to load media.');
@@ -355,8 +340,8 @@ export default function Discover() {
       const res = await api.get(recEnd);
       if (res.data?.status === 'success') {
         const next = res.data.data || [];
-        if (cachedDiscover[requestMode]) {
-          setCachedDiscover(requestMode, { ...cachedDiscover[requestMode], recommended: next });
+        if (cacheRef.current[requestMode]) {
+          cacheRef.current[requestMode].recommended = next;
         }
         if (activeModeRef.current === requestMode) {
           setRecommendedResults(next);
@@ -1169,22 +1154,22 @@ export default function Discover() {
             ].slice(0, 20));
 
             // Keep the cache for this mode in sync so clearing search doesn't revert to stale data
-            if (cachedDiscover[mode]) {
-              cachedDiscover[mode].recent = [
+            if (cacheRef.current[mode]) {
+              cacheRef.current[mode].recent = [
                 newItem,
-                ...(cachedDiscover[mode].recent || []).filter(x => (x.tmdb_id || x.id) !== numericTmdbId)
+                ...(cacheRef.current[mode].recent || []).filter(x => (x.tmdb_id || x.id) !== numericTmdbId)
               ].slice(0, 20);
-              if (cachedDiscover[mode].libraryIds) {
-                cachedDiscover[mode].libraryIds.set(numericTmdbId, dbId);
-                cachedDiscover[mode].libraryIds.set(String(numericTmdbId), dbId);
+              if (cacheRef.current[mode].libraryIds) {
+                cacheRef.current[mode].libraryIds.set(numericTmdbId, dbId);
+                cacheRef.current[mode].libraryIds.set(String(numericTmdbId), dbId);
               }
-              if (cachedDiscover[mode].detailsMap) {
-                cachedDiscover[mode].detailsMap.set(numericTmdbId, newDetails);
-                cachedDiscover[mode].detailsMap.set(String(numericTmdbId), newDetails);
+              if (cacheRef.current[mode].detailsMap) {
+                cacheRef.current[mode].detailsMap.set(numericTmdbId, newDetails);
+                cacheRef.current[mode].detailsMap.set(String(numericTmdbId), newDetails);
               }
-              if (newDetails.isDownloaded && cachedDiscover[mode].downloadedIds) {
-                cachedDiscover[mode].downloadedIds.add(numericTmdbId);
-                cachedDiscover[mode].downloadedIds.add(String(numericTmdbId));
+              if (newDetails.isDownloaded && cacheRef.current[mode].downloadedIds) {
+                cacheRef.current[mode].downloadedIds.add(numericTmdbId);
+                cacheRef.current[mode].downloadedIds.add(String(numericTmdbId));
               }
             }
           }

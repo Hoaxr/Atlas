@@ -4,7 +4,6 @@ import { ThisWeekCard } from '../components/tracker/ThisWeekCard';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
 import useWebSocket from '../lib/useWebSocket';
-import { cachedTracker, setCachedTracker } from '../lib/libraryCache';
 import toast from 'react-hot-toast';
 import { 
   Clock, Film, Tv, Play, Pause, ChevronRight, ChevronLeft, Trash2, Undo2, 
@@ -206,12 +205,12 @@ const Tracker = () => {
   const { headerRef, stickyVisible } = useStickyBar();
   const navigate = useNavigate();
   const { onEvent } = useWebSocket();
-  const [stats, setStats] = useState(() => cachedTracker?.stats || null);
-  const [liveSession, setLiveSession] = useState(() => cachedTracker?.liveSession || null);
-  const [history, setHistory] = useState(() => cachedTracker?.history || []);
-  const [upNextEpisodes, setUpNextEpisodes] = useState(() => cachedTracker?.upNextEpisodes || []);
-  const [thisWeekEpisodes, setThisWeekEpisodes] = useState(() => cachedTracker?.thisWeekEpisodes || []);
-  const [loading, setLoading] = useState(() => !cachedTracker);
+  const [stats, setStats] = useState(null);
+  const [liveSession, setLiveSession] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [upNextEpisodes, setUpNextEpisodes] = useState([]);
+  const [thisWeekEpisodes, setThisWeekEpisodes] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   
   const scrollRef = useRef(null);
@@ -280,30 +279,19 @@ const Tracker = () => {
         api.get('/tracker/this-week', { params: { _t: Date.now() } })
       ]);
 
-      const nextStats = statsRes.data.stats;
-      const nextLive = nextStats?.now_watching || null;
-      const nextHistory = historyRes.data.history;
-      const nextUpNext = [
+      setStats(statsRes.data.stats);
+      if (statsRes.data.stats?.now_watching) {
+        setLiveSession(statsRes.data.stats.now_watching);
+      }
+      setHistory(historyRes.data.history);
+      setUpNextEpisodes([
         ...(upNextRes.data.movies || []).map(m => ({ ...m, _type: 'movie' })),
         ...(upNextRes.data.episodes || []).map(ep => ({ ...ep, _type: 'episode' }))
-      ];
-      const nextThisWeek = [
+      ]);
+      setThisWeekEpisodes([
         ...(thisWeekRes.data.movies || []).map(m => ({ ...m, _type: 'movie', _date: m.release_date })),
         ...(thisWeekRes.data.episodes || []).map(ep => ({ ...ep, _type: 'episode', _date: ep.air_date }))
-      ].sort((a, b) => (a._date || '').localeCompare(b._date || ''));
-
-      setStats(nextStats);
-      if (nextLive) setLiveSession(nextLive);
-      setHistory(nextHistory);
-      setUpNextEpisodes(nextUpNext);
-      setThisWeekEpisodes(nextThisWeek);
-      setCachedTracker({
-        stats: nextStats,
-        liveSession: nextLive,
-        history: nextHistory,
-        upNextEpisodes: nextUpNext,
-        thisWeekEpisodes: nextThisWeek,
-      });
+      ].sort((a, b) => (a._date || '').localeCompare(b._date || '')));
       setError(null);
     } catch (err) {
       console.error('Failed to fetch tracker data', err);
@@ -314,7 +302,7 @@ const Tracker = () => {
   };
 
   useEffect(() => {
-    fetchData(!cachedTracker);
+    fetchData(true);
   }, []);
 
   // Poll for stale flag set by show/movie detail pages when they toggle watched

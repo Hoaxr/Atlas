@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
-import { cachedCalendar, setCachedCalendar } from '../lib/libraryCache';
 import { Calendar as CalendarIcon, Tv, Film, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import LoadingState from '../components/shared/LoadingState';
 import EmptyState from '../components/shared/EmptyState';
@@ -24,8 +23,8 @@ export function getLocalDateKey(dateStr) {
 
 export default function Calendar() {
   const navigate = useNavigate();
-  const [episodes, setEpisodes] = useState(() => cachedCalendar || []);
-  const [loading, setLoading] = useState(() => !cachedCalendar);
+  const [episodes, setEpisodes] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const { headerRef, stickyVisible: stickyBarVisible } = useStickyBar();
 
@@ -42,7 +41,6 @@ export default function Calendar() {
       const res = await api.get('/library/calendar');
       if (res.data.status === 'success') {
         setEpisodes(res.data.data);
-        setCachedCalendar(res.data.data);
         setError('');
       }
     } catch (err) {
@@ -54,7 +52,7 @@ export default function Calendar() {
   };
 
   useEffect(() => {
-    fetchUpcoming(Boolean(cachedCalendar));
+    fetchUpcoming(false);
 
     const REFRESH_INTERVAL = 5 * 60 * 1000;
     const interval = setInterval(() => fetchUpcoming(true), REFRESH_INTERVAL);

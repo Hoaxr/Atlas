@@ -8,7 +8,7 @@ import CommandPalette from './CommandPalette';
 import clsx from 'clsx';
 import api from '../../lib/api';
 import useWebSocket, { closeWebSocket } from '../../lib/useWebSocket';
-import { cachedTracker, cachedMusic, cachedCalendar, setCachedMovies, setCachedShows, setCachedDiscover, setCachedTracker, setCachedMusic, setCachedCalendar, warmTopPosters } from '../../lib/libraryCache';
+import { setCachedMovies, setCachedShows, warmTopPosters } from '../../lib/libraryCache';
 import { invalidateLibraryIndex } from '../../lib/libraryIndex';
 import useKeyboardShortcuts from '../../lib/useKeyboardShortcuts';
 import ShortcutsModal from '../shared/ShortcutsModal';
@@ -188,11 +188,6 @@ export default function Layout() {
     localStorage.removeItem('atlas_user');
     setCachedMovies(null);
     setCachedShows(null);
-    setCachedDiscover('movies', null);
-    setCachedDiscover('shows', null);
-    setCachedTracker(null);
-    setCachedMusic(null);
-    setCachedCalendar(null);
     invalidateLibraryIndex();
     closeWebSocket();
     navigate('/login');
@@ -221,91 +216,33 @@ export default function Layout() {
         else setCachedMovies(firstRes.data.data);
       }
 
-      // Defer secondary view, route chunks, and local-DB page caches until after initial render has settled
-      const runDeferredPrefetch = async () => {
-        const secondRes = await api.get(secondEndpoint).catch(() => null);
-        if (secondRes?.data?.status === 'success') {
-          if (isShowsRoute) {
-            setCachedMovies(secondRes.data.data);
-            warmTopPosters('movies', secondRes.data.data, 24);
-          } else {
-            setCachedShows(secondRes.data.data);
-            warmTopPosters('shows', secondRes.data.data, 24);
-          }
-        }
-
-        // Preload main route JS chunks so <Suspense> never flashes on navigation
-        Promise.allSettled([
-          import('../../pages/dashboard/Dashboard'),
-          import('../../pages/Tracker'),
-          import('../../pages/Discover'),
-          import('../../pages/Music'),
-          import('../../pages/Calendar'),
-          import('../../pages/Downloads'),
-          import('../../pages/Requests'),
-          import('../../pages/Statistics'),
-          import('../../pages/Status'),
-          import('../../pages/Watcher'),
-        ]);
-
-        // Prefetch fast local-DB pages into module cache
-        if (!cachedCalendar) {
-          api.get('/library/calendar').then((res) => {
-            if (res.data?.status === 'success') setCachedCalendar(res.data.data);
-          }).catch(() => {});
-        }
-
-        if (!cachedTracker) {
-          Promise.all([
-            api.get('/tracker/stats'),
-            api.get('/tracker/history', { params: { limit: 40 } }),
-            api.get('/tracker/up-next'),
-            api.get('/tracker/this-week'),
-          ]).then(([statsRes, historyRes, upNextRes, thisWeekRes]) => {
-            const nextStats = statsRes.data?.stats;
-            const nextLive = nextStats?.now_watching || null;
-            const nextHistory = historyRes.data?.history || [];
-            const nextUpNext = [
-              ...(upNextRes.data?.movies || []).map(m => ({ ...m, _type: 'movie' })),
-              ...(upNextRes.data?.episodes || []).map(ep => ({ ...ep, _type: 'episode' })),
-            ];
-            const nextThisWeek = [
-              ...(thisWeekRes.data?.movies || []).map(m => ({ ...m, _type: 'movie', _date: m.release_date })),
-              ...(thisWeekRes.data?.episodes || []).map(ep => ({ ...ep, _type: 'episode', _date: ep.air_date })),
-            ].sort((a, b) => (a._date || '').localeCompare(b._date || ''));
-            setCachedTracker({
-              stats: nextStats,
-              liveSession: nextLive,
-              history: nextHistory,
-              upNextEpisodes: nextUpNext,
-              thisWeekEpisodes: nextThisWeek,
-            });
-          }).catch(() => {});
-        }
-
-        if (!cachedMusic) {
-          Promise.allSettled([
-            api.get('/library/music/artists'),
-            api.get('/library/music/albums'),
-            api.get('/library/music/tracks?limit=250'),
-            api.get('/library/music/stats'),
-            api.get('/library/paths'),
-          ]).then(([artistsRes, albumsRes, tracksRes, statsRes, pathsRes]) => {
-            setCachedMusic({
-              artists: artistsRes.status === 'fulfilled' && artistsRes.value.data?.status === 'success' ? (artistsRes.value.data.data || []) : [],
-              albums: albumsRes.status === 'fulfilled' && albumsRes.value.data?.status === 'success' ? (albumsRes.value.data.data || []) : [],
-              tracks: tracksRes.status === 'fulfilled' && tracksRes.value.data?.status === 'success' ? (tracksRes.value.data.data || []) : [],
-              stats: statsRes.status === 'fulfilled' && statsRes.value.data?.status === 'success' ? (statsRes.value.data.data || null) : null,
-              musicPaths: pathsRes.status === 'fulfilled' && pathsRes.value.data?.status === 'success' ? (pathsRes.value.data.data || []).filter((p) => p.type === 'music') : [],
-            });
-          }).catch(() => {});
-        }
-      };
-
+      // Defer second view prefetch until after initial render has settled
       if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        window.requestIdleCallback(runDeferredPrefetch, { timeout: 3000 });
+        window.requestIdleCallback(async () => {
+          const secondRes = await api.get(secondEndpoint).catch(() => null);
+          if (secondRes?.data?.status === 'success') {
+            if (isShowsRoute) {
+              setCachedMovies(secondRes.data.data);
+              warmTopPosters('movies', secondRes.data.data, 24);
+            } else {
+              setCachedShows(secondRes.data.data);
+              warmTopPosters('shows', secondRes.data.data, 24);
+            }
+          }
+        }, { timeout: 3000 });
       } else {
-        setTimeout(runDeferredPrefetch, 1500);
+        setTimeout(async () => {
+          const secondRes = await api.get(secondEndpoint).catch(() => null);
+          if (secondRes?.data?.status === 'success') {
+            if (isShowsRoute) {
+              setCachedMovies(secondRes.data.data);
+              warmTopPosters('movies', secondRes.data.data, 24);
+            } else {
+              setCachedShows(secondRes.data.data);
+              warmTopPosters('shows', secondRes.data.data, 24);
+            }
+          }
+        }, 1500);
       }
     } catch (err) {
       console.error('Failed to prefetch library', err);
