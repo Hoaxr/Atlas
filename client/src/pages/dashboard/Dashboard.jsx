@@ -59,6 +59,10 @@ export default function Dashboard() {
 
   const viewMode = location.pathname.includes('shows') ? 'shows' : 'movies';
   const scopeKey = (key) => `atlas_${viewMode}_${key}`;
+  const activeViewModeRef = useRef(viewMode);
+  useEffect(() => {
+    activeViewModeRef.current = viewMode;
+  }, [viewMode]);
 
   const DEFAULT_TABLE_COLUMNS = { year: true, rating: true, resolution: true, codec: true, audio: true, size: true, subtitles: true, status: true, seasons: true, episodes: true };
   const DEFAULT_COLUMN_ORDER = ['year', 'rating', 'resolution', 'codec', 'audio', 'size', 'subtitles', 'seasons', 'episodes', 'status'];
@@ -255,7 +259,14 @@ export default function Dashboard() {
     setPage(1);
 
     // Fetch data for the current view (avoid flashing loading spinner if already cached)
-    const hasCached = viewMode === 'movies' ? movies.length > 0 : shows.length > 0;
+    const cachedList = viewMode === 'movies'
+      ? (movies.length > 0 ? movies : cachedMovies)
+      : (shows.length > 0 ? shows : cachedShows);
+    const hasCached = Boolean(cachedList && cachedList.length > 0);
+    if (hasCached) {
+      if (viewMode === 'movies' && movies.length === 0) setMovies(cachedList);
+      if (viewMode === 'shows' && shows.length === 0) setShows(cachedList);
+    }
     setLoading(!hasCached);
     fetchViewData(viewMode, hasCached);
     // scopeKey is derived from viewMode, which is already a dependency
@@ -271,12 +282,6 @@ export default function Dashboard() {
       triggerReorderFlash();
     }
   }, [sort, statusFilter, watchedFilter, genreFilter, qualityFilter, resolutionFilter, codecFilter, yearFilter, tmdbStatusFilter, alphaFilter]);
-
-  // Capture active viewMode for async guards
-  const activeViewModeRef = useRef(viewMode);
-  useEffect(() => {
-    activeViewModeRef.current = viewMode;
-  }, [viewMode]);
 
   const initialViewModeRef = useRef(viewMode);
   if (initialViewModeRef.current === null) initialViewModeRef.current = viewMode;
