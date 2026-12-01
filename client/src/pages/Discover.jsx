@@ -8,6 +8,7 @@ import {
 import MediaDetailsModal from '../components/MediaDetailsModal';
 import MediaRow from '../components/MediaRow';
 import InlineError from '../components/shared/InlineError';
+import LoadingState from '../components/shared/LoadingState';
 import { useOutsideClick } from '../lib/useOutsideClick';
 import useWebSocket from '../lib/useWebSocket';
 import { cachedMovies, cachedShows, cachedDiscover, setCachedMovies, setCachedShows, setCachedDiscover } from '../lib/libraryCache';
@@ -1018,14 +1019,7 @@ export default function Discover() {
 
       {isDiscovering && !error && (
         <div className="mt-2 relative min-h-[calc(100vh-200px)]">
-          {loading && (
-            <div className="absolute inset-0 z-30 bg-slate-50 dark:bg-[#0a1320] text-slate-400">
-              <div className="sticky top-[40vh] flex flex-col items-center justify-center gap-4 text-slate-400">
-                <div className="w-8 h-8 border-2 border-cyan-500/50 border-t-cyan-400 rounded-full animate-spin" />
-                <p className="text-sm font-medium">Loading data...</p>
-              </div>
-            </div>
-          )}
+          {loading && <LoadingState fullScreen />}
 
           <div
             className="transition-opacity duration-200"

@@ -23,6 +23,7 @@ import { useGlobalPosterSize } from '../../lib/posterSize';
 import { SortIcon, FilterSelect, MultiFilterSelect } from '../../components/shared/FilterSelect';
 import BulkActions from '../../components/dashboard/BulkActions';
 import ManualSearchModal from '../../components/ManualSearchModal';
+import LoadingState from '../../components/shared/LoadingState';
 
 
 export default function Dashboard() {
@@ -1122,14 +1123,7 @@ export default function Dashboard() {
           onAction={handleBulkAction}
         />
 
-        {loading && (
-          <div className="absolute inset-0 z-30 bg-slate-50 dark:bg-[#0a1320] text-slate-400">
-            <div className="sticky top-[40vh] flex flex-col items-center justify-center gap-4">
-              <div className="w-8 h-8 border-2 border-cyan-500/50 border-t-cyan-400 rounded-full animate-spin" />
-              <p className="text-sm font-medium">Loading data...</p>
-            </div>
-          </div>
-        )}
+        {loading && <LoadingState fullScreen />}
 
         {displayItems.length > 0 ? (
           <div
