@@ -19,11 +19,6 @@ const { parseSubtitles, serializeSubtitles, readSubtitleFile } = require('./pars
 const { getTranslationProvider, createCueBatches } = require('./translationProviders');
 const { syncMovieSubtitles, syncEpisodeSubtitles } = require('./sync');
 
-const resolveLangCode = (lang) => {
-  const raw = LANG_TO_CODE[lang] || (typeof lang === 'string' && lang.length === 2 ? lang.toLowerCase() : 'nl');
-  return raw.replace(/[^a-z0-9]/g, '') || 'nl';
-};
-
 const formatTranslationError = (err) => {
   if (!err) return 'Unknown translation error';
   let msg = typeof err === 'string' ? err : (err.message || String(err));
@@ -160,7 +155,7 @@ class SubtitleTranslationQueue {
     const createdJobs = [];
 
     for (const lang of langs) {
-      const targetCode = resolveLangCode(lang);
+      const targetCode = (LANG_TO_CODE[lang] || (typeof lang === 'string' && lang.length === 2 ? lang.toLowerCase() : 'nl')).replace(/[^a-z0-9]/g, '') || 'nl';
       let targetFileName = `${baseClean}.${targetCode}.srt`;
       let targetFilePath = path.join(sourceDir, targetFileName);
 
@@ -374,7 +369,7 @@ class SubtitleTranslationQueue {
       // Register or update track in DB
       try {
         const targetFilename = path.basename(job.targetFile);
-        const targetCode = resolveLangCode(job.targetLang);
+        const targetCode = LANG_TO_CODE[job.targetLang] || 'nl';
         const fileStat = await fsp.stat(job.targetFile);
 
         db.prepare(`
@@ -493,14 +488,8 @@ class SubtitleTranslationQueue {
    * Retry a failed job
    */
   retryJob(jobId) {
-    if (this.activeJobs.has(jobId)) {
-      throw new Error('Job is already running');
-    }
     const row = db.prepare('SELECT * FROM subtitle_jobs WHERE id = ?').get(jobId);
     if (!row) throw new Error('Job not found');
-    if (!row.source_file || !fs.existsSync(row.source_file)) {
-      throw new Error(`Source subtitle file not found on disk: ${row.source_file}`);
-    }
 
     const job = {
       id: row.id,
