@@ -590,11 +590,24 @@ const Tracker = () => {
                 <div className="absolute inset-0 flex items-center justify-center text-slate-600 bg-slate-900">
                   <Tv className="w-5 h-5" />
                 </div>
-                {currently.poster && (
+                {(currently.poster || currently.tmdb_id) && (
                   <img 
-                    src={tmdbImgUrl(currently.poster, 'w200')} 
+                    src={currently.poster?.startsWith('/api')
+                      ? currently.poster
+                      : (currently.tmdb_id
+                        ? posterUrl(currently.type === 'movie' ? 'movies' : 'shows', currently.tmdb_id, currently.poster)
+                        : tmdbImgUrl(currently.poster, 'w200'))}
                     alt="" 
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    onError={(e) => {
+                      const fallback = currently.poster && !currently.poster.startsWith('/api')
+                        ? tmdbImgUrl(currently.poster, 'w200')
+                        : null;
+                      if (fallback && e.currentTarget.src !== fallback) {
+                        e.currentTarget.src = fallback;
+                      } else {
+                        e.currentTarget.style.display = 'none';
+                      }
+                    }}
                     className="relative z-10 w-full h-full object-cover group-hover/poster:scale-105 transition-transform duration-300" 
                   />
                 )}

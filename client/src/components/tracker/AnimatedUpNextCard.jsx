@@ -130,9 +130,9 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
             : { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }
       }
       transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
-      className={`w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-slate-800/60 border rounded-xl overflow-hidden transition-all duration-500 flex flex-col group relative ${isCompleted
+      className={`w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-slate-800/60 border rounded-xl overflow-hidden transition-all duration-300 flex flex-col group relative ${isCompleted
         ? 'border-cyan-500/40 ring-1 ring-cyan-500/20 shadow-lg shadow-cyan-500/10'
-        : 'border-slate-700/50 shadow-xl hover:border-cyan-500/40 hover:-translate-y-1'
+        : 'border-slate-700/50 shadow-xl hover:border-cyan-500/40'
         }`}
     >
       {/* CARD AMBIENT GLOW ON SUCCESS */}
