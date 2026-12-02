@@ -782,16 +782,12 @@ export default function Discover() {
                     navigate(displayType === 'movie' ? `/movies/${libraryId}` : `/shows/${libraryId}`);
                   }
                 }}
-                className={`bg-emerald-500/20 hover:bg-emerald-500/30 transition-colors text-emerald-400 border border-emerald-500/30 font-bold flex items-center justify-center shadow-lg cursor-pointer pointer-events-auto ${isCompact ? 'rounded-full hover:scale-110 transition-transform p-0' : 'w-full rounded-lg py-1.5 px-2 text-sm gap-1.5'
+                className={`bg-emerald-500/20 hover:bg-emerald-500/30 transition-colors text-emerald-400 border border-emerald-500/30 w-full rounded-lg font-bold flex items-center justify-center shadow-lg cursor-pointer pointer-events-auto ${isCompact ? 'py-1 px-1 text-xs gap-1' : 'py-1.5 px-2 text-sm gap-1.5'
                   }`}
-                style={isCompact ? { width: `${cardScale.dockBtnSize}px`, height: `${cardScale.dockBtnSize}px` } : undefined}
                 title="In Library"
               >
-                <CheckCircle2
-                  style={isCompact ? { width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` } : undefined}
-                  className={`${isCompact ? '' : 'w-4 h-4'} flex-shrink-0`}
-                />
-                {!isCompact && <span>In Library</span>}
+                <CheckCircle2 className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} />
+                <span>In Library</span>
               </button>
             )}
           </div>
