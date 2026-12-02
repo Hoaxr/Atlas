@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, ChevronLeft, X } from 'lucide-react';
 import bdekkerLogo from '../../assets/bdekker-logo.png';
 import AtlasLogo from '../common/AtlasLogo';
-import LoadingState from '../shared/LoadingState';
 import TopBar from './TopBar';
 import CommandPalette from './CommandPalette';
 import clsx from 'clsx';
@@ -52,35 +50,11 @@ export default function Layout() {
   const { onEvent } = useWebSocket(); // Connect to real-time event stream
   const navigate = useNavigate();
   const location = useLocation();
-  const prevPathRef = useRef(location.pathname);
-  const preloadTimerRef = useRef(null);
-  const [routePreloading, setRoutePreloading] = useState(false);
 
-  const activeRouteLabel = (() => {
-    const allItems = navSections.flatMap((s) => s.items);
-    const match = allItems.find((item) => location.pathname === item.path)
-      || allItems.find((item) => item.path !== '/' && location.pathname.startsWith(`${item.path}/`));
-    return match?.name || 'Page';
-  })();
-
-  // Close mobile sidebar and show smooth preload overlay on every route change
+  // Close mobile sidebar automatically on navigation
   useEffect(() => {
     setSidebarOpen(false);
-    if (prevPathRef.current !== location.pathname) {
-      prevPathRef.current = location.pathname;
-      setRoutePreloading(true);
-      if (preloadTimerRef.current) clearTimeout(preloadTimerRef.current);
-      preloadTimerRef.current = setTimeout(() => {
-        setRoutePreloading(false);
-      }, 280);
-    }
   }, [location.pathname]);
-
-  useEffect(() => {
-    return () => {
-      if (preloadTimerRef.current) clearTimeout(preloadTimerRef.current);
-    };
-  }, []);
   const [libStats, setLibStats] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('atlas_lib_stats') || 'null') || { movies: 0, shows: 0, artists: 0 };
@@ -766,22 +740,6 @@ export default function Layout() {
         />
 
         <main className={clsx("flex-1 min-h-0 min-w-0 w-full overflow-y-auto overflow-x-hidden relative z-10", currentTrack && "pb-24")}>
-          <AnimatePresence>
-            {routePreloading && (
-              <motion.div
-                key="route-preload-overlay"
-                initial={{ opacity: 0.95 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
-                className="absolute inset-0 z-40 bg-slate-50 dark:bg-[#0a1320] pointer-events-none"
-              >
-                <div className="sticky top-[38vh]">
-                  <LoadingState text={`Loading ${activeRouteLabel}...`} className="py-0 min-h-0" />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
           <div className="p-3 sm:p-4 md:p-6 lg:p-8 w-full max-w-full overflow-x-clip">
             <Outlet context={{ updateUrl, isLatest }} />
           </div>
