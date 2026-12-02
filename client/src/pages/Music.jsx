@@ -353,9 +353,8 @@ export default function Music() {
             <button
               type="button"
               onClick={() => setLayout('grid')}
-              className={`relative h-8 px-3 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                layoutMode === 'grid' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-              }`}
+              className={`relative h-8 px-3 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${layoutMode === 'grid' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+                }`}
               title="Grid View"
             >
               {layoutMode === 'grid' && (
@@ -370,9 +369,8 @@ export default function Music() {
             <button
               type="button"
               onClick={() => setLayout('list')}
-              className={`relative h-8 px-3 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                layoutMode === 'list' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-              }`}
+              className={`relative h-8 px-3 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors duration-150 ${layoutMode === 'list' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+                }`}
               title="List View"
             >
               {layoutMode === 'list' && (
@@ -489,11 +487,10 @@ export default function Music() {
               <div className="flex items-center p-0.5 rounded-lg bg-slate-900 border border-slate-800 shrink-0">
                 <button
                   onClick={() => setTab('artists')}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                    activeTab === 'artists'
-                      ? 'bg-slate-800 text-cyan-400 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors ${activeTab === 'artists'
+                    ? 'bg-slate-800 text-cyan-400 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                    }`}
                 >
                   <Mic2 className="w-3.5 h-3.5" />
                   <span>Artists</span>
@@ -501,11 +498,10 @@ export default function Music() {
                 </button>
                 <button
                   onClick={() => setTab('albums')}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                    activeTab === 'albums'
-                      ? 'bg-slate-800 text-cyan-400 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors ${activeTab === 'albums'
+                    ? 'bg-slate-800 text-cyan-400 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                    }`}
                 >
                   <Disc className="w-3.5 h-3.5" />
                   <span>Albums</span>
@@ -513,11 +509,10 @@ export default function Music() {
                 </button>
                 <button
                   onClick={() => setTab('tracks')}
-                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                    activeTab === 'tracks'
-                      ? 'bg-slate-800 text-cyan-400 shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
+                  className={`px-2.5 py-1.5 rounded-md text-xs font-medium flex items-center gap-1.5 transition-colors ${activeTab === 'tracks'
+                    ? 'bg-slate-800 text-cyan-400 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                    }`}
                 >
                   <FileAudio className="w-3.5 h-3.5" />
                   <span>Tracks</span>
@@ -555,11 +550,10 @@ export default function Music() {
               {/* Filters Toggle Button */}
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-1 sm:gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border transition-colors shrink-0 ${
-                  showFilters || activeFilterCount > 0
-                    ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
-                    : 'bg-slate-900/50 text-slate-400 border-white/5 hover:bg-slate-800/50 hover:text-slate-200'
-                }`}
+                className={`flex items-center gap-1 sm:gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border transition-colors shrink-0 ${showFilters || activeFilterCount > 0
+                  ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
+                  : 'bg-slate-900/50 text-slate-400 border-white/5 hover:bg-slate-800/50 hover:text-slate-200'
+                  }`}
               >
                 <Filter className="w-3.5 h-3.5 shrink-0" />
                 <span>Filters</span>
@@ -579,11 +573,10 @@ export default function Music() {
                     if (selectMode) setSelectedAlbumIds(new Set());
                     setSelectMode(!selectMode);
                   }}
-                  className={`p-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0 ${
-                    selectMode
-                      ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
-                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-slate-200'
-                  }`}
+                  className={`p-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors shrink-0 ${selectMode
+                    ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:bg-slate-800 hover:text-slate-200'
+                    }`}
                   title="Toggle Select Mode"
                 >
                   {selectMode ? <CheckSquare className="w-3.5 h-3.5 text-cyan-400" /> : <Square className="w-3.5 h-3.5" />}
@@ -596,9 +589,8 @@ export default function Music() {
                   <button
                     type="button"
                     onClick={() => updatePosterSize(Math.max(90, posterSize - 15))}
-                    className={`p-0.5 transition-colors rounded ${
-                      posterSize <= 140 ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`p-0.5 transition-colors rounded ${posterSize <= 140 ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+                      }`}
                     title="Smaller cards"
                     aria-label="Smaller cards"
                   >
@@ -619,9 +611,8 @@ export default function Music() {
                   <button
                     type="button"
                     onClick={() => updatePosterSize(Math.min(240, posterSize + 15))}
-                    className={`p-0.5 transition-colors rounded ${
-                      posterSize >= 240 ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`p-0.5 transition-colors rounded ${posterSize >= 240 ? 'text-cyan-400' : 'text-slate-400 hover:text-slate-200'
+                      }`}
                     title="Larger cards"
                     aria-label="Larger cards"
                   >
@@ -725,512 +716,502 @@ export default function Music() {
 
         {/* Content Area Inside Glass Panel */}
         <div className="p-3 sm:p-5 relative min-h-[calc(100vh-200px)]">
-          {loading ? (
-            <div className="flex flex-col items-center justify-center h-[320px]">
-              <Loader2 className="w-8 h-8 animate-spin text-cyan-400" />
-              <p className="text-sm text-slate-400 mt-4">Loading music library...</p>
-            </div>
-          ) : (
+          {loading ? null : (
             <>
-          {/* ── ALBUMS TAB ──────────────────────────────────────────────── */}
-          {activeTab === 'albums' && (
-            <>
-              {filteredAlbums.length === 0 ? (
-                <EmptyState
-                  icon="album"
-                  title="No albums found"
-                  description={
-                    albums.length === 0
-                      ? 'Click "+ Add Music" above to import your favorite music.'
-                      : 'Try adjusting your search or filters.'
-                  }
-                />
-              ) : layoutMode === 'grid' ? (
-                <div
-                  className="relative z-20"
-                  style={{ '--poster-size': `${posterSize}px` }}
-                >
-                  <VirtuosoGrid
-                    customScrollParent={scrollElement}
-                    overscan={2000}
-                    initialItemCount={Math.min(40, filteredAlbums.length)}
-                    data={filteredAlbums}
-                    components={gridComponents}
-                    itemContent={(_index, album) => (
-                      <AlbumCard
-                        key={album.id}
-                        album={album}
-                        subtitleMode="artist"
-                        selectMode={selectMode}
-                        isSelected={selectedAlbumIds.has(album.id)}
-                        onToggleSelect={toggleSelectAlbum}
-                        onManualSearch={setManualSearchAlbum}
-                      />
-                    )}
-                  />
-                </div>
-              ) : (
-                /* Albums List View */
-                <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-900/80 text-slate-400 border-b border-white/5 uppercase tracking-wider font-semibold text-[10px]">
-                      <tr>
-                        {selectMode && <th className="py-3 px-3 w-8"></th>}
-                        <th className="py-3 px-4 w-12">Cover</th>
-                        <th className="py-3 px-4">Title</th>
-                        <th className="py-3 px-4">Artist</th>
-                        <th className="py-3 px-4">Year</th>
-                        <th className="py-3 px-4">Tracks</th>
-                        <th className="py-3 px-4">Format</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5 text-slate-600 dark:text-slate-300">
-                      {filteredAlbums.map((album) => {
-                        const isDownloaded = album.status === 'downloaded';
-                        const isSelected = selectedAlbumIds.has(album.id);
-                        const isCurrentAlbumPlaying = currentTrack?.album_id === album.id && isPlaying;
-
-                        return (
-                          <tr
+              {/* ── ALBUMS TAB ──────────────────────────────────────────────── */}
+              {activeTab === 'albums' && (
+                <>
+                  {filteredAlbums.length === 0 ? (
+                    <EmptyState
+                      icon="album"
+                      title="No albums found"
+                      description={
+                        albums.length === 0
+                          ? 'Click "+ Add Music" above to import your favorite music.'
+                          : 'Try adjusting your search or filters.'
+                      }
+                    />
+                  ) : layoutMode === 'grid' ? (
+                    <div
+                      className="relative z-20"
+                      style={{ '--poster-size': `${posterSize}px` }}
+                    >
+                      <VirtuosoGrid
+                        customScrollParent={scrollElement}
+                        overscan={2000}
+                        initialItemCount={Math.min(40, filteredAlbums.length)}
+                        data={filteredAlbums}
+                        components={gridComponents}
+                        itemContent={(_index, album) => (
+                          <AlbumCard
                             key={album.id}
-                            className={`hover:bg-white/[0.02] transition-colors cursor-pointer ${
-                              isSelected ? 'bg-cyan-500/10' : ''
-                            }`}
-                            onClick={() => {
-                              if (selectMode) {
-                                toggleSelectAlbum(album.id);
-                              } else {
-                                navigate(`/music/albums/${album.id}`);
-                              }
-                            }}
-                          >
-                            {selectMode && (
-                              <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => toggleSelectAlbum(album.id)}
-                                  className="w-4 h-4 rounded text-cyan-500 accent-cyan-500 cursor-pointer"
-                                />
-                              </td>
-                            )}
-                            <td className="py-2 px-4">
-                              <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-slate-800 group/rowcover">
-                                <img
-                                  src={album.cover_url || albumCoverUrl(album)}
-                                  alt=""
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="w-full h-full object-cover"
-                                  onError={(e) => {
-                                    e.currentTarget.style.display = 'none';
-                                  }}
-                                />
-                                {isDownloaded && (
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (isCurrentAlbumPlaying) {
-                                        togglePlay();
-                                      } else {
-                                        playAlbum(album);
-                                      }
-                                    }}
-                                    className="absolute inset-0 m-auto w-6 h-6 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center opacity-0 group-hover/rowcover:opacity-100 transition-opacity"
-                                  >
-                                    {isCurrentAlbumPlaying ? (
-                                      <Pause className="w-3 h-3 fill-slate-950" />
-                                    ) : (
-                                      <Play className="w-3 h-3 fill-slate-950 ml-0.5" />
-                                    )}
-                                  </button>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100 hover:text-cyan-400 transition-colors">
-                              {album.title}
-                            </td>
-                            <td
-                              className="py-3 px-4 text-slate-400 hover:text-slate-200"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                navigate(`/music/artists/${album.artist_id}`);
-                              }}
-                            >
-                              {album.artist_name}
-                            </td>
-                            <td className="py-3 px-4 text-slate-400">{album.year || '—'}</td>
-                            <td className="py-3 px-4 text-slate-400">
-                              {Math.max(album.expected_track_count || 0, album.track_count || 0)}
-                              {album.disc_count > 1 && (
-                                <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium whitespace-nowrap">
-                                  {album.disc_count} Discs
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 font-mono text-[11px] text-cyan-300">
-                              {(album.status === 'downloaded' || album.downloaded_tracks > 0) && album.file_format ? album.file_format : '—'}
-                            </td>
-                            <td className="py-3 px-4">
-                              {album.status === 'downloaded' ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-[11px]">
-                                  <CheckCircle2 className="w-3.5 h-3.5" /> Downloaded
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 text-rose-400 font-semibold text-[11px]">
-                                  <AlertCircle className="w-3.5 h-3.5" /> Missing
-                                </span>
-                              )}
-                            </td>
-                            <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end gap-1.5">
-                                {isDownloaded && (
-                                  <button
-                                    onClick={() => playAlbum(album)}
-                                    className="p-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 transition-colors"
-                                    title="Play Album"
-                                  >
-                                    <Play className="w-3.5 h-3.5 fill-cyan-300" />
-                                  </button>
-                                )}
-                                <button
-                                  onClick={() => setManualSearchAlbum(album)}
-                                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-cyan-400 transition-colors"
-                                  title="Search releases"
-                                >
-                                  <Search className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </td>
+                            album={album}
+                            subtitleMode="artist"
+                            selectMode={selectMode}
+                            isSelected={selectedAlbumIds.has(album.id)}
+                            onToggleSelect={toggleSelectAlbum}
+                            onManualSearch={setManualSearchAlbum}
+                          />
+                        )}
+                      />
+                    </div>
+                  ) : (
+                    /* Albums List View */
+                    <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-900/80 text-slate-400 border-b border-white/5 uppercase tracking-wider font-semibold text-[10px]">
+                          <tr>
+                            {selectMode && <th className="py-3 px-3 w-8"></th>}
+                            <th className="py-3 px-4 w-12">Cover</th>
+                            <th className="py-3 px-4">Title</th>
+                            <th className="py-3 px-4">Artist</th>
+                            <th className="py-3 px-4">Year</th>
+                            <th className="py-3 px-4">Tracks</th>
+                            <th className="py-3 px-4">Format</th>
+                            <th className="py-3 px-4">Status</th>
+                            <th className="py-3 px-4 text-right">Actions</th>
                           </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          )}
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-slate-600 dark:text-slate-300">
+                          {filteredAlbums.map((album) => {
+                            const isDownloaded = album.status === 'downloaded';
+                            const isSelected = selectedAlbumIds.has(album.id);
+                            const isCurrentAlbumPlaying = currentTrack?.album_id === album.id && isPlaying;
 
-          {/* ── ARTISTS TAB ─────────────────────────────────────────────── */}
-          {activeTab === 'artists' && (
-            <>
-              {filteredArtists.length === 0 ? (
-                <EmptyState
-                  icon="artist"
-                  title="No artists found"
-                  description='Click "+ Add Music" in the top bar to track artists from MusicBrainz.'
-                />
-              ) : layoutMode === 'grid' ? (
-                <div
-                  className="relative z-20"
-                  style={{ '--poster-size': `${posterSize}px` }}
-                >
-                  <VirtuosoGrid
-                    customScrollParent={scrollElement}
-                    overscan={2000}
-                    initialItemCount={Math.min(40, filteredArtists.length)}
-                    data={filteredArtists}
-                    components={gridComponents}
-                    itemContent={(_index, artist) => {
-                      const imgUrl = artist.image_url || artistImageUrl(artist);
-                      const downloadedAlbums = artist.downloaded_albums || 0;
-                      const totalAlbums = artist.album_count || 0;
-                      const partialAlbums = artist.partial_albums || 0;
-                      const isComplete = totalAlbums > 0 && downloadedAlbums >= totalAlbums && partialAlbums === 0;
-                      const isPartial = !isComplete && (downloadedAlbums > 0 || partialAlbums > 0);
-                      const isBusy = artistActionId === artist.id;
-
-                      return (
-                        <div
-                          key={artist.id}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`View ${artist.name}`}
-                          onClick={() => navigate(`/music/artists/${artist.id}`)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              navigate(`/music/artists/${artist.id}`);
-                            }
-                          }}
-                          className="group relative glass-panel interactive-glow-card rounded-xl overflow-hidden cursor-pointer flex flex-col hover:scale-[1.02] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40"
-                        >
-                          {/* Artist photo (square) */}
-                          <div className="w-full aspect-square relative bg-slate-800 flex-shrink-0 overflow-hidden">
-                            {/* Placeholder icon shown behind the image / when it fails */}
-                            <div className="absolute inset-0 flex items-center justify-center text-slate-700/60 pointer-events-none">
-                              <Mic2 className="w-10 h-10 stroke-[1.5]" />
-                            </div>
-
-                            {/* Top-left: monitor toggle */}
-                            <div className="absolute top-1.5 sm:top-2 left-1.5 sm:left-2 z-20">
-                              <button
-                                onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleArtistMonitorToggle(artist); }}
-                                className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-900/80 hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/mon"
-                                title={artist.monitored ? 'Unmonitor' : 'Monitor'}
-                                aria-label={artist.monitored ? 'Unmonitor artist' : 'Monitor artist'}
-                              >
-                                {artist.monitored ? (
-                                  <Bookmark className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-emerald-500 fill-emerald-500 group-hover/mon:text-rose-400 group-hover/mon:fill-transparent" />
-                                ) : (
-                                  <Bookmark className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-rose-400 group-hover/mon:text-emerald-400" />
-                                )}
-                              </button>
-                            </div>
-
-                            {/* Top-right: manual search */}
-                            <div className="absolute top-1.5 sm:top-2 right-1.5 sm:right-2 z-20">
-                              <button
-                                onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleArtistSearch(artist); }}
-                                disabled={isBusy}
-                                className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-900/80 hover:bg-cyan-500/20 transition-colors shadow-lg flex items-center justify-center text-cyan-400 disabled:opacity-60"
-                                title="Search missing albums"
-                                aria-label="Search missing albums"
-                              >
-                                {isBusy ? <Loader2 className="w-3.5 h-3.5 sm:w-5 sm:h-5 animate-spin" /> : <Search className="w-3.5 h-3.5 sm:w-5 sm:h-5" />}
-                              </button>
-                            </div>
-
-                            {/* Bottom-left status badge */}
-                            <div className={`absolute bottom-1.5 sm:bottom-2 left-1.5 sm:left-2 z-20 flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-slate-950/80 backdrop-blur rounded-md border shadow-lg ${
-                              isComplete ? 'border-emerald-500/30' : isPartial ? 'border-amber-500/30' : 'border-rose-500/30'
-                            }`}>
-                              {isComplete ? (
-                                <>
-                                  <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
-                                  <span className="text-[9px] sm:text-[10px] font-bold text-emerald-400">Complete</span>
-                                </>
-                              ) : (
-                                <>
-                                  <AlertCircle className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${isPartial ? 'text-amber-400' : 'text-rose-400'}`} />
-                                  <span className={`text-[9px] sm:text-[10px] font-bold ${isPartial ? 'text-amber-400' : 'text-rose-400'}`}>
-                                    {isPartial ? 'Partial' : 'Missing'}
-                                  </span>
-                                </>
-                              )}
-                            </div>
-
-                            {imgUrl ? (
-                              <img
-                                src={imgUrl}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                className="w-full h-full object-cover relative z-10"
-                              />
-                            ) : null}
-                          </div>
-
-                          {/* Info bar */}
-                          <div className="p-2 sm:p-3 w-full flex-1 flex flex-col justify-center bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="font-semibold text-xs sm:text-sm text-slate-100 group-hover:text-cyan-400 transition-colors truncate tracking-wide flex-1" title={artist.name}>
-                                {artist.name}
-                              </h3>
-                              {totalAlbums > 0 && (
-                                <span
-                                  className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md border flex-shrink-0 ${
-                                    downloadedAlbums === 0 && partialAlbums === 0
-                                      ? 'bg-slate-500/10 border-slate-500/20 text-slate-400'
-                                      : isComplete
-                                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
-                                        : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                            return (
+                              <tr
+                                key={album.id}
+                                className={`hover:bg-white/[0.02] transition-colors cursor-pointer ${isSelected ? 'bg-cyan-500/10' : ''
                                   }`}
-                                  title={
-                                    downloadedAlbums > 0 || partialAlbums > 0
-                                      ? `${downloadedAlbums} of ${totalAlbums} albums fully downloaded${partialAlbums > 0 ? ` (${partialAlbums} partial)` : ''}`
-                                      : `${totalAlbums} albums`
-                                  }
-                                >
-                                  <Disc className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                                  <span className="text-[10px] sm:text-[11px] font-bold">
-                                    {downloadedAlbums > 0 || partialAlbums > 0 ? `${downloadedAlbums}/${totalAlbums}` : totalAlbums}
-                                  </span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }}
-                  />
-                </div>
-              ) : (
-                /* Artists List View */
-                <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-900/80 text-slate-400 border-b border-white/5 uppercase tracking-wider font-semibold text-[10px]">
-                      <tr>
-                        <th className="py-3 px-4">Artist</th>
-                        <th className="py-3 px-4">Disambiguation</th>
-                        <th className="py-3 px-4">Albums</th>
-                        <th className="py-3 px-4">Tracks</th>
-                        <th className="py-3 px-4">Status</th>
-                        <th className="py-3 px-4 text-right">View</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-white/5 text-slate-600 dark:text-slate-300">
-                      {filteredArtists.map((artist) => (
-                        <tr
-                          key={artist.id}
-                          className="hover:bg-white/[0.02] transition-colors cursor-pointer"
-                          onClick={() => navigate(`/music/artists/${artist.id}`)}
-                        >
-                          <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100 hover:text-cyan-400 transition-colors flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-cyan-400 overflow-hidden">
-                              <Mic2 className="w-4 h-4" />
-                            </div>
-                            {artist.name}
-                          </td>
-                          <td className="py-3 px-4 text-slate-400">{artist.disambiguation || '—'}</td>
-                          <td className="py-3 px-4">
-                            <span className={
-                              (artist.downloaded_albums || 0) === 0 && (artist.partial_albums || 0) === 0
-                                ? 'text-slate-500 font-semibold'
-                                : (artist.downloaded_albums || 0) >= (artist.album_count || 0) && (artist.partial_albums || 0) === 0
-                                  ? 'text-green-400 font-semibold'
-                                  : 'text-amber-400 font-semibold'
-                            }>
-                              {artist.downloaded_albums || 0}/{artist.album_count || 0}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-slate-400">{artist.track_count || 0}</td>
-                          <td className="py-3 px-4">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                              Monitored
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-right text-slate-400">
-                            <ChevronRight className="w-4 h-4 ml-auto" />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          )}
-
-          {/* ── TRACKS TAB ──────────────────────────────────────────────── */}
-          {activeTab === 'tracks' && (
-            <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
-              {filteredTracks.length === 0 ? (
-                <EmptyState
-                  icon="tracks"
-                  title="No tracks found"
-                  description="Tracks appear once albums are imported."
-                />
-              ) : (
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900/80 text-slate-400 border-b border-white/5 uppercase tracking-wider font-semibold text-[10px]">
-                    <tr>
-                      <th className="py-3 px-4 w-12 text-center">Play</th>
-                      <th className="py-3 px-4 w-12">#</th>
-                      <th className="py-3 px-4">Title</th>
-                      <th className="py-3 px-4">Artist</th>
-                      <th className="py-3 px-4">Album</th>
-                      <th className="py-3 px-4">Duration</th>
-                      <th className="py-3 px-4">Format</th>
-                      <th className="py-3 px-4">Bitrate</th>
-                      <th className="py-3 px-4">Size</th>
-                      <th className="py-3 px-4">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
-                    {filteredTracks.map((track) => {
-                      const isDownloaded = track.status === 'downloaded' || track.file_path;
-                      const isThisTrackPlaying = currentTrack?.id === track.id && isPlaying;
-
-                      return (
-                        <tr
-                          key={track.id}
-                          className={`hover:bg-white/[0.02] transition-colors group/trackrow ${
-                            isThisTrackPlaying ? 'bg-cyan-500/10' : ''
-                          }`}
-                        >
-                          <td className="py-2.5 px-4 text-center">
-                            {isDownloaded ? (
-                              <button
                                 onClick={() => {
-                                  if (isThisTrackPlaying) {
-                                    togglePlay();
+                                  if (selectMode) {
+                                    toggleSelectAlbum(album.id);
                                   } else {
-                                    playTrack(track, filteredTracks);
+                                    navigate(`/music/albums/${album.id}`);
                                   }
                                 }}
-                                className={`p-1.5 rounded-lg transition-colors ${
-                                  isThisTrackPlaying
-                                    ? 'text-cyan-400 bg-cyan-500/20'
-                                    : 'text-slate-400 hover:text-cyan-400 hover:bg-white/10'
-                                }`}
-                                title={isThisTrackPlaying ? 'Pause' : 'Play'}
                               >
-                                {isThisTrackPlaying ? (
-                                  <span className="inline-flex gap-0.5 items-end h-3 w-3 justify-center">
-                                    <span className="w-0.5 h-3 bg-cyan-400 animate-pulse" />
-                                    <span className="w-0.5 h-2 bg-cyan-400 animate-pulse delay-75" />
-                                    <span className="w-0.5 h-2.5 bg-cyan-400 animate-pulse delay-150" />
+                                {selectMode && (
+                                  <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={() => toggleSelectAlbum(album.id)}
+                                      className="w-4 h-4 rounded text-cyan-500 accent-cyan-500 cursor-pointer"
+                                    />
+                                  </td>
+                                )}
+                                <td className="py-2 px-4">
+                                  <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-slate-800 group/rowcover">
+                                    <img
+                                      src={album.cover_url || albumCoverUrl(album)}
+                                      alt=""
+                                      loading="lazy"
+                                      decoding="async"
+                                      className="w-full h-full object-cover"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                      }}
+                                    />
+                                    {isDownloaded && (
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          if (isCurrentAlbumPlaying) {
+                                            togglePlay();
+                                          } else {
+                                            playAlbum(album);
+                                          }
+                                        }}
+                                        className="absolute inset-0 m-auto w-6 h-6 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center opacity-0 group-hover/rowcover:opacity-100 transition-opacity"
+                                      >
+                                        {isCurrentAlbumPlaying ? (
+                                          <Pause className="w-3 h-3 fill-slate-950" />
+                                        ) : (
+                                          <Play className="w-3 h-3 fill-slate-950 ml-0.5" />
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100 hover:text-cyan-400 transition-colors">
+                                  {album.title}
+                                </td>
+                                <td
+                                  className="py-3 px-4 text-slate-400 hover:text-slate-200"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(`/music/artists/${album.artist_id}`);
+                                  }}
+                                >
+                                  {album.artist_name}
+                                </td>
+                                <td className="py-3 px-4 text-slate-400">{album.year || '—'}</td>
+                                <td className="py-3 px-4 text-slate-400">
+                                  {Math.max(album.expected_track_count || 0, album.track_count || 0)}
+                                  {album.disc_count > 1 && (
+                                    <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium whitespace-nowrap">
+                                      {album.disc_count} Discs
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 font-mono text-[11px] text-cyan-300">
+                                  {(album.status === 'downloaded' || album.downloaded_tracks > 0) && album.file_format ? album.file_format : '—'}
+                                </td>
+                                <td className="py-3 px-4">
+                                  {album.status === 'downloaded' ? (
+                                    <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-[11px]">
+                                      <CheckCircle2 className="w-3.5 h-3.5" /> Downloaded
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-rose-400 font-semibold text-[11px]">
+                                      <AlertCircle className="w-3.5 h-3.5" /> Missing
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    {isDownloaded && (
+                                      <button
+                                        onClick={() => playAlbum(album)}
+                                        className="p-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 transition-colors"
+                                        title="Play Album"
+                                      >
+                                        <Play className="w-3.5 h-3.5 fill-cyan-300" />
+                                      </button>
+                                    )}
+                                    <button
+                                      onClick={() => setManualSearchAlbum(album)}
+                                      className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-cyan-400 transition-colors"
+                                      title="Search releases"
+                                    >
+                                      <Search className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* ── ARTISTS TAB ─────────────────────────────────────────────── */}
+              {activeTab === 'artists' && (
+                <>
+                  {filteredArtists.length === 0 ? (
+                    <EmptyState
+                      icon="artist"
+                      title="No artists found"
+                      description='Click "+ Add Music" in the top bar to track artists from MusicBrainz.'
+                    />
+                  ) : layoutMode === 'grid' ? (
+                    <div
+                      className="relative z-20"
+                      style={{ '--poster-size': `${posterSize}px` }}
+                    >
+                      <VirtuosoGrid
+                        customScrollParent={scrollElement}
+                        overscan={2000}
+                        initialItemCount={Math.min(40, filteredArtists.length)}
+                        data={filteredArtists}
+                        components={gridComponents}
+                        itemContent={(_index, artist) => {
+                          const imgUrl = artist.image_url || artistImageUrl(artist);
+                          const downloadedAlbums = artist.downloaded_albums || 0;
+                          const totalAlbums = artist.album_count || 0;
+                          const partialAlbums = artist.partial_albums || 0;
+                          const isComplete = totalAlbums > 0 && downloadedAlbums >= totalAlbums && partialAlbums === 0;
+                          const isPartial = !isComplete && (downloadedAlbums > 0 || partialAlbums > 0);
+                          const isBusy = artistActionId === artist.id;
+
+                          return (
+                            <div
+                              key={artist.id}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`View ${artist.name}`}
+                              onClick={() => navigate(`/music/artists/${artist.id}`)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  navigate(`/music/artists/${artist.id}`);
+                                }
+                              }}
+                              className="group relative glass-panel interactive-glow-card rounded-xl overflow-hidden cursor-pointer flex flex-col hover:scale-[1.02] transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 hover:shadow-[0_0_30px_-5px_rgba(6,182,212,0.25)] hover:border-cyan-500/40"
+                            >
+                              {/* Artist photo (square) */}
+                              <div className="w-full aspect-square relative bg-slate-800 flex-shrink-0 overflow-hidden">
+                                {/* Placeholder icon shown behind the image / when it fails */}
+                                <div className="absolute inset-0 flex items-center justify-center text-slate-700/60 pointer-events-none">
+                                  <Mic2 className="w-10 h-10 stroke-[1.5]" />
+                                </div>
+
+                                {/* Top-left: monitor toggle */}
+                                <div className="absolute top-1.5 sm:top-2 left-1.5 sm:left-2 z-20">
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleArtistMonitorToggle(artist); }}
+                                    className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-900/80 hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/mon"
+                                    title={artist.monitored ? 'Unmonitor' : 'Monitor'}
+                                    aria-label={artist.monitored ? 'Unmonitor artist' : 'Monitor artist'}
+                                  >
+                                    {artist.monitored ? (
+                                      <Bookmark className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-emerald-500 fill-emerald-500 group-hover/mon:text-rose-400 group-hover/mon:fill-transparent" />
+                                    ) : (
+                                      <Bookmark className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-rose-400 group-hover/mon:text-emerald-400" />
+                                    )}
+                                  </button>
+                                </div>
+
+                                {/* Top-right: manual search */}
+                                <div className="absolute top-1.5 sm:top-2 right-1.5 sm:right-2 z-20">
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleArtistSearch(artist); }}
+                                    disabled={isBusy}
+                                    className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-slate-900/80 hover:bg-cyan-500/20 transition-colors shadow-lg flex items-center justify-center text-cyan-400 disabled:opacity-60"
+                                    title="Search missing albums"
+                                    aria-label="Search missing albums"
+                                  >
+                                    {isBusy ? <Loader2 className="w-3.5 h-3.5 sm:w-5 sm:h-5 animate-spin" /> : <Search className="w-3.5 h-3.5 sm:w-5 sm:h-5" />}
+                                  </button>
+                                </div>
+
+                                {/* Bottom-left status badge */}
+                                <div className={`absolute bottom-1.5 sm:bottom-2 left-1.5 sm:left-2 z-20 flex items-center gap-1 px-1.5 sm:px-2 py-0.5 sm:py-1 bg-slate-950/80 backdrop-blur rounded-md border shadow-lg ${isComplete ? 'border-emerald-500/30' : isPartial ? 'border-amber-500/30' : 'border-rose-500/30'
+                                  }`}>
+                                  {isComplete ? (
+                                    <>
+                                      <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-400" />
+                                      <span className="text-[9px] sm:text-[10px] font-bold text-emerald-400">Complete</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <AlertCircle className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${isPartial ? 'text-amber-400' : 'text-rose-400'}`} />
+                                      <span className={`text-[9px] sm:text-[10px] font-bold ${isPartial ? 'text-amber-400' : 'text-rose-400'}`}>
+                                        {isPartial ? 'Partial' : 'Missing'}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+
+                                {imgUrl ? (
+                                  <img
+                                    src={imgUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                    className="w-full h-full object-cover relative z-10"
+                                  />
+                                ) : null}
+                              </div>
+
+                              {/* Info bar */}
+                              <div className="p-2 sm:p-3 w-full flex-1 flex flex-col justify-center bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors">
+                                <div className="flex items-center justify-between gap-2">
+                                  <h3 className="font-semibold text-xs sm:text-sm text-slate-100 group-hover:text-cyan-400 transition-colors truncate tracking-wide flex-1" title={artist.name}>
+                                    {artist.name}
+                                  </h3>
+                                  {totalAlbums > 0 && (
+                                    <span
+                                      className={`flex items-center gap-1 px-1.5 sm:px-2 py-0.5 rounded-md border flex-shrink-0 ${downloadedAlbums === 0 && partialAlbums === 0
+                                        ? 'bg-slate-500/10 border-slate-500/20 text-slate-400'
+                                        : isComplete
+                                          ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                                          : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                                        }`}
+                                      title={
+                                        downloadedAlbums > 0 || partialAlbums > 0
+                                          ? `${downloadedAlbums} of ${totalAlbums} albums fully downloaded${partialAlbums > 0 ? ` (${partialAlbums} partial)` : ''}`
+                                          : `${totalAlbums} albums`
+                                      }
+                                    >
+                                      <Disc className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                      <span className="text-[10px] sm:text-[11px] font-bold">
+                                        {downloadedAlbums > 0 || partialAlbums > 0 ? `${downloadedAlbums}/${totalAlbums}` : totalAlbums}
+                                      </span>
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    /* Artists List View */
+                    <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-900/80 text-slate-400 border-b border-white/5 uppercase tracking-wider font-semibold text-[10px]">
+                          <tr>
+                            <th className="py-3 px-4">Artist</th>
+                            <th className="py-3 px-4">Disambiguation</th>
+                            <th className="py-3 px-4">Albums</th>
+                            <th className="py-3 px-4">Tracks</th>
+                            <th className="py-3 px-4">Status</th>
+                            <th className="py-3 px-4 text-right">View</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-slate-600 dark:text-slate-300">
+                          {filteredArtists.map((artist) => (
+                            <tr
+                              key={artist.id}
+                              className="hover:bg-white/[0.02] transition-colors cursor-pointer"
+                              onClick={() => navigate(`/music/artists/${artist.id}`)}
+                            >
+                              <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-100 hover:text-cyan-400 transition-colors flex items-center gap-2.5">
+                                <div className="w-7 h-7 rounded-full bg-slate-800 flex items-center justify-center text-cyan-400 overflow-hidden">
+                                  <Mic2 className="w-4 h-4" />
+                                </div>
+                                {artist.name}
+                              </td>
+                              <td className="py-3 px-4 text-slate-400">{artist.disambiguation || '—'}</td>
+                              <td className="py-3 px-4">
+                                <span className={
+                                  (artist.downloaded_albums || 0) === 0 && (artist.partial_albums || 0) === 0
+                                    ? 'text-slate-500 font-semibold'
+                                    : (artist.downloaded_albums || 0) >= (artist.album_count || 0) && (artist.partial_albums || 0) === 0
+                                      ? 'text-green-400 font-semibold'
+                                      : 'text-amber-400 font-semibold'
+                                }>
+                                  {artist.downloaded_albums || 0}/{artist.album_count || 0}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-slate-400">{artist.track_count || 0}</td>
+                              <td className="py-3 px-4">
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                                  Monitored
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right text-slate-400">
+                                <ChevronRight className="w-4 h-4 ml-auto" />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {/* ── TRACKS TAB ──────────────────────────────────────────────── */}
+              {activeTab === 'tracks' && (
+                <div className="glass-panel rounded-2xl border border-white/10 overflow-hidden">
+                  {filteredTracks.length === 0 ? (
+                    <EmptyState
+                      icon="tracks"
+                      title="No tracks found"
+                      description="Tracks appear once albums are imported."
+                    />
+                  ) : (
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-900/80 text-slate-400 border-b border-white/5 uppercase tracking-wider font-semibold text-[10px]">
+                        <tr>
+                          <th className="py-3 px-4 w-12 text-center">Play</th>
+                          <th className="py-3 px-4 w-12">#</th>
+                          <th className="py-3 px-4">Title</th>
+                          <th className="py-3 px-4">Artist</th>
+                          <th className="py-3 px-4">Album</th>
+                          <th className="py-3 px-4">Duration</th>
+                          <th className="py-3 px-4">Format</th>
+                          <th className="py-3 px-4">Bitrate</th>
+                          <th className="py-3 px-4">Size</th>
+                          <th className="py-3 px-4">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                        {filteredTracks.map((track) => {
+                          const isDownloaded = track.status === 'downloaded' || track.file_path;
+                          const isThisTrackPlaying = currentTrack?.id === track.id && isPlaying;
+
+                          return (
+                            <tr
+                              key={track.id}
+                              className={`hover:bg-white/[0.02] transition-colors group/trackrow ${isThisTrackPlaying ? 'bg-cyan-500/10' : ''
+                                }`}
+                            >
+                              <td className="py-2.5 px-4 text-center">
+                                {isDownloaded ? (
+                                  <button
+                                    onClick={() => {
+                                      if (isThisTrackPlaying) {
+                                        togglePlay();
+                                      } else {
+                                        playTrack(track, filteredTracks);
+                                      }
+                                    }}
+                                    className={`p-1.5 rounded-lg transition-colors ${isThisTrackPlaying
+                                      ? 'text-cyan-400 bg-cyan-500/20'
+                                      : 'text-slate-400 hover:text-cyan-400 hover:bg-white/10'
+                                      }`}
+                                    title={isThisTrackPlaying ? 'Pause' : 'Play'}
+                                  >
+                                    {isThisTrackPlaying ? (
+                                      <span className="inline-flex gap-0.5 items-end h-3 w-3 justify-center">
+                                        <span className="w-0.5 h-3 bg-cyan-400 animate-pulse" />
+                                        <span className="w-0.5 h-2 bg-cyan-400 animate-pulse delay-75" />
+                                        <span className="w-0.5 h-2.5 bg-cyan-400 animate-pulse delay-150" />
+                                      </span>
+                                    ) : (
+                                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                                    )}
+                                  </button>
+                                ) : (
+                                  <span className="text-slate-600">—</span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-4 text-slate-500">
+                                {track.track_number ? String(track.track_number).padStart(2, '0') : '—'}
+                              </td>
+                              <td className="py-2.5 px-4 font-sans font-semibold text-slate-800 dark:text-slate-100">
+                                {track.title}
+                              </td>
+                              <td
+                                className="py-2.5 px-4 font-sans text-slate-400 hover:text-slate-200 cursor-pointer"
+                                onClick={() => {
+                                  if (track.artist_id) navigate(`/music/artists/${track.artist_id}`);
+                                }}
+                              >
+                                {track.artist_name}
+                              </td>
+                              <td
+                                className="py-2.5 px-4 font-sans text-slate-400 hover:text-slate-200 cursor-pointer"
+                                onClick={() => {
+                                  if (track.album_id) navigate(`/music/albums/${track.album_id}`);
+                                }}
+                              >
+                                {track.album_title}
+                              </td>
+                              <td className="py-2.5 px-4 text-slate-400">{formatDuration(track.duration)}</td>
+                              <td className="py-2.5 px-4 text-cyan-300">{track.format || '—'}</td>
+                              <td className="py-2.5 px-4 text-slate-400">{track.bitrate ? `${track.bitrate} kbps` : '—'}</td>
+                              <td className="py-2.5 px-4 text-slate-400">{formatSize(track.file_size)}</td>
+                              <td className="py-2.5 px-4 font-sans">
+                                {isDownloaded ? (
+                                  <span className="text-emerald-400 flex items-center gap-1">
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> Ready
                                   </span>
                                 ) : (
-                                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                                  <span className="text-rose-400 flex items-center gap-1">
+                                    <AlertCircle className="w-3.5 h-3.5" /> Missing
+                                  </span>
                                 )}
-                              </button>
-                            ) : (
-                              <span className="text-slate-600">—</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4 text-slate-500">
-                            {track.track_number ? String(track.track_number).padStart(2, '0') : '—'}
-                          </td>
-                          <td className="py-2.5 px-4 font-sans font-semibold text-slate-800 dark:text-slate-100">
-                            {track.title}
-                          </td>
-                          <td
-                            className="py-2.5 px-4 font-sans text-slate-400 hover:text-slate-200 cursor-pointer"
-                            onClick={() => {
-                              if (track.artist_id) navigate(`/music/artists/${track.artist_id}`);
-                            }}
-                          >
-                            {track.artist_name}
-                          </td>
-                          <td
-                            className="py-2.5 px-4 font-sans text-slate-400 hover:text-slate-200 cursor-pointer"
-                            onClick={() => {
-                              if (track.album_id) navigate(`/music/albums/${track.album_id}`);
-                            }}
-                          >
-                            {track.album_title}
-                          </td>
-                          <td className="py-2.5 px-4 text-slate-400">{formatDuration(track.duration)}</td>
-                          <td className="py-2.5 px-4 text-cyan-300">{track.format || '—'}</td>
-                          <td className="py-2.5 px-4 text-slate-400">{track.bitrate ? `${track.bitrate} kbps` : '—'}</td>
-                          <td className="py-2.5 px-4 text-slate-400">{formatSize(track.file_size)}</td>
-                          <td className="py-2.5 px-4 font-sans">
-                            {isDownloaded ? (
-                              <span className="text-emerald-400 flex items-center gap-1">
-                                <CheckCircle2 className="w-3.5 h-3.5" /> Ready
-                              </span>
-                            ) : (
-                              <span className="text-rose-400 flex items-center gap-1">
-                                <AlertCircle className="w-3.5 h-3.5" /> Missing
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               )}
-            </div>
+            </>
           )}
-        </>
-      )}
         </div>
       </div>
 

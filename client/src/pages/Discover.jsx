@@ -8,7 +8,6 @@ import {
 import MediaDetailsModal from '../components/MediaDetailsModal';
 import MediaRow from '../components/MediaRow';
 import InlineError from '../components/shared/InlineError';
-import LoadingState from '../components/shared/LoadingState';
 import { useOutsideClick } from '../lib/useOutsideClick';
 import useWebSocket from '../lib/useWebSocket';
 import { cachedMovies, cachedShows, cachedDiscover, setCachedMovies, setCachedShows, setCachedDiscover } from '../lib/libraryCache';
@@ -1019,15 +1018,7 @@ export default function Discover() {
 
       {isDiscovering && !error && (
         <div className="mt-2 relative min-h-[calc(100vh-200px)]">
-          {loading && <LoadingState fullScreen />}
-
-          <div
-            className="transition-opacity duration-200"
-            style={{
-              opacity: loading ? 0 : 1,
-              pointerEvents: loading ? 'none' : 'auto',
-            }}
-          >
+          <div className="space-y-8">
             {visibleRows.recent && <MediaRow title="Recently Added" items={recentResults} badgeText="From your library" renderMediaCard={renderMediaCard} />}
             {visibleRows.trending && <MediaRow title="Trending Right Now" items={trendingResults} badgeText="Powered by TMDB" isTrending={true} renderMediaCard={renderMediaCard} />}
             {visibleRows.upcoming && (

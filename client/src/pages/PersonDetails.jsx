@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Film, Tv, Star, User, Loader2, CheckCircle2, ExternalLink, Plus, Info } from 'lucide-react';
+import { ArrowLeft, Film, Tv, Star, User, CheckCircle2, ExternalLink, Plus, Info } from 'lucide-react';
 import api from '../lib/api';
 import { setCachedMovies, setCachedShows } from '../lib/libraryCache';
 import { invalidateLibraryIndex } from '../lib/libraryIndex';
@@ -70,11 +70,7 @@ export default function PersonDetails() {
   }, [id]);
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="w-10 h-10 text-cyan-400 animate-spin" />
-      </div>
-    );
+    return null;
   }
 
   if (!person) {

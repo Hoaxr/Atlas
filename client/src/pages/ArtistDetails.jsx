@@ -244,11 +244,7 @@ export default function ArtistDetails() {
   }, [tracklist]);
 
   if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center h-full">
-        <Loader2 className="w-8 h-8 animate-spin text-cyan-400" />
-      </div>
-    );
+    return null;
   }
 
   if (!artist) {

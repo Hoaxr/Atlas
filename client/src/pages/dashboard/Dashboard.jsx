@@ -23,7 +23,6 @@ import { useGlobalPosterSize } from '../../lib/posterSize';
 import { SortIcon, FilterSelect, MultiFilterSelect } from '../../components/shared/FilterSelect';
 import BulkActions from '../../components/dashboard/BulkActions';
 import ManualSearchModal from '../../components/ManualSearchModal';
-import LoadingState from '../../components/shared/LoadingState';
 
 
 export default function Dashboard() {
@@ -1123,15 +1122,12 @@ export default function Dashboard() {
           onAction={handleBulkAction}
         />
 
-        {loading && <LoadingState fullScreen />}
-
         {displayItems.length > 0 ? (
           <div
             className="relative z-20"
             style={{
-              opacity: loading ? 0 : (isReordering ? 0.5 : 1),
+              opacity: isReordering ? 0.5 : 1,
               transition: 'opacity 0.2s ease',
-              pointerEvents: loading ? 'none' : 'auto',
               '--poster-size': `${posterSize}px`,
             }}
           >

@@ -76,11 +76,7 @@ export default function CleanupCandidates() {
   };
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[50vh]">
-        <Loader2 className="w-8 h-8 text-rose-500 animate-spin" />
-      </div>
-    );
+    return null;
   }
 
   const { highPriority = [], mediumPriority = [], lowPriority = [], total = 0 } = data;
