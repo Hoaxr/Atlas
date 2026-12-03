@@ -759,42 +759,18 @@ router.get('/tracks/:id/stream', (req, res, next) => {
     };
     const contentType = mimeTypes[ext] || 'audio/mpeg';
 
-    const stat = fs.statSync(resolvedPath);
-    const fileSize = stat.size;
-    const range = req.headers.range;
-
-    if (range) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
-
-      if (isNaN(start) || isNaN(end) || start < 0 || end >= fileSize || start > end) {
-        res.setHeader('Content-Range', `bytes */${fileSize}`);
-        return res.status(416).send('Requested Range Not Satisfiable');
+    res.setHeader('Content-Type', contentType);
+    res.sendFile(resolvedPath, {
+      acceptRanges: true,
+      cacheControl: true,
+      maxAge: 3600000,
+      lastModified: true,
+      etag: true,
+    }, (err) => {
+      if (err && err.code !== 'ECONNABORTED' && !res.headersSent) {
+        next(err);
       }
-
-      const chunksize = (end - start) + 1;
-      const file = fs.createReadStream(resolvedPath, { start, end });
-      file.on('error', (err) => next(err));
-      const head = {
-        'Content-Range': `bytes ${start}-${end}/${fileSize}`,
-        'Accept-Ranges': 'bytes',
-        'Content-Length': chunksize,
-        'Content-Type': contentType,
-      };
-      res.writeHead(206, head);
-      file.pipe(res);
-    } else {
-      const head = {
-        'Content-Length': fileSize,
-        'Content-Type': contentType,
-        'Accept-Ranges': 'bytes'
-      };
-      res.writeHead(200, head);
-      const file = fs.createReadStream(resolvedPath);
-      file.on('error', (err) => next(err));
-      file.pipe(res);
-    }
+    });
   } catch (err) { next(err); }
 });
 
