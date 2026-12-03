@@ -17,9 +17,9 @@ router.get('/sessions', async (req, res, next) => {
   }
 });
 
-router.get('/stats', (req, res, next) => {
+router.get('/stats', async (req, res, next) => {
   try {
-    const stats = watcherService.getStats();
+    const stats = await watcherService.getStats();
     res.json({
       status: 'success',
       data: stats

@@ -49,6 +49,20 @@ const resolvePoster = (title, type, altTitles = []) => {
     }
 
     const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const findRequestPoster = (reqType, imgType) => {
+      for (const cand of candidates) {
+        const reqRow = db.prepare('SELECT tmdb_id, poster_path FROM requests WHERE type = ? AND title = ? COLLATE NOCASE LIMIT 1').get(reqType, cand);
+        if (reqRow?.tmdb_id) {
+          return {
+            url: reqRow.poster_path
+              ? `/api/images/${imgType}/${reqRow.tmdb_id}/poster?path=${encodeURIComponent(reqRow.poster_path)}`
+              : `/api/images/${imgType}/${reqRow.tmdb_id}/poster`,
+            tmdb_id: reqRow.tmdb_id
+          };
+        }
+      }
+      return null;
+    };
 
     if (type === 'episode' || type === 'tv') {
       let show = null;
@@ -73,6 +87,9 @@ const resolvePoster = (title, type, altTitles = []) => {
         url = `/api/images/shows/${show.tmdb_id}/poster`;
         tmdb_id = show.tmdb_id;
         media_id = show.id;
+      } else {
+        const reqHit = findRequestPoster('show', 'shows');
+        if (reqHit) { url = reqHit.url; tmdb_id = reqHit.tmdb_id; }
       }
     } else if (type === 'movie') {
       let movie = null;
@@ -97,6 +114,9 @@ const resolvePoster = (title, type, altTitles = []) => {
         url = `/api/images/movies/${movie.tmdb_id}/poster`;
         tmdb_id = movie.tmdb_id;
         media_id = movie.id;
+      } else {
+        const reqHit = findRequestPoster('movie', 'movies');
+        if (reqHit) { url = reqHit.url; tmdb_id = reqHit.tmdb_id; }
       }
     }
   } catch { /* ignore */ }
@@ -108,6 +128,76 @@ const resolvePoster = (title, type, altTitles = []) => {
   }
   posterCache.set(key, { url, tmdb_id, media_id, t: Date.now() });
   return { url, tmdb_id, media_id };
+};
+
+// ── TMDB fallback cache for deleted library items in stats ──
+const tmdbFallbackCache = new Map();
+const tmdbFallbackInFlight = new Map();
+const TMDB_FALLBACK_TTL = 60 * 60 * 1000; // 1 hour
+
+const resolvePosterWithFallback = async (title, type) => {
+  const local = resolvePoster(title, type);
+  if (local.url || !title) return local;
+
+  const isShow = type === 'episode' || type === 'tv';
+  const cleanTitle = (isShow ? (title.split(/ - S\d+/i)[0] || title.split(' - S')[0] || title) : title).trim();
+  if (!cleanTitle) return local;
+
+  const cacheKey = `${isShow ? 'tv' : 'movie'}:${cleanTitle.toLowerCase()}`;
+  const cached = tmdbFallbackCache.get(cacheKey);
+  if (cached && Date.now() - cached.t < TMDB_FALLBACK_TTL) {
+    return { url: cached.url, tmdb_id: cached.tmdb_id, media_id: null };
+  }
+
+  if (tmdbFallbackInFlight.has(cacheKey)) {
+    return tmdbFallbackInFlight.get(cacheKey);
+  }
+
+  const promise = (async () => {
+    let result = { url: null, tmdb_id: null, media_id: null };
+    try {
+      const yearMatch = cleanTitle.match(/\((\d{4})\)$/);
+      const year = yearMatch ? yearMatch[1] : null;
+      const query = cleanTitle.replace(/\s*\(\d{4}\)$/, '').trim();
+      const hits = isShow
+        ? await tmdbService.searchShows(query)
+        : await tmdbService.searchMovies(query);
+
+      if (Array.isArray(hits) && hits.length > 0) {
+        const withPoster = hits.filter(h => h?.id && h?.poster_path);
+        const pool = withPoster.length > 0 ? withPoster : hits.filter(h => h?.id);
+        let match = null;
+        if (year) {
+          match = pool.find(h => (h.release_date || h.first_air_date || '').startsWith(year));
+        }
+        if (!match) match = pool[0];
+        if (match?.id) {
+          const imgType = isShow ? 'shows' : 'movies';
+          result = {
+            url: match.poster_path
+              ? `/api/images/${imgType}/${match.id}/poster?path=${encodeURIComponent(match.poster_path)}`
+              : `/api/images/${imgType}/${match.id}/poster`,
+            tmdb_id: match.id,
+            media_id: null
+          };
+        }
+      }
+    } catch { /* ignore TMDB lookup errors */ }
+
+    if (tmdbFallbackCache.size >= MAX_POSTER_CACHE) {
+      const oldest = tmdbFallbackCache.keys().next().value;
+      tmdbFallbackCache.delete(oldest);
+    }
+    tmdbFallbackCache.set(cacheKey, { ...result, t: Date.now() });
+    return result;
+  })();
+
+  tmdbFallbackInFlight.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    tmdbFallbackInFlight.delete(cacheKey);
+  }
 };
 
 const simklService = require('./simklService');
@@ -995,11 +1085,11 @@ class WatcherService {
       type: 'WATCHERS_UPDATE',
       count: currentSessionIds.size,
       sessions,
-      stats: this.getStats()
+      stats: await this.getStats()
     });
   }
 
-  getStats() {
+  async getStats() {
     try {
       const topMoviesRaw = db.prepare(`SELECT title, COUNT(*) as plays FROM play_history WHERE type = 'movie' GROUP BY title ORDER BY plays DESC LIMIT 10`).all();
       const topShowsRaw = db.prepare(`SELECT CASE WHEN INSTR(title, ' - S') > 0 THEN SUBSTR(title, 1, INSTR(title, ' - S') - 1) ELSE title END as title, COUNT(*) as plays FROM play_history WHERE type IN ('episode', 'live') GROUP BY 1 ORDER BY plays DESC LIMIT 10`).all();
@@ -1008,42 +1098,41 @@ class WatcherService {
       const popularMoviesRaw = db.prepare(`SELECT title, COUNT(DISTINCT user) as users FROM play_history WHERE type = 'movie' GROUP BY title ORDER BY users DESC LIMIT 10`).all();
       const popularShowsRaw = db.prepare(`SELECT CASE WHEN INSTR(title, ' - S') > 0 THEN SUBSTR(title, 1, INSTR(title, ' - S') - 1) ELSE title END as title, COUNT(DISTINCT user) as users FROM play_history WHERE type IN ('episode', 'live') GROUP BY 1 ORDER BY users DESC LIMIT 10`).all();
 
-      const topMovies = topMoviesRaw.map(m => {
-        const info = resolvePoster(m.title, 'movie');
-        return { ...m, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
-      });
+      const recentRaw = db.prepare(`SELECT id, user, title, type, server, player, created_at FROM play_history ORDER BY id DESC LIMIT 10`).all();
 
-      const topShows = topShowsRaw.map(s => {
-        const info = resolvePoster(s.title, 'tv');
-        return { ...s, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
-      });
-
-      const popularMovies = popularMoviesRaw.map(m => {
-        const info = resolvePoster(m.title, 'movie');
-        return { ...m, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
-      });
-
-      const popularShows = popularShowsRaw.map(s => {
-        const info = resolvePoster(s.title, 'tv');
-        return { ...s, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
-      });
-
-      // Recently watched (last 10 entries)
-      const recent = db.prepare(`SELECT id, user, title, type, server, player, created_at FROM play_history ORDER BY id DESC LIMIT 10`).all().map(item => {
-        let created = item.created_at;
-        if (created && !created.includes('Z') && !created.includes('+')) {
-          created = created.replace(' ', 'T') + 'Z';
-        }
-        const showTitle = item.type === 'episode' ? (item.title.split(' - S')[0] || item.title) : item.title;
-        const info = resolvePoster(showTitle, item.type === 'episode' ? 'tv' : 'movie');
-        return {
-          ...item,
-          created_at: created,
-          poster: info.url,
-          media_id: info.media_id,
-          tmdb_id: info.tmdb_id
-        };
-      });
+      const [topMovies, topShows, popularMovies, popularShows, recent] = await Promise.all([
+        Promise.all(topMoviesRaw.map(async m => {
+          const info = await resolvePosterWithFallback(m.title, 'movie');
+          return { ...m, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
+        })),
+        Promise.all(topShowsRaw.map(async s => {
+          const info = await resolvePosterWithFallback(s.title, 'tv');
+          return { ...s, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
+        })),
+        Promise.all(popularMoviesRaw.map(async m => {
+          const info = await resolvePosterWithFallback(m.title, 'movie');
+          return { ...m, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
+        })),
+        Promise.all(popularShowsRaw.map(async s => {
+          const info = await resolvePosterWithFallback(s.title, 'tv');
+          return { ...s, poster: info.url, media_id: info.media_id, tmdb_id: info.tmdb_id };
+        })),
+        Promise.all(recentRaw.map(async item => {
+          let created = item.created_at;
+          if (created && !created.includes('Z') && !created.includes('+')) {
+            created = created.replace(' ', 'T') + 'Z';
+          }
+          const showTitle = item.type === 'episode' ? (item.title.split(' - S')[0] || item.title) : item.title;
+          const info = await resolvePosterWithFallback(showTitle, item.type === 'episode' ? 'tv' : 'movie');
+          return {
+            ...item,
+            created_at: created,
+            poster: info.url,
+            media_id: info.media_id,
+            tmdb_id: info.tmdb_id
+          };
+        }))
+      ]);
 
       // Most active platforms (by player)
       const topPlatformsRaw = db.prepare(`SELECT player, COUNT(*) as plays FROM play_history WHERE player IS NOT NULL AND player != '' GROUP BY player ORDER BY plays DESC LIMIT 10`).all();
