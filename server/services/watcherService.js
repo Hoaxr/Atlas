@@ -11,11 +11,15 @@ const posterCache = new Map();
 const POSTER_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 const MAX_POSTER_CACHE = 500;
 
-// Look up a poster from our database by title — reliable fallback for all server types
-const resolvePoster = (title, type, altTitles = []) => {
-  if (!title && (!altTitles || altTitles.length === 0)) return { url: null, tmdb_id: null, media_id: null };
+// Look up a poster from our database by TMDB ID, title + year, or title — reliable fallback for all server types
+const resolvePoster = (title, type, altTitles = [], options = {}) => {
+  const targetYear = options?.year ? Number(options.year) : null;
+  const targetTmdbId = options?.tmdbId ? Number(options.tmdbId) : null;
+  if (!title && (!altTitles || altTitles.length === 0) && !targetTmdbId) {
+    return { url: null, tmdb_id: null, media_id: null };
+  }
   const altKey = Array.isArray(altTitles) ? altTitles.filter(Boolean).join('|') : String(altTitles || '');
-  const key = `${type}:${title}:${altKey}`;
+  const key = `${type}:${title}:${altKey}:${targetYear || ''}:${targetTmdbId || ''}`;
   const cached = posterCache.get(key);
   if (cached && Date.now() - cached.t < POSTER_CACHE_TTL) return { url: cached.url, tmdb_id: cached.tmdb_id, media_id: cached.media_id };
 
@@ -64,56 +68,67 @@ const resolvePoster = (title, type, altTitles = []) => {
       return null;
     };
 
-    if (type === 'episode' || type === 'tv') {
-      let show = null;
-      for (const cand of candidates) {
-        show = db.prepare('SELECT id, tmdb_id, title FROM shows WHERE title = ? COLLATE NOCASE').get(cand);
-        if (show?.tmdb_id) break;
+    const findLibraryMatch = (table) => {
+      if (targetTmdbId) {
+        const byTmdb = db.prepare(`SELECT id, tmdb_id, title, year FROM ${table} WHERE tmdb_id = ?`).get(targetTmdbId);
+        if (byTmdb?.tmdb_id) return byTmdb;
       }
-      if (!show?.tmdb_id) {
+
+      if (targetYear) {
+        for (const cand of candidates) {
+          const row = db.prepare(`SELECT id, tmdb_id, title, year FROM ${table} WHERE title = ? COLLATE NOCASE AND year = ?`).get(cand, targetYear);
+          if (row?.tmdb_id) return row;
+        }
         for (const cand of candidates) {
           if (cand.length >= 3) {
-            show = db.prepare('SELECT id, tmdb_id, title FROM shows WHERE title LIKE ? COLLATE NOCASE LIMIT 1').get(`${cand}:%`);
-            if (show?.tmdb_id) break;
+            const row = db.prepare(`SELECT id, tmdb_id, title, year FROM ${table} WHERE title LIKE ? COLLATE NOCASE AND year = ? LIMIT 1`).get(`${cand}:%`, targetYear);
+            if (row?.tmdb_id) return row;
           }
         }
       }
-      if (!show?.tmdb_id) {
-        const cNorms = candidates.map(norm).filter(Boolean);
-        const allShows = db.prepare('SELECT id, tmdb_id, title FROM shows').all();
-        show = allShows.find(s => cNorms.includes(norm(s.title)));
+
+      for (const cand of candidates) {
+        const row = db.prepare(`SELECT id, tmdb_id, title, year FROM ${table} WHERE title = ? COLLATE NOCASE`).get(cand);
+        if (row?.tmdb_id) return row;
       }
+      for (const cand of candidates) {
+        if (cand.length >= 3) {
+          const row = db.prepare(`SELECT id, tmdb_id, title, year FROM ${table} WHERE title LIKE ? COLLATE NOCASE LIMIT 1`).get(`${cand}:%`);
+          if (row?.tmdb_id) return row;
+        }
+      }
+
+      const cNorms = candidates.map(norm).filter(Boolean);
+      const allRows = db.prepare(`SELECT id, tmdb_id, title, year FROM ${table}`).all();
+      if (targetYear) {
+        const yearMatch = allRows.find(r => cNorms.includes(norm(r.title)) && Number(r.year) === targetYear);
+        if (yearMatch?.tmdb_id) return yearMatch;
+      }
+      return allRows.find(r => cNorms.includes(norm(r.title))) || null;
+    };
+
+    if (type === 'episode' || type === 'tv') {
+      const show = findLibraryMatch('shows');
       if (show?.tmdb_id) {
         url = `/api/images/shows/${show.tmdb_id}/poster`;
         tmdb_id = show.tmdb_id;
         media_id = show.id;
+      } else if (targetTmdbId) {
+        url = `/api/images/shows/${targetTmdbId}/poster`;
+        tmdb_id = targetTmdbId;
       } else {
         const reqHit = findRequestPoster('show', 'shows');
         if (reqHit) { url = reqHit.url; tmdb_id = reqHit.tmdb_id; }
       }
     } else if (type === 'movie') {
-      let movie = null;
-      for (const cand of candidates) {
-        movie = db.prepare('SELECT id, tmdb_id, title FROM movies WHERE title = ? COLLATE NOCASE').get(cand);
-        if (movie?.tmdb_id) break;
-      }
-      if (!movie?.tmdb_id) {
-        for (const cand of candidates) {
-          if (cand.length >= 3) {
-            movie = db.prepare('SELECT id, tmdb_id, title FROM movies WHERE title LIKE ? COLLATE NOCASE LIMIT 1').get(`${cand}:%`);
-            if (movie?.tmdb_id) break;
-          }
-        }
-      }
-      if (!movie?.tmdb_id) {
-        const cNorms = candidates.map(norm).filter(Boolean);
-        const allMovies = db.prepare('SELECT id, tmdb_id, title FROM movies').all();
-        movie = allMovies.find(m => cNorms.includes(norm(m.title)));
-      }
+      const movie = findLibraryMatch('movies');
       if (movie?.tmdb_id) {
         url = `/api/images/movies/${movie.tmdb_id}/poster`;
         tmdb_id = movie.tmdb_id;
         media_id = movie.id;
+      } else if (targetTmdbId) {
+        url = `/api/images/movies/${targetTmdbId}/poster`;
+        tmdb_id = targetTmdbId;
       } else {
         const reqHit = findRequestPoster('movie', 'movies');
         if (reqHit) { url = reqHit.url; tmdb_id = reqHit.tmdb_id; }
@@ -613,11 +628,25 @@ class WatcherService {
         const remaining = s.duration && s.viewOffset ? s.duration - s.viewOffset : 0;
         const etaStr = this.formatEta(remaining);
 
-        // Build poster URL: try DB lookup first (English titles), fall back to Plex thumb
+        // Build poster URL: try DB lookup first (by TMDB ID / title+year), fall back to Plex thumb
         const altTitles = s.type === 'episode'
           ? [s.originalTitle, s.grandparentSlug]
           : [s.originalTitle];
-        const dbInfo = resolvePoster(s.type === 'episode' ? s.grandparentTitle : s.title, s.type, altTitles);
+        let plexTmdbId = null;
+        if (Array.isArray(s.Guid)) {
+          const tmdbGuid = s.Guid.find(g => typeof g?.id === 'string' && g.id.startsWith('tmdb://'));
+          if (tmdbGuid) plexTmdbId = parseInt(tmdbGuid.id.replace('tmdb://', ''), 10) || null;
+        }
+        if (!plexTmdbId && typeof s.guid === 'string') {
+          const m = s.guid.match(/themoviedb:\/\/(\d+)/i);
+          if (m) plexTmdbId = parseInt(m[1], 10) || null;
+        }
+        const dbInfo = resolvePoster(
+          s.type === 'episode' ? s.grandparentTitle : s.title,
+          s.type,
+          altTitles,
+          { year: s.type === 'episode' ? (s.grandparentYear || s.parentYear || s.year) : s.year, tmdbId: plexTmdbId }
+        );
         const plexThumb = s.type === 'episode' 
           ? (s.grandparentThumb || s.thumb) 
           : s.thumb;
@@ -728,7 +757,13 @@ class WatcherService {
         const altTitles = item.Type === 'Episode'
           ? [item.OriginalTitle, item.SeriesName]
           : [item.OriginalTitle];
-        const dbInfo = resolvePoster(item.Type === 'Episode' ? item.SeriesName : item.Name, item.Type === 'Episode' ? 'episode' : 'movie', altTitles);
+        const embyTmdbId = item.ProviderIds?.Tmdb || item.ProviderIds?.tmdb || null;
+        const dbInfo = resolvePoster(
+          item.Type === 'Episode' ? item.SeriesName : item.Name,
+          item.Type === 'Episode' ? 'episode' : 'movie',
+          altTitles,
+          { year: item.ProductionYear || null, tmdbId: embyTmdbId }
+        );
         const imageId = item.Type === 'Episode' ? (item.SeriesId || item.Id) : item.Id;
         const posterUrl = dbInfo.url 
           || (imageId ? `/api/watcher/image?server=${serverLabel.toLowerCase()}&id=${imageId}` : null);
