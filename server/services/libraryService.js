@@ -456,6 +456,9 @@ const getShows = (limit = 0, offset = 0, sort = 'added_desc', filters = {}) => {
             AND e2.status = 'downloaded'
             AND (e2.scene_name IS NOT NULL OR e2.file_path IS NOT NULL)
           LIMIT 1)                                                       AS sample_episode_path,
+        (SELECT e2.resolution FROM episodes e2
+          WHERE e2.show_id = e.show_id AND e2.status = 'downloaded' AND e2.resolution IS NOT NULL
+          LIMIT 1)                                                       AS resolution,
         (SELECT e2.codec FROM episodes e2
           WHERE e2.show_id = e.show_id AND e2.status = 'downloaded' AND e2.codec IS NOT NULL
           LIMIT 1)                                                       AS codec,
@@ -483,6 +486,7 @@ const getShows = (limit = 0, offset = 0, sort = 'added_desc', filters = {}) => {
       COALESCE(es.missing_episodes, 0)      AS missing_episodes,
       COALESCE(es.season_count, 0)          AS season_count,
       es.sample_episode_path,
+      es.resolution,
       es.codec,
       es.audio
     FROM shows s
