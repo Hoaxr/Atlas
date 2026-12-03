@@ -1,5 +1,5 @@
 // Atlas Service Worker — App shell caching & offline resilience
-const CACHE_NAME = 'atlas-shell-v1';
+const CACHE_NAME = 'atlas-shell-v2';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -33,8 +33,9 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Only handle HTTP/HTTPS GET requests
+  // Only handle same-origin HTTP/HTTPS GET requests (never intercept cross-origin CDNs like image.tmdb.org)
   if (request.method !== 'GET') return;
+  if (url.origin !== self.location.origin) return;
 
   // Never cache API requests, WebSocket endpoints, or image streaming from API
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/ws')) {
