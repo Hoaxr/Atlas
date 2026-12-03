@@ -30,6 +30,40 @@ export function AudioPlayerProvider({ children }) {
   const isMutedRef = useRef(isMuted);
   const nextTrackRef = useRef(null);
   const cleanupAudioRef = useRef(null);
+  const activeTrackRef = useRef({ id: null, streamUrl: null });
+  const blobCacheRef = useRef(new Map());
+
+  const preloadTrackBlob = useCallback((trackId, streamUrl) => {
+    if (!trackId || !streamUrl) return Promise.resolve(null);
+    const cache = blobCacheRef.current;
+    const existing = cache.get(trackId);
+    if (existing?.url) return Promise.resolve(existing.url);
+    if (existing?.promise) return existing.promise;
+
+    const promise = fetch(streamUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob);
+        if (cache.size >= 3) {
+          const oldestKey = cache.keys().next().value;
+          const oldest = cache.get(oldestKey);
+          if (oldest?.url) URL.revokeObjectURL(oldest.url);
+          cache.delete(oldestKey);
+        }
+        cache.set(trackId, { url, promise: null });
+        return url;
+      })
+      .catch(() => {
+        cache.delete(trackId);
+        return null;
+      });
+
+    cache.set(trackId, { url: null, promise });
+    return promise;
+  }, []);
 
   useEffect(() => {
     volumeRef.current = volume;
@@ -100,8 +134,13 @@ export function AudioPlayerProvider({ children }) {
   }, [disposeCurrentAudio]);
 
   useEffect(() => {
+    const cache = blobCacheRef.current;
     return () => {
       disposeCurrentAudio();
+      for (const entry of cache.values()) {
+        if (entry?.url) URL.revokeObjectURL(entry.url);
+      }
+      cache.clear();
     };
   }, [disposeCurrentAudio]);
 
@@ -121,10 +160,16 @@ export function AudioPlayerProvider({ children }) {
     setCurrentTrack(track);
     setProgress(0);
     setDuration(track.duration || 0);
+    activeTrackRef.current = { id: track.id, streamUrl };
+
+    const cachedBlobUrl = blobCacheRef.current.get(track.id)?.url;
+    if (!cachedBlobUrl) {
+      preloadTrackBlob(track.id, streamUrl);
+    }
 
     // Create a fresh Audio element per track so browser seekable/demuxer state never carries over
     const audio = createFreshAudio();
-    audio.src = streamUrl;
+    audio.src = cachedBlobUrl || streamUrl;
     audio.play().catch((err) => {
       console.warn('[AudioPlayer] Autoplay prevented or stream error:', err);
     });
@@ -141,7 +186,7 @@ export function AudioPlayerProvider({ children }) {
         });
       } catch { /* ignore */ }
     }
-  }, [queue, createFreshAudio]);
+  }, [queue, createFreshAudio, preloadTrackBlob]);
 
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
@@ -302,9 +347,33 @@ export function AudioPlayerProvider({ children }) {
     if (!audio || isNaN(seconds) || !isFinite(seconds)) return;
     const maxDuration = (audio.duration && isFinite(audio.duration)) ? audio.duration : seconds;
     const clamped = Math.max(0, Math.min(seconds, maxDuration));
+    const wasPlaying = !audio.paused;
+    const { id: trackId, streamUrl } = activeTrackRef.current;
+
     audio.currentTime = clamped;
     setProgress(clamped);
-  }, []);
+
+    // Fallback: if the stream format/proxy snapped currentTime back to ~0, switch to buffered Blob URL and seek
+    if (clamped > 3 && trackId && streamUrl && !audio.src.startsWith('blob:')) {
+      setTimeout(async () => {
+        if (activeTrackRef.current.id !== trackId || audioRef.current !== audio) return;
+        if (audio.currentTime < 1) {
+          const blobUrl = await preloadTrackBlob(trackId, streamUrl);
+          if (!blobUrl || activeTrackRef.current.id !== trackId) return;
+          const fresh = createFreshAudio();
+          fresh.src = blobUrl;
+          fresh.addEventListener('loadedmetadata', () => {
+            if (activeTrackRef.current.id !== trackId || audioRef.current !== fresh) return;
+            const dur = (fresh.duration && isFinite(fresh.duration)) ? fresh.duration : clamped;
+            const target = Math.max(0, Math.min(clamped, dur));
+            fresh.currentTime = target;
+            setProgress(target);
+            if (wasPlaying) fresh.play().catch(() => {});
+          }, { once: true });
+        }
+      }, 150);
+    }
+  }, [createFreshAudio, preloadTrackBlob]);
 
   const setVolume = useCallback((v) => {
     const clamped = Math.max(0, Math.min(1, v));
