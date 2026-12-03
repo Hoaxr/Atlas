@@ -355,17 +355,40 @@ const getMovieReleaseDates = async (tmdbId) => {
   }
 };
 
+/**
+ * Fetch and deduplicate multiple TMDB list pages so client-side library filtering
+ * still leaves plenty of items on wide displays.
+ */
+const fetchPagedTmdbResults = async (endpoint, pages = [1, 2]) => {
+  const responses = await Promise.allSettled(
+    pages.map((page) => tmdbApi.get(endpoint, { params: { page } }))
+  );
+  const seenIds = new Set();
+  const combined = [];
+  for (const res of responses) {
+    if (res.status !== 'fulfilled') continue;
+    for (const item of res.value?.data?.results || []) {
+      if (item?.id && !seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        combined.push(item);
+      }
+    }
+  }
+  return combined;
+};
+
 const getUpcomingMovies = async () => {
   return withCache('upcoming_movies', async () => {
     try {
-      const response = await tmdbApi.get('/movie/upcoming');
+      const results = await fetchPagedTmdbResults('/movie/upcoming', [1, 2]);
       const cutoff = new Date();
       cutoff.setDate(cutoff.getDate() - 180);
       const cutoffStr = cutoff.toISOString().split('T')[0];
 
       // Exclude old re-releases / catalog entries whose original release_date is >6 months old
-      const movies = response.data.results
+      const movies = results
         .filter(r => !r.release_date || r.release_date >= cutoffStr)
+        .slice(0, 30)
         .map(r => ({ ...r, media_type: 'movie' }));
       const enriched = await Promise.all(movies.map(async m => {
         try {
@@ -402,8 +425,8 @@ const getUpcomingMovies = async () => {
 const getUpcomingShows = async () => {
   return withCache('upcoming_shows', async () => {
     try {
-      const response = await tmdbApi.get('/tv/on_the_air');
-      return response.data.results.map(r => ({ 
+      const results = await fetchPagedTmdbResults('/tv/on_the_air', [1, 2]);
+      return results.slice(0, 30).map(r => ({ 
         ...r, 
         media_type: 'tv',
         estimated_download_date: r.first_air_date || null
