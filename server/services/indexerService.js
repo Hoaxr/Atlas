@@ -136,7 +136,7 @@ const isMaliciousOrFakeRelease = (title, categories = [], extra = {}) => {
     if (isSoftwareCat) {
       const hasMediaCat = categories.some(c => {
         const catId = typeof c === 'object' ? c?.id : Number(c);
-        return (catId >= 2000 && catId < 3000) || (catId >= 5000 && catId < 6000) || (catId >= 3000 && catId < 4000);
+        return (catId >= 2000 && catId < 3000) || (catId >= 5000 && catId < 6000) || (catId >= 3000 && catId < 4000) || (catId >= 7000 && catId < 8000);
       });
       if (!hasMediaCat) return true;
     }
@@ -676,6 +676,79 @@ const searchMusic = async (artistName, albumTitle = null, profile = null, isManu
   return deduped;
 };
 
+/**
+ * Search indexers for eBooks and Audiobooks via Prowlarr/Torznab.
+ */
+const searchBooks = async (authorName, bookTitle = null, bookType = 'ebook', isManualSearch = false, customQuery = null) => {
+  let rawResults;
+  if (customQuery && customQuery.trim()) {
+    const clean = customQuery.trim();
+    rawResults = await searchProwlarr(clean, 'booksearch');
+    if (rawResults.length === 0) {
+      rawResults = await searchProwlarr(clean, 'search');
+    }
+  } else {
+    const cleanAuthor = cleanTitle(authorName || '');
+    const cleanBook = bookTitle ? cleanTitle(bookTitle) : null;
+    const searchTerm = cleanBook ? `${cleanAuthor} ${cleanBook}`.trim() : cleanAuthor;
+    if (!searchTerm) return [];
+
+    rawResults = await searchProwlarr(searchTerm, 'booksearch');
+    if (rawResults.length === 0) {
+      rawResults = await searchProwlarr(searchTerm, 'search');
+    }
+    if (rawResults.length === 0 && isManualSearch && cleanBook) {
+      rawResults = await searchProwlarr(cleanBook, 'search');
+    }
+  }
+
+  let filtered = rawResults.filter((r) => {
+    if (isMaliciousOrFakeRelease(r.title, r.categories, r)) return false;
+    if (Array.isArray(r.categories) && r.categories.length > 0) {
+      const hasBookOrAudioCat = r.categories.some((c) => {
+        const catId = typeof c === 'object' ? c?.id : Number(c);
+        return (catId >= 7000 && catId < 8000) || catId === 3030 || catId === 3000 || catId === 8000;
+      });
+      const hasVideoCat = r.categories.some((c) => {
+        const catId = typeof c === 'object' ? c?.id : Number(c);
+        return (catId >= 2000 && catId < 3000) || (catId >= 5000 && catId < 6000);
+      });
+      if (hasVideoCat && !hasBookOrAudioCat) return false;
+    }
+    if (bookType === 'audiobook' && !isManualSearch) {
+      const t = (r.title || '').toLowerCase();
+      const looksAudio = /\b(m4b|mp3|audiobook|audio\s*book|flac|unabridged)\b/i.test(t) ||
+        (Array.isArray(r.categories) && r.categories.some((c) => (typeof c === 'object' ? c?.id : Number(c)) === 3030));
+      if (!looksAudio) return false;
+    }
+    return true;
+  });
+
+  if (bookTitle && !(customQuery && customQuery.trim())) {
+    const authorWords = tokenizeTitle(authorName || '');
+    const bookWords = tokenizeTitle(bookTitle);
+    filtered = filtered.filter((r) => {
+      const resultWords = tokenizeTitle(r.title);
+      const hasAuthor = authorWords.length > 0 && findTokenSequenceMatch(resultWords, authorWords) !== -1;
+      const hasBook = bookWords.length > 0 && findTokenSequenceMatch(resultWords, bookWords) !== -1;
+      return isManualSearch ? (hasAuthor || hasBook) : (hasAuthor && hasBook);
+    });
+  }
+
+  filtered.sort((a, b) => (b.seeders || 0) - (a.seeders || 0));
+
+  const seen = new Set();
+  const deduped = [];
+  for (const r of filtered) {
+    const key = (r.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!seen.has(key)) {
+      seen.add(key);
+      deduped.push(r);
+    }
+  }
+  return deduped;
+};
+
 module.exports = {
   searchMovie,
   searchEpisode,
@@ -683,6 +756,7 @@ module.exports = {
   searchSeasonPack,
   searchGeneric,
   searchMusic,
+  searchBooks,
   isVideoMusicRelease,
   isMaliciousOrFakeRelease,
   parseQuality,

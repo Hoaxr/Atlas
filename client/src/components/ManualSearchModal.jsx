@@ -152,22 +152,33 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
   }, [openDropdown]);
 
   const isMusic = mediaType === 'album' || mediaType === 'music';
+  const isBook = mediaType === 'book';
   const qualityOptions = useMemo(() => {
-    return isMusic
-      ? [
-          { id: 'all', label: 'All Formats' },
-          { id: 'flac', label: 'FLAC' },
-          { id: '320', label: '320k' },
-          { id: 'v0', label: 'V0' },
-        ]
-      : [
-          { id: 'all', label: 'All Qualities' },
-          { id: 'remux', label: 'Remux' },
-          { id: '4k', label: '4K' },
-          { id: '1080p', label: '1080p' },
-          { id: '720p', label: '720p' },
-        ];
-  }, [isMusic]);
+    if (isMusic) {
+      return [
+        { id: 'all', label: 'All Formats' },
+        { id: 'flac', label: 'FLAC' },
+        { id: '320', label: '320k' },
+        { id: 'v0', label: 'V0' },
+      ];
+    }
+    if (isBook) {
+      return [
+        { id: 'all', label: 'All Formats' },
+        { id: 'epub', label: 'EPUB' },
+        { id: 'pdf', label: 'PDF' },
+        { id: 'm4b', label: 'M4B' },
+        { id: 'mp3', label: 'MP3' },
+      ];
+    }
+    return [
+      { id: 'all', label: 'All Qualities' },
+      { id: 'remux', label: 'Remux' },
+      { id: '4k', label: '4K' },
+      { id: '1080p', label: '1080p' },
+      { id: '720p', label: '720p' },
+    ];
+  }, [isMusic, isBook]);
 
   const sortOptions = useMemo(() => [
     { id: 'seeders', label: 'Seeders' },
@@ -185,6 +196,8 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
     ? `/library/shows/${mediaId}/search`
     : mediaType === 'album'
     ? `/library/music/albums/${mediaId}/search`
+    : mediaType === 'book'
+    ? `/library/books/${mediaId}/search`
     : `/library/movies/${mediaId}/search`;
 
   const grabEndpoint = mediaType === 'episode'
@@ -195,6 +208,8 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
     ? `/library/shows/${mediaId}/download`
     : mediaType === 'album'
     ? `/library/music/albums/${mediaId}/grab`
+    : mediaType === 'book'
+    ? `/library/books/${mediaId}/grab`
     : `/library/movies/${mediaId}/grab`;
 
   const executeSearch = useCallback((customQuery = null) => {

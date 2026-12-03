@@ -1818,6 +1818,77 @@ const MIGRATIONS = [
         }
       }
     }
+  },
+  {
+    id: 61,
+    name: 'create_books_library_tables',
+    run: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS book_authors (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          olid TEXT UNIQUE,
+          name TEXT NOT NULL,
+          sort_name TEXT DEFAULT NULL,
+          bio TEXT DEFAULT NULL,
+          image_url TEXT DEFAULT NULL,
+          folder_path TEXT DEFAULT NULL,
+          monitored INTEGER DEFAULT 1,
+          status TEXT DEFAULT 'monitored',
+          added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS books (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          author_id INTEGER NOT NULL,
+          olid TEXT UNIQUE,
+          isbn_10 TEXT DEFAULT NULL,
+          isbn_13 TEXT DEFAULT NULL,
+          title TEXT NOT NULL,
+          series_name TEXT DEFAULT NULL,
+          series_position TEXT DEFAULT NULL,
+          release_year INTEGER DEFAULT NULL,
+          overview TEXT DEFAULT NULL,
+          genres TEXT DEFAULT '[]',
+          cover_url TEXT DEFAULT NULL,
+          page_count INTEGER DEFAULT NULL,
+          book_type TEXT DEFAULT 'ebook',
+          quality_profile_id INTEGER DEFAULT NULL,
+          folder_path TEXT DEFAULT NULL,
+          monitored INTEGER DEFAULT 1,
+          status TEXT DEFAULT 'missing',
+          file_format TEXT DEFAULT NULL,
+          added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (author_id) REFERENCES book_authors(id) ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS book_files (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          book_id INTEGER NOT NULL,
+          author_id INTEGER NOT NULL,
+          file_path TEXT DEFAULT NULL,
+          file_size INTEGER DEFAULT 0,
+          format TEXT DEFAULT NULL,
+          media_kind TEXT DEFAULT 'ebook',
+          part_number INTEGER DEFAULT 1,
+          duration INTEGER DEFAULT NULL,
+          bitrate INTEGER DEFAULT NULL,
+          status TEXT DEFAULT 'downloaded',
+          added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
+          FOREIGN KEY (author_id) REFERENCES book_authors(id) ON DELETE CASCADE
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_book_authors_olid ON book_authors(olid);
+        CREATE INDEX IF NOT EXISTS idx_book_authors_name ON book_authors(name COLLATE NOCASE);
+        CREATE INDEX IF NOT EXISTS idx_books_author_id ON books(author_id);
+        CREATE INDEX IF NOT EXISTS idx_books_olid ON books(olid);
+        CREATE INDEX IF NOT EXISTS idx_books_status ON books(status);
+        CREATE INDEX IF NOT EXISTS idx_book_files_book_id ON book_files(book_id);
+        CREATE INDEX IF NOT EXISTS idx_book_files_author_id ON book_files(author_id);
+      `);
+    }
   }
 ];
 

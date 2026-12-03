@@ -108,3 +108,25 @@ export const trackStreamUrl = (trackId) => {
     : `/api/library/music/tracks/${trackId}/stream`;
 };
 
+export const bookCoverUrl = (book) => {
+  if (!book) return null;
+  if (book.id) return `/api/library/books/${book.id}/cover`;
+  return book.cover_url || null;
+};
+
+export const bookAuthorImageUrl = (author) => {
+  if (!author) return null;
+  if (author.id) return `/api/library/books/authors/${author.id}/image`;
+  return author.image_url || null;
+};
+
+export const bookFileStreamUrl = (fileId, download = false) => {
+  if (!fileId) return null;
+  const token = typeof localStorage !== 'undefined' ? localStorage.getItem('atlas_token') : null;
+  const params = new URLSearchParams();
+  if (token) params.set('token', token);
+  if (download) params.set('download', '1');
+  const qs = params.toString();
+  return qs ? `/api/library/books/files/${fileId}/stream?${qs}` : `/api/library/books/files/${fileId}/stream`;
+};
+

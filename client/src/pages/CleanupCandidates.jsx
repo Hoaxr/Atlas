@@ -124,7 +124,7 @@ export default function CleanupCandidates() {
         </div>
       ) : (
         <div className="space-y-8">
-          
+
           {highPriority.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-rose-400 mb-2 border-b border-slate-800 pb-2">

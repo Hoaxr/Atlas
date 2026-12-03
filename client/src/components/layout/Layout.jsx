@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, ChevronLeft, X } from 'lucide-react';
+import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, BookOpen, ChevronLeft, X } from 'lucide-react';
 import bdekkerLogo from '../../assets/bdekker-logo.png';
 import AtlasLogo from '../common/AtlasLogo';
 import TopBar from './TopBar';
@@ -25,6 +25,7 @@ const navSections = [
       { name: 'Movies', path: '/movies', icon: Film },
       { name: 'Shows', path: '/shows', icon: TvIcon },
       { name: 'Music', path: '/music', icon: Music },
+      { name: 'Books', path: '/books', icon: BookOpen },
       { name: 'Calendar', path: '/calendar', icon: CalendarIcon },
       { name: 'Statistics', path: '/stats', icon: BarChart3 },
     ]
@@ -280,7 +281,7 @@ export default function Layout() {
       }
       // Layout push from server — replaces 3s polling
       if (data.type === 'LAYOUT_UPDATE' && data.data) {
-        const nextStats = { movies: data.data.movies, shows: data.data.shows, artists: data.data.music ?? data.data.artists ?? 0 };
+        const nextStats = { movies: data.data.movies, shows: data.data.shows, artists: data.data.music ?? data.data.artists ?? 0, books: data.data.books ?? 0 };
         setLibStats(nextStats);
         try { localStorage.setItem('atlas_lib_stats', JSON.stringify(nextStats)); } catch { /* ignore */ }
         setPendingRequests(data.data.pendingRequests || 0);
@@ -606,6 +607,16 @@ export default function Layout() {
                                     : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
                                 )}>
                                   {libStats.artists.toLocaleString()}
+                                </span>
+                              )}
+                              {item.path === '/books' && libStats?.books > 0 && (
+                                <span className={clsx(
+                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                  isActive
+                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
+                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
+                                )}>
+                                  {libStats.books.toLocaleString()}
                                 </span>
                               )}
                               {item.name === 'Requests' && pendingRequests > 0 && (

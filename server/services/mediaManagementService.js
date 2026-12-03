@@ -707,6 +707,40 @@ const runMediaManagement = async () => {
           }
         }
 
+        // 2.5 Book / Audiobook import — check downloading books or eBook files before Music catches .m4b/.mp3
+        if (!torrentHandled) {
+          const contentPath = getMappedDownloadPath(torrent);
+          if (contentPath && fs.existsSync(contentPath)) {
+            try {
+              const bookImportService = require('./bookImportService');
+              const bookFiles = bookImportService.collectBookFiles(contentPath);
+              if (bookFiles.length > 0) {
+                const downloadingBooks = db.prepare(`
+                  SELECT b.id, b.title, a.name as author_name
+                  FROM books b
+                  JOIN book_authors a ON a.id = b.author_id
+                  WHERE b.status = 'downloading'
+                `).all();
+                const tLower = (torrent.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+                const matchedBook = downloadingBooks.find((bk) => {
+                  const titleNorm = (bk.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+                  return titleNorm && tLower.includes(titleNorm);
+                });
+                if (matchedBook) {
+                  const resBook = await bookImportService.importBookDownload(matchedBook.id, contentPath);
+                  if (resBook.importedCount > 0) {
+                    importedAnything = true;
+                    torrentHandled = true;
+                    console.log(`[MediaManagement] Book import: ${resBook.importedCount} file(s) for "${matchedBook.title}" from "${torrent.name}"`);
+                  }
+                }
+              }
+            } catch (err) {
+              console.warn(`[MediaManagement] Book import check failed for "${torrent.name}": ${err.message}`);
+            }
+          }
+        }
+
         // 3. Music import — check if the completed torrent contains audio files
         // Only attempt if not already matched as a movie or TV release
         if (!torrentHandled) {

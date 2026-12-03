@@ -1,0 +1,313 @@
+const express = require('express');
+const router = express.Router();
+const fs = require('fs');
+const path = require('path');
+const db = require('../../config/database');
+const bookMetadataService = require('../../services/bookMetadataService');
+const bookLibraryService = require('../../services/bookLibraryService');
+const bookImportService = require('../../services/bookImportService');
+const indexerService = require('../../services/indexerService');
+const downloadClientService = require('../../services/downloadClientService');
+const { isPathContainedInLibrary } = require('./helpers');
+
+// ── Metadata Search (Open Library) ───────────────────────────────────────────
+
+router.get('/search/metadata', async (req, res, next) => {
+  try {
+    const q = (req.query.q || '').trim();
+    const type = req.query.type || 'all'; // 'author' | 'book' | 'all'
+    if (!q) return res.json({ status: 'success', data: { authors: [], books: [] } });
+
+    const [authors, books] = await Promise.all([
+      type === 'book' ? Promise.resolve([]) : bookMetadataService.searchAuthors(q, 12),
+      type === 'author' ? Promise.resolve([]) : bookMetadataService.searchBooks(q, 20),
+    ]);
+
+    res.json({ status: 'success', data: { authors, books } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Authors ──────────────────────────────────────────────────────────────────
+
+router.get('/authors', (req, res, next) => {
+  try {
+    res.json({ status: 'success', data: bookLibraryService.getAuthors() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/authors/:id', (req, res, next) => {
+  try {
+    const author = bookLibraryService.getAuthorById(req.params.id);
+    if (!author) return res.status(404).json({ status: 'error', message: 'Author not found' });
+    res.json({ status: 'success', data: author });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/authors', async (req, res, next) => {
+  try {
+    const { olid, name, monitored, bookType } = req.body;
+    if (!olid && !name) {
+      return res.status(400).json({ status: 'error', message: 'Author name or Open Library ID is required' });
+    }
+    const author = await bookLibraryService.addAuthor({ olid, name, monitored, bookType });
+    res.status(201).json({ status: 'success', data: author });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/authors/:id', (req, res, next) => {
+  try {
+    const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(req.params.id);
+    if (!author) return res.status(404).json({ status: 'error', message: 'Author not found' });
+    const monitored = req.body.monitored !== undefined ? (req.body.monitored ? 1 : 0) : author.monitored;
+    db.prepare('UPDATE book_authors SET monitored = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+      .run(monitored, author.id);
+    bookLibraryService.recomputeAuthorStatus(author.id);
+    res.json({ status: 'success', data: bookLibraryService.getAuthorById(author.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/authors/:id', (req, res, next) => {
+  try {
+    const deleteFiles = req.query.deleteFiles === 'true';
+    const ok = bookLibraryService.deleteAuthor(req.params.id, deleteFiles);
+    if (!ok) return res.status(404).json({ status: 'error', message: 'Author not found' });
+    res.json({ status: 'success', message: 'Author removed' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/authors/:id/image', async (req, res) => {
+  try {
+    const author = db.prepare('SELECT id, image_url FROM book_authors WHERE id = ?').get(req.params.id);
+    if (!author) return res.status(404).end();
+    const cachePath = bookLibraryService.authorImageCachePath(author.id);
+    if (!fs.existsSync(cachePath) && author.image_url) {
+      await bookLibraryService.cacheAuthorImage(author.id, author.image_url);
+    }
+    if (fs.existsSync(cachePath)) {
+      return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800' } });
+    }
+    res.status(404).end();
+  } catch {
+    res.status(404).end();
+  }
+});
+
+// ── Files ────────────────────────────────────────────────────────────────────
+
+router.get('/files', (req, res, next) => {
+  try {
+    res.json({ status: 'success', data: bookLibraryService.getFiles() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/files/:id/stream', (req, res, next) => {
+  try {
+    const file = db.prepare('SELECT * FROM book_files WHERE id = ?').get(req.params.id);
+    if (!file || !file.file_path) {
+      return res.status(404).json({ status: 'error', message: 'Book file not found' });
+    }
+    const resolvedPath = path.resolve(file.file_path);
+    if (!fs.existsSync(resolvedPath)) {
+      return res.status(404).json({ status: 'error', message: 'Book file missing on disk' });
+    }
+    if (!isPathContainedInLibrary(resolvedPath)) {
+      return res.status(403).json({ status: 'error', message: 'Access denied: File outside library paths' });
+    }
+
+    const ext = path.extname(resolvedPath).toLowerCase();
+    const mimeTypes = {
+      '.epub': 'application/epub+zip',
+      '.pdf': 'application/pdf',
+      '.mobi': 'application/x-mobipocket-ebook',
+      '.azw3': 'application/vnd.amazon.ebook',
+      '.cbz': 'application/vnd.comicbook+zip',
+      '.cbr': 'application/vnd.comicbook-rar',
+      '.m4b': 'audio/mp4',
+      '.m4a': 'audio/mp4',
+      '.mp3': 'audio/mpeg',
+      '.flac': 'audio/flac',
+      '.ogg': 'audio/ogg',
+      '.opus': 'audio/opus',
+      '.aac': 'audio/aac',
+      '.wav': 'audio/wav',
+    };
+    const contentType = mimeTypes[ext] || 'application/octet-stream';
+    res.setHeader('Content-Type', contentType);
+    if (req.query.download === '1') {
+      res.setHeader('Content-Disposition', `attachment; filename="${path.basename(resolvedPath)}"`);
+    }
+    res.sendFile(resolvedPath, {
+      acceptRanges: true,
+      cacheControl: true,
+      maxAge: 3600000,
+      lastModified: true,
+      etag: true,
+    }, (err) => {
+      if (err && err.code !== 'ECONNABORTED' && !res.headersSent) next(err);
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Bulk Actions ─────────────────────────────────────────────────────────────
+
+router.post('/bulk', (req, res, next) => {
+  try {
+    const { action, bookIds } = req.body;
+    if (!Array.isArray(bookIds) || bookIds.length === 0) {
+      return res.status(400).json({ status: 'error', message: 'bookIds array is required' });
+    }
+    const ids = bookIds.map(Number).filter(Number.isFinite);
+    if (ids.length === 0) return res.status(400).json({ status: 'error', message: 'No valid IDs' });
+
+    const placeholders = ids.map(() => '?').join(',');
+    if (action === 'monitor') {
+      db.prepare(`UPDATE books SET monitored = 1 WHERE id IN (${placeholders})`).run(...ids);
+      return res.json({ status: 'success', message: `Monitored ${ids.length} books` });
+    }
+    if (action === 'unmonitor') {
+      db.prepare(`UPDATE books SET monitored = 0 WHERE id IN (${placeholders})`).run(...ids);
+      return res.json({ status: 'success', message: `Unmonitored ${ids.length} books` });
+    }
+    if (action === 'delete') {
+      for (const id of ids) bookLibraryService.deleteBook(id, false);
+      return res.json({ status: 'success', message: `Removed ${ids.length} books` });
+    }
+    return res.status(400).json({ status: 'error', message: `Unsupported action: ${action}` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// ── Books CRUD & Search/Grab ─────────────────────────────────────────────────
+
+router.get('/', (req, res, next) => {
+  try {
+    res.json({ status: 'success', data: bookLibraryService.getBooks() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/', async (req, res, next) => {
+  try {
+    const book = await bookLibraryService.addBook(req.body);
+    res.status(201).json({ status: 'success', data: book });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id', (req, res, next) => {
+  try {
+    const book = bookLibraryService.getBookById(req.params.id);
+    if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    res.json({ status: 'success', data: book });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/:id', (req, res, next) => {
+  try {
+    const book = db.prepare('SELECT * FROM books WHERE id = ?').get(req.params.id);
+    if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    const monitored = req.body.monitored !== undefined ? (req.body.monitored ? 1 : 0) : book.monitored;
+    const bookType = req.body.book_type || book.book_type;
+    db.prepare('UPDATE books SET monitored = ?, book_type = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+      .run(monitored, bookType, book.id);
+    res.json({ status: 'success', data: bookLibraryService.getBookById(book.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:id', (req, res, next) => {
+  try {
+    const deleteFiles = req.query.deleteFiles === 'true';
+    const ok = bookLibraryService.deleteBook(req.params.id, deleteFiles);
+    if (!ok) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    res.json({ status: 'success', message: 'Book removed' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/cover', async (req, res) => {
+  try {
+    const book = db.prepare('SELECT id, cover_url FROM books WHERE id = ?').get(req.params.id);
+    if (!book) return res.status(404).end();
+    const cachePath = bookLibraryService.bookCoverCachePath(book.id);
+    if (!fs.existsSync(cachePath) && book.cover_url) {
+      await bookLibraryService.cacheBookCover(book.id, book.cover_url);
+    }
+    if (fs.existsSync(cachePath)) {
+      return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800' } });
+    }
+    res.status(404).end();
+  } catch {
+    res.status(404).end();
+  }
+});
+
+router.get('/:id/search', async (req, res, next) => {
+  try {
+    const book = bookLibraryService.getBookById(req.params.id);
+    if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    const customQuery = req.query.q || null;
+    const results = await indexerService.searchBooks(
+      book.author_name,
+      book.title,
+      book.book_type || 'ebook',
+      true,
+      customQuery
+    );
+    res.json({ status: 'success', data: results });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/grab', async (req, res, next) => {
+  try {
+    const book = bookLibraryService.getBookById(req.params.id);
+    if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    const { downloadUrl, title, protocol } = req.body;
+    if (!downloadUrl) return res.status(400).json({ status: 'error', message: 'downloadUrl is required' });
+
+    await downloadClientService.addDownload(downloadUrl, title || book.title, protocol);
+    db.prepare("UPDATE books SET status = 'downloading', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(book.id);
+    bookLibraryService.recomputeAuthorStatus(book.author_id);
+    res.json({ status: 'success', message: `Grabbed "${title || book.title}"` });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/import', async (req, res, next) => {
+  try {
+    const { sourcePath } = req.body;
+    if (!sourcePath) return res.status(400).json({ status: 'error', message: 'sourcePath is required' });
+    const result = await bookImportService.importBookDownload(req.params.id, sourcePath);
+    res.json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

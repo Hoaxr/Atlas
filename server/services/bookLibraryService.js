@@ -1,0 +1,386 @@
+/**
+ * bookLibraryService.js
+ * Core CRUD and status management for Books (authors, books, book_files).
+ */
+
+const path = require('path');
+const fs = require('fs');
+const db = require('../config/database');
+const bookMetadataService = require('./bookMetadataService');
+const imageService = require('./imageService');
+const eventBus = require('./eventBus');
+const { getSetting } = require('../utils/settings');
+
+const RECYCLE_PATH_RE = /(^|[\\/])(#recycle|@recycle|@recycle\.bin|\$recycle\.bin|\.recycle|\.trash|\.trash-\d+|\.trashes|@eadir)([\\/]|$)/i;
+
+const sanitizeName = (name) => {
+  if (!name) return '';
+  return String(name)
+    .replace(/[<>:"/\\|?*]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.\s]+$/, '');
+};
+
+const getBookNamingConfig = () => ({
+  authorFolder: getSetting('bookAuthorFolderFormat') || '{Author Name}',
+  bookFolder: getSetting('bookFolderFormat') || '{Book Title} ({Year})',
+});
+
+const getBookRoots = () =>
+  db.prepare("SELECT path FROM library_paths WHERE type = 'books'").all().map((r) => r.path);
+
+const isUsableBookPath = (p, roots) => {
+  if (!p) return false;
+  if (RECYCLE_PATH_RE.test(p)) return false;
+  const list = roots || getBookRoots();
+  if (list.length === 0) return true;
+  return list.some((root) => path.resolve(p).startsWith(path.resolve(root) + path.sep));
+};
+
+const ensureAuthorFolder = (author) => {
+  if (!author) return null;
+  const roots = getBookRoots();
+  const folderPath = isUsableBookPath(author.folder_path, roots)
+    ? author.folder_path
+    : (roots[0] ? path.join(roots[0], sanitizeName(getBookNamingConfig().authorFolder.replace('{Author Name}', author.name))) : null);
+
+  if (!folderPath) return null;
+  if (!fs.existsSync(folderPath)) fs.mkdirSync(folderPath, { recursive: true });
+  if (author.folder_path !== folderPath) {
+    db.prepare('UPDATE book_authors SET folder_path = ? WHERE id = ?').run(folderPath, author.id);
+  }
+  return folderPath;
+};
+
+const ensureBookFolder = (book, author) => {
+  if (!book) return null;
+  const roots = getBookRoots();
+  if (isUsableBookPath(book.folder_path, roots)) {
+    if (!fs.existsSync(book.folder_path)) fs.mkdirSync(book.folder_path, { recursive: true });
+    return book.folder_path;
+  }
+
+  const authorDir = ensureAuthorFolder(author);
+  if (!authorDir) return null;
+
+  const cfg = getBookNamingConfig();
+  const folderName = sanitizeName(
+    cfg.bookFolder
+      .replace('{Book Title}', book.title || 'Unknown Book')
+      .replace('{Year}', book.release_year || 'Unknown')
+  );
+  const folderPath = path.join(authorDir, folderName || sanitizeName(book.title) || `book-${book.id}`);
+  if (!fs.existsSync(folderPath)) fs.mkdirSync(folderPath, { recursive: true });
+  db.prepare('UPDATE books SET folder_path = ? WHERE id = ?').run(folderPath, book.id);
+  return folderPath;
+};
+
+const bookCoverCachePath = (bookId) =>
+  path.join(imageService.IMAGE_DIR, 'books', String(bookId), 'cover.jpg');
+
+const authorImageCachePath = (authorId) =>
+  path.join(imageService.IMAGE_DIR, 'book_authors', String(authorId), 'image.jpg');
+
+const cacheBookCover = async (bookId, coverUrl) => {
+  if (!bookId || !coverUrl) return;
+  const dest = bookCoverCachePath(bookId);
+  if (fs.existsSync(dest)) return;
+  try {
+    await imageService.downloadExternalImage(coverUrl, dest);
+  } catch { /* non-fatal */ }
+};
+
+const cacheAuthorImage = async (authorId, imageUrl) => {
+  if (!authorId || !imageUrl) return;
+  const dest = authorImageCachePath(authorId);
+  if (fs.existsSync(dest)) return;
+  try {
+    await imageService.downloadExternalImage(imageUrl, dest);
+  } catch { /* non-fatal */ }
+};
+
+const recomputeBookStatus = (bookId) => {
+  const files = db.prepare("SELECT format, media_kind FROM book_files WHERE book_id = ? AND status = 'downloaded'").all(bookId);
+  const book = db.prepare('SELECT id, author_id, status FROM books WHERE id = ?').get(bookId);
+  if (!book) return null;
+
+  const nextStatus = files.length > 0 ? 'downloaded' : (book.status === 'downloading' ? 'downloading' : 'missing');
+  const format = files[0]?.format || null;
+  db.prepare('UPDATE books SET status = ?, file_format = COALESCE(?, file_format), updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .run(nextStatus, format, bookId);
+  return nextStatus;
+};
+
+const recomputeAuthorStatus = (authorId) => {
+  const author = db.prepare('SELECT id, monitored FROM book_authors WHERE id = ?').get(authorId);
+  if (!author) return null;
+  const counts = db.prepare(`
+    SELECT
+      COUNT(*) as total,
+      SUM(CASE WHEN status = 'downloaded' THEN 1 ELSE 0 END) as downloaded,
+      SUM(CASE WHEN status = 'downloading' THEN 1 ELSE 0 END) as downloading
+    FROM books WHERE author_id = ?
+  `).get(authorId);
+
+  let status = author.monitored ? 'monitored' : 'unmonitored';
+  if ((counts?.downloading || 0) > 0) status = 'downloading';
+  else if ((counts?.total || 0) > 0 && (counts?.downloaded || 0) >= counts.total) status = 'downloaded';
+  else if ((counts?.downloaded || 0) > 0) status = 'partial';
+
+  db.prepare('UPDATE book_authors SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(status, authorId);
+  return status;
+};
+
+const getAuthors = () => {
+  return db.prepare(`
+    SELECT
+      a.*,
+      COUNT(b.id) as book_count,
+      SUM(CASE WHEN b.status = 'downloaded' THEN 1 ELSE 0 END) as downloaded_books,
+      SUM(CASE WHEN b.status = 'partial' THEN 1 ELSE 0 END) as partial_books,
+      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.author_id = a.id) as total_size
+    FROM book_authors a
+    LEFT JOIN books b ON b.author_id = a.id
+    GROUP BY a.id
+    ORDER BY a.added_at DESC
+  `).all();
+};
+
+const getAuthorById = (id) => {
+  const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(id);
+  if (!author) return null;
+  const books = db.prepare(`
+    SELECT
+      b.*,
+      a.name as author_name,
+      (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
+      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size
+    FROM books b
+    JOIN book_authors a ON a.id = b.author_id
+    WHERE b.author_id = ?
+    ORDER BY b.release_year DESC, b.title ASC
+  `).all(id);
+  return { ...author, books };
+};
+
+const getBooks = () => {
+  return db.prepare(`
+    SELECT
+      b.*,
+      a.name as author_name,
+      a.olid as author_olid,
+      (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
+      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
+      (SELECT bf.media_kind FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' LIMIT 1) as downloaded_kind
+    FROM books b
+    JOIN book_authors a ON a.id = b.author_id
+    ORDER BY b.added_at DESC
+  `).all();
+};
+
+const getBookById = (id) => {
+  const book = db.prepare(`
+    SELECT b.*, a.name as author_name, a.olid as author_olid
+    FROM books b
+    JOIN book_authors a ON a.id = b.author_id
+    WHERE b.id = ?
+  `).get(id);
+  if (!book) return null;
+  const files = db.prepare('SELECT * FROM book_files WHERE book_id = ? ORDER BY part_number ASC, id ASC').all(id);
+  return { ...book, files };
+};
+
+const getFiles = () => {
+  return db.prepare(`
+    SELECT
+      bf.*,
+      b.title as book_title,
+      b.cover_url as book_cover_url,
+      a.name as author_name
+    FROM book_files bf
+    JOIN books b ON b.id = bf.book_id
+    JOIN book_authors a ON a.id = bf.author_id
+    ORDER BY bf.added_at DESC
+  `).all();
+};
+
+const addAuthor = async ({ olid, name, monitored = 1, bookType = 'ebook' }) => {
+  const cleanOlid = bookMetadataService.normalizeOlid(olid);
+  let existing = cleanOlid
+    ? db.prepare('SELECT * FROM book_authors WHERE olid = ?').get(cleanOlid)
+    : null;
+
+  if (!existing && name) {
+    existing = db.prepare('SELECT * FROM book_authors WHERE name = ? COLLATE NOCASE').get(name.trim());
+  }
+
+  const meta = cleanOlid ? await bookMetadataService.getAuthor(cleanOlid) : null;
+  const authorName = meta?.name || name || 'Unknown Author';
+  const authorImg = meta?.image_url || (cleanOlid ? bookMetadataService.authorImageFromId(cleanOlid) : null);
+
+  let authorId;
+  if (existing) {
+    authorId = existing.id;
+  } else {
+    const info = db.prepare(`
+      INSERT INTO book_authors (olid, name, bio, image_url, monitored, status)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(cleanOlid || null, authorName, meta?.bio || null, authorImg, monitored ? 1 : 0, monitored ? 'monitored' : 'unmonitored');
+    authorId = info.lastInsertRowid;
+  }
+
+  const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(authorId);
+  ensureAuthorFolder(author);
+  if (authorImg) cacheAuthorImage(authorId, authorImg).catch(() => {});
+
+  if (cleanOlid) {
+    const works = await bookMetadataService.getAuthorWorks(cleanOlid, 30);
+    const insertBook = db.prepare(`
+      INSERT OR IGNORE INTO books (author_id, olid, title, release_year, overview, genres, cover_url, book_type, monitored, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'missing')
+    `);
+    for (const w of works) {
+      const res = insertBook.run(
+        authorId,
+        w.olid,
+        w.title,
+        w.release_year || null,
+        w.overview || null,
+        JSON.stringify(w.genres || []),
+        w.cover_url || null,
+        bookType || 'ebook',
+        monitored ? 1 : 0
+      );
+      if (res.lastInsertRowid && w.cover_url) {
+        cacheBookCover(res.lastInsertRowid, w.cover_url).catch(() => {});
+      }
+    }
+  }
+
+  recomputeAuthorStatus(authorId);
+  eventBus.emit('event', { type: 'BOOK_AUTHOR_ADDED', id: authorId });
+  return getAuthorById(authorId);
+};
+
+const addBook = async ({
+  olid,
+  title,
+  authorOlid,
+  authorName,
+  releaseYear,
+  coverUrl,
+  isbn10,
+  isbn13,
+  pageCount,
+  genres,
+  overview,
+  bookType = 'ebook',
+  monitored = 1,
+}) => {
+  const cleanOlid = bookMetadataService.normalizeOlid(olid);
+  if (cleanOlid) {
+    const existingBook = db.prepare('SELECT * FROM books WHERE olid = ?').get(cleanOlid);
+    if (existingBook) return getBookById(existingBook.id);
+  }
+
+  let workMeta = null;
+  if (cleanOlid && (!overview || !coverUrl)) {
+    workMeta = await bookMetadataService.getWork(cleanOlid);
+  }
+
+  const resolvedAuthorOlid = bookMetadataService.normalizeOlid(authorOlid || workMeta?.author_olid);
+  let author = resolvedAuthorOlid
+    ? db.prepare('SELECT * FROM book_authors WHERE olid = ?').get(resolvedAuthorOlid)
+    : null;
+  if (!author && authorName) {
+    author = db.prepare('SELECT * FROM book_authors WHERE name = ? COLLATE NOCASE').get(authorName.trim());
+  }
+
+  if (!author) {
+    const authorMeta = resolvedAuthorOlid ? await bookMetadataService.getAuthor(resolvedAuthorOlid) : null;
+    const finalAuthorName = authorMeta?.name || authorName || 'Unknown Author';
+    const finalAuthorImg = authorMeta?.image_url || (resolvedAuthorOlid ? bookMetadataService.authorImageFromId(resolvedAuthorOlid) : null);
+    const info = db.prepare(`
+      INSERT INTO book_authors (olid, name, bio, image_url, monitored, status)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(resolvedAuthorOlid || null, finalAuthorName, authorMeta?.bio || null, finalAuthorImg, monitored ? 1 : 0, monitored ? 'monitored' : 'unmonitored');
+    author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(info.lastInsertRowid);
+    ensureAuthorFolder(author);
+    if (finalAuthorImg) cacheAuthorImage(author.id, finalAuthorImg).catch(() => {});
+  }
+
+  const finalTitle = title || workMeta?.title || 'Untitled Book';
+  const finalCover = coverUrl || workMeta?.cover_url || null;
+  const finalOverview = overview || workMeta?.overview || null;
+  const finalYear = releaseYear || workMeta?.release_year || null;
+  const finalGenres = Array.isArray(genres) ? genres : (workMeta?.genres || []);
+
+  const info = db.prepare(`
+    INSERT INTO books (author_id, olid, isbn_10, isbn_13, title, release_year, overview, genres, cover_url, page_count, book_type, monitored, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'missing')
+  `).run(
+    author.id,
+    cleanOlid || null,
+    isbn10 || null,
+    isbn13 || null,
+    finalTitle,
+    finalYear,
+    finalOverview,
+    JSON.stringify(finalGenres),
+    finalCover,
+    pageCount || null,
+    bookType || 'ebook',
+    monitored ? 1 : 0
+  );
+
+  const bookId = info.lastInsertRowid;
+  if (finalCover) cacheBookCover(bookId, finalCover).catch(() => {});
+  recomputeAuthorStatus(author.id);
+  eventBus.emit('event', { type: 'BOOK_ADDED', id: bookId });
+  return getBookById(bookId);
+};
+
+const deleteBook = (id, deleteFiles = false) => {
+  const book = db.prepare('SELECT * FROM books WHERE id = ?').get(id);
+  if (!book) return false;
+  if (deleteFiles && book.folder_path && fs.existsSync(book.folder_path)) {
+    try { fs.rmSync(book.folder_path, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+  db.prepare('DELETE FROM books WHERE id = ?').run(id);
+  recomputeAuthorStatus(book.author_id);
+  eventBus.emit('event', { type: 'BOOK_DELETED', id });
+  return true;
+};
+
+const deleteAuthor = (id, deleteFiles = false) => {
+  const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(id);
+  if (!author) return false;
+  if (deleteFiles && author.folder_path && fs.existsSync(author.folder_path)) {
+    try { fs.rmSync(author.folder_path, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+  db.prepare('DELETE FROM book_authors WHERE id = ?').run(id);
+  eventBus.emit('event', { type: 'BOOK_AUTHOR_DELETED', id });
+  return true;
+};
+
+module.exports = {
+  getBookRoots,
+  ensureAuthorFolder,
+  ensureBookFolder,
+  bookCoverCachePath,
+  authorImageCachePath,
+  cacheBookCover,
+  cacheAuthorImage,
+  recomputeBookStatus,
+  recomputeAuthorStatus,
+  getAuthors,
+  getAuthorById,
+  getBooks,
+  getBookById,
+  getFiles,
+  addAuthor,
+  addBook,
+  deleteBook,
+  deleteAuthor,
+};

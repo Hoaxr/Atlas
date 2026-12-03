@@ -357,6 +357,7 @@ export default function LibraryTab({
               { label: 'Movies', value: 'movies' },
               { label: 'TV Shows', value: 'tv' },
               { label: 'Music', value: 'music' },
+              { label: 'Books', value: 'books' },
               { label: 'Downloads', value: 'downloads' },
             ]}
             className="w-36 shrink-0"
@@ -373,9 +374,10 @@ export default function LibraryTab({
                   p.type === 'movies' ? 'bg-cyan-500/20 text-cyan-400' :
                   p.type === 'tv' ? 'bg-purple-500/20 text-purple-400' :
                   p.type === 'music' ? 'bg-indigo-500/20 text-indigo-400' :
+                  p.type === 'books' ? 'bg-emerald-500/20 text-emerald-400' :
                   'bg-amber-500/20 text-amber-400'
                 }`}>
-                  {p.type === 'movies' ? 'Movies' : p.type === 'tv' ? 'TV' : p.type === 'music' ? 'Music' : 'Downloads'}
+                  {p.type === 'movies' ? 'Movies' : p.type === 'tv' ? 'TV' : p.type === 'music' ? 'Music' : p.type === 'books' ? 'Books' : 'Downloads'}
                 </span>
                 <button onClick={() => api.delete(`/library/paths/${p.id}`).then(fetchPaths)} className="text-red-400 hover:text-red-300 p-2"><Trash2 className="w-5 h-5" /></button>
               </div>

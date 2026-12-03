@@ -263,8 +263,12 @@ const getFreshLayoutData = () => {
   const moviesCount = db.prepare('SELECT COUNT(*) as c FROM movies').get().c;
   const showsCount = db.prepare('SELECT COUNT(*) as c FROM shows').get().c;
   let musicCount = 0;
+  let booksCount = 0;
   try {
     musicCount = db.prepare('SELECT COUNT(*) as c FROM music_artists').get()?.c || 0;
+  } catch { /* tables might not exist yet */ }
+  try {
+    booksCount = db.prepare('SELECT COUNT(*) as c FROM books').get()?.c || 0;
   } catch { /* tables might not exist yet */ }
   const pendingCount = db.prepare("SELECT COUNT(*) as c FROM requests WHERE status = 'pending'").get().c;
 
@@ -272,6 +276,7 @@ const getFreshLayoutData = () => {
     movies: moviesCount,
     shows: showsCount,
     music: musicCount,
+    books: booksCount,
     pendingRequests: pendingCount,
   };
 };
@@ -284,6 +289,7 @@ const broadcastLayoutUpdate = (force = false, targetWs = null) => {
       _lastLayoutCounts.movies !== freshCounts.movies ||
       _lastLayoutCounts.shows !== freshCounts.shows ||
       _lastLayoutCounts.music !== freshCounts.music ||
+      _lastLayoutCounts.books !== freshCounts.books ||
       _lastLayoutCounts.pendingRequests !== freshCounts.pendingRequests;
 
     if (countsChanged || !_lastLayoutMsg) {
@@ -520,6 +526,8 @@ app.use('/api', (req, res, next) => {
     (req.method === 'GET' && req.path.startsWith('/watcher/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/music/artists/') && req.path.endsWith('/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/music/albums/') && req.path.endsWith('/cover')) ||
+    (req.method === 'GET' && req.path.startsWith('/library/books/authors/') && req.path.endsWith('/image')) ||
+    (req.method === 'GET' && req.path.startsWith('/library/books/') && req.path.endsWith('/cover')) ||
     req.path === '/webhooks/download-client'
   ) {
     return next();

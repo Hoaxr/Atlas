@@ -6,6 +6,7 @@ const showsEpisodesRouter = require('./showsEpisodes');
 const systemRouter = require('./system');
 const subtitlesRouter = require('./subtitles');
 const musicRouter = require('./music');
+const booksRouter = require('./books');
 
 // Movie routes under /movies
 router.use('/movies', moviesRouter);
@@ -21,5 +22,8 @@ router.use('/', systemRouter);
 
 // Music routes under /music
 router.use('/music', musicRouter);
+
+// Books routes under /books
+router.use('/books', booksRouter);
 
 module.exports = router;

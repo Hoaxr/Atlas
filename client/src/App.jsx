@@ -29,6 +29,9 @@ const Watcher = lazy(() => import('./pages/Watcher'));
 const Music = lazy(() => import('./pages/Music'));
 const ArtistDetails = lazy(() => import('./pages/ArtistDetails'));
 const AlbumDetails = lazy(() => import('./pages/AlbumDetails'));
+const Books = lazy(() => import('./pages/Books'));
+const BookAuthorDetails = lazy(() => import('./pages/BookAuthorDetails'));
+const BookDetails = lazy(() => import('./pages/BookDetails'));
 
 import ProtectedRoute from './components/layout/ProtectedRoute';
 
@@ -142,7 +145,7 @@ function AppToaster() {
 
 function getDefaultLandingPage() {
   const saved = localStorage.getItem('atlas_landing_page');
-  const valid = ['/tracker', '/movies', '/shows', '/music', '/discover', '/downloads'];
+  const valid = ['/tracker', '/movies', '/shows', '/music', '/books', '/discover', '/downloads'];
   return saved && valid.includes(saved) ? saved : '/tracker';
 }
 
@@ -168,6 +171,9 @@ function App() {
                   <Route path="music" element={<LazyPage><Music /></LazyPage>} />
                   <Route path="music/artists/:id" element={<LazyPage><ArtistDetails /></LazyPage>} />
                   <Route path="music/albums/:id" element={<LazyPage><AlbumDetails /></LazyPage>} />
+                  <Route path="books" element={<LazyPage><Books /></LazyPage>} />
+                  <Route path="books/authors/:id" element={<LazyPage><BookAuthorDetails /></LazyPage>} />
+                  <Route path="books/:id" element={<LazyPage><BookDetails /></LazyPage>} />
                   <Route path="downloads" element={<LazyPage><Downloads /></LazyPage>} />
                   <Route path="discover" element={<LazyPage><Discover /></LazyPage>} />
                   <Route element={<ProtectedRoute adminOnly />}>
