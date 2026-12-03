@@ -38,8 +38,9 @@ test('AirDate Timezone & Smart Network-Aware Release Date Localization', async (
     assert.strictEqual(isSameDayRelease('Paramount+', 'GB, US'), true); // MobLand
     assert.strictEqual(isSameDayRelease('NPO 1', 'NL'), true);
 
-    // US evening broadcast & Apple TV+ (9 PM ET = early next morning in Europe)
+    // US evening broadcast, Apple TV+ & Japanese TV broadcasts (available +1 day in Europe)
     assert.strictEqual(isSameDayRelease('Apple TV+', 'US'), false);
+    assert.strictEqual(isSameDayRelease('Fuji TV', 'JP'), false);
     assert.strictEqual(isSameDayRelease('HBO', 'US'), false);
     assert.strictEqual(isSameDayRelease('CBS', 'US'), false);
     assert.strictEqual(isSameDayRelease('NBC', 'US'), false);

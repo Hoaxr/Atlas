@@ -93,18 +93,19 @@ const STREAMING_NETWORKS = [
  * meaning it is available to download on the same calendar day in the user's timezone.
  */
 const isSameDayRelease = (network, originCountry) => {
-  if (originCountry) {
-    const countries = originCountry.toUpperCase().split(',').map(c => c.trim()).filter(Boolean);
-    // If produced in UK, Europe, Japan, Australia, etc. (and not exclusively US), it airs locally
-    if (countries.length > 0 && !countries.every(c => c === 'US')) {
-      return true;
-    }
-  }
-
   if (network) {
     const netLower = network.toLowerCase();
     for (const s of STREAMING_NETWORKS) {
       if (netLower.includes(s)) return true;
+    }
+  }
+
+  if (originCountry) {
+    const countries = originCountry.toUpperCase().split(',').map(c => c.trim()).filter(Boolean);
+    // Non-US/non-JP local productions (e.g. UK, Europe, Australia) air on local time;
+    // US evening & Japanese TV broadcasts become downloadable +1 day later in Europe.
+    if (countries.length > 0 && !countries.every(c => c === 'US' || c === 'JP')) {
+      return true;
     }
   }
 
@@ -152,7 +153,7 @@ const getAirDateShiftSql = (column = 'e.air_date') => {
     CASE 
       WHEN ${shift} > 0 AND (
         (s.network IS NOT NULL AND s.network != '' AND NOT (${streamingConditions}))
-        AND (s.origin_country IS NULL OR s.origin_country = '' OR s.origin_country = 'US')
+        AND (s.origin_country IS NULL OR s.origin_country = '' OR s.origin_country IN ('US', 'JP'))
       ) THEN date(${column}, '+${shift} days')
       ELSE ${column}
     END
