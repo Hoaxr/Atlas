@@ -25,54 +25,85 @@ export function AudioPlayerProvider({ children }) {
   const [isShuffle, setIsShuffle] = useState(false);
   const [queueVisible, setQueueVisible] = useState(false);
 
-  // Initialize Audio element once
+  // Keep latest volume, mute, and nextTrack in refs so freshly created Audio elements always use current values
+  const volumeRef = useRef(volume);
+  const isMutedRef = useRef(isMuted);
+  const nextTrackRef = useRef(null);
+  const cleanupAudioRef = useRef(null);
+
   useEffect(() => {
+    volumeRef.current = volume;
+    isMutedRef.current = isMuted;
+    if (audioRef.current) {
+      audioRef.current.volume = isMuted ? 0 : volume;
+    }
+  }, [volume, isMuted]);
+
+  const disposeCurrentAudio = useCallback(() => {
+    if (cleanupAudioRef.current) {
+      cleanupAudioRef.current();
+      cleanupAudioRef.current = null;
+    }
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.removeAttribute('src');
+        audioRef.current.load();
+      } catch { /* ignore */ }
+      audioRef.current = null;
+    }
+  }, []);
+
+  const createFreshAudio = useCallback(() => {
+    disposeCurrentAudio();
     const audio = new Audio();
     audio.preload = 'auto';
-    audioRef.current = audio;
+    audio.volume = isMutedRef.current ? 0 : volumeRef.current;
 
     const handleTimeUpdate = () => {
       setProgress(audio.currentTime || 0);
     };
-
     const handleLoadedMetadata = () => {
       if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
         setDuration(audio.duration);
       }
     };
-
     const handleDurationChange = () => {
       if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
         setDuration(audio.duration);
       }
     };
-
     const handlePlay = () => setIsPlaying(true);
     const handlePause = () => setIsPlaying(false);
+    const handleEnded = () => {
+      nextTrackRef.current?.();
+    };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('loadedmetadata', handleLoadedMetadata);
     audio.addEventListener('durationchange', handleDurationChange);
     audio.addEventListener('play', handlePlay);
     audio.addEventListener('pause', handlePause);
+    audio.addEventListener('ended', handleEnded);
 
-    return () => {
+    cleanupAudioRef.current = () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
       audio.removeEventListener('durationchange', handleDurationChange);
       audio.removeEventListener('play', handlePlay);
       audio.removeEventListener('pause', handlePause);
-      audio.pause();
-      audio.src = '';
+      audio.removeEventListener('ended', handleEnded);
     };
-  }, []);
 
-  // Sync volume to audio element
+    audioRef.current = audio;
+    return audio;
+  }, [disposeCurrentAudio]);
+
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = isMuted ? 0 : volume;
-    }
-  }, [volume, isMuted]);
+    return () => {
+      disposeCurrentAudio();
+    };
+  }, [disposeCurrentAudio]);
 
   // Next / Previous helpers
   const playTrackAtIndex = useCallback((index, trackList = queue) => {
@@ -91,14 +122,12 @@ export function AudioPlayerProvider({ children }) {
     setProgress(0);
     setDuration(track.duration || 0);
 
-    const audio = audioRef.current;
-    if (audio) {
-      audio.src = streamUrl;
-      audio.load();
-      audio.play().catch((err) => {
-        console.warn('[AudioPlayer] Autoplay prevented or stream error:', err);
-      });
-    }
+    // Create a fresh Audio element per track so browser seekable/demuxer state never carries over
+    const audio = createFreshAudio();
+    audio.src = streamUrl;
+    audio.play().catch((err) => {
+      console.warn('[AudioPlayer] Autoplay prevented or stream error:', err);
+    });
 
     // MediaSession lockscreen / notification controls
     if ('mediaSession' in navigator) {
@@ -112,7 +141,7 @@ export function AudioPlayerProvider({ children }) {
         });
       } catch { /* ignore */ }
     }
-  }, [queue]);
+  }, [queue, createFreshAudio]);
 
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
@@ -162,19 +191,9 @@ export function AudioPlayerProvider({ children }) {
     }
   }, [queue, queueIndex, repeatMode, playTrackAtIndex]);
 
-  // Handle track end event
+  // Keep nextTrackRef up to date for fresh Audio elements' ended handler
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-
-    const handleEnded = () => {
-      nextTrack();
-    };
-
-    audio.addEventListener('ended', handleEnded);
-    return () => {
-      audio.removeEventListener('ended', handleEnded);
-    };
+    nextTrackRef.current = nextTrack;
   }, [nextTrack]);
 
   // Setup MediaSession action handlers
@@ -311,17 +330,14 @@ export function AudioPlayerProvider({ children }) {
   }, []);
 
   const clearQueue = useCallback(() => {
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.src = '';
-    }
+    disposeCurrentAudio();
     setCurrentTrack(null);
     setQueue([]);
     setQueueIndex(-1);
     setIsPlaying(false);
     setProgress(0);
     setDuration(0);
-  }, []);
+  }, [disposeCurrentAudio]);
 
   const removeFromQueue = useCallback((idx) => {
     if (idx === queueIndex) {
