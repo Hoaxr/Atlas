@@ -1,6 +1,7 @@
 const db = require('../config/database');
 const { getAiredCutoffSql } = require('../utils/airDate');
 const tmdbService = require('./tmdbService');
+const tvmazeService = require('./tvmazeService');
 const fs = require('fs');
 const path = require('path');
 const { getNamingConfig, sanitizeTitle, formatSeriesFolder } = require('./mediaManagementService');
@@ -338,6 +339,10 @@ const addShow = async (tmdbId, rootFolderPath = null, monitorLevel = 'all', moni
           `).run(tmdbId, internalShowId, tmdbId);
         } catch { /* ignore */ }
       }
+
+      await tvmazeService.syncShowEpisodes(internalShowId).catch((err) => {
+        console.warn('[TVMaze] Show add sync skipped:', err.message);
+      });
 
       // Clear the syncing flag and broadcast completion so UI can refresh episode list
       db.prepare("UPDATE shows SET episodes_syncing = 0 WHERE id = ?").run(internalShowId);

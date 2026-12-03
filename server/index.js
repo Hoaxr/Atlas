@@ -236,19 +236,35 @@ if (process.env.NODE_ENV !== 'test') {
       const tmdbService = require('./services/tmdbService');
       const { runWithConcurrency } = require('./utils/concurrency');
       const missingShows = db.prepare("SELECT id, tmdb_id FROM shows WHERE (network IS NULL OR origin_country IS NULL) AND tmdb_id IS NOT NULL").all();
-      if (!missingShows || missingShows.length === 0) return;
+      if (missingShows && missingShows.length > 0) {
+        const updateStmt = db.prepare("UPDATE shows SET network = ?, origin_country = ? WHERE id = ?");
+        await runWithConcurrency(missingShows, 3, async (s) => {
+          try {
+            const details = await tmdbService.getShowById(s.tmdb_id);
+            if (details) {
+              const network = details.networks?.map(n => n.name).join(', ') || '';
+              const originCountry = (details.origin_country || []).join(', ');
+              updateStmt.run(network, originCountry, s.id);
+            }
+          } catch { /* ignore individual fetch errors */ }
+        });
+      }
 
-      const updateStmt = db.prepare("UPDATE shows SET network = ?, origin_country = ? WHERE id = ?");
-      await runWithConcurrency(missingShows, 3, async (s) => {
+      const tvmazeService = require('./services/tvmazeService');
+      const tvmazeBackfillShows = db.prepare(`
+        SELECT DISTINCT s.id, s.title, s.year, s.tvmaze_id
+        FROM shows s
+        WHERE s.tvmaze_id IS NULL
+           OR EXISTS (
+             SELECT 1 FROM episodes e
+             WHERE e.show_id = s.id AND e.air_date IS NOT NULL AND e.airstamp IS NULL
+           )
+      `).all();
+      for (const s of tvmazeBackfillShows) {
         try {
-          const details = await tmdbService.getShowById(s.tmdb_id);
-          if (details) {
-            const network = details.networks?.map(n => n.name).join(', ') || '';
-            const originCountry = (details.origin_country || []).join(', ');
-            updateStmt.run(network, originCountry, s.id);
-          }
-        } catch { /* ignore individual fetch errors */ }
-      });
+          await tvmazeService.syncShowEpisodes(s.id, s);
+        } catch { /* ignore individual TVMaze fetch errors */ }
+      }
     } catch { /* ignore */ }
   }, 4000);
   backfillTimer.unref?.();

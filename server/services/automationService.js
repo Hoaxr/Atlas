@@ -18,7 +18,7 @@ const { calculateNextSearchAt, calculatePriority } = require('./schedulerLogic')
 const { parseResolution, isCutoffMet } = require('../utils/mediaParsing');
 
 const DEFAULT_SCHEDULES = {
-  search_cycle:           '0 * * * *',
+  search_cycle:           '*/30 * * * *',
   refresh_metadata:       '0 3 * * *',  // Daily at 3 AM
   simkl_watched_sync:     '0 */6 * * *',
   missing_files_check:    '0 * * * *',  // Hourly fast check for deleted files
@@ -196,7 +196,10 @@ const runSearchCycle = async () => {
         AND e.monitored = 1
         AND s.monitored = 1
         AND (e.next_search_at IS NULL OR e.next_search_at <= datetime('now'))
-        AND (e.air_date IS NOT NULL AND date(${getAirDateShiftSql('e.air_date')}) <= ${getAiredCutoffSql()})
+        AND (
+          (e.airstamp IS NOT NULL AND datetime(e.airstamp, '+30 minutes') <= datetime('now'))
+          OR (e.airstamp IS NULL AND e.air_date IS NOT NULL AND date(${getAirDateShiftSql('e.air_date')}) <= ${getAiredCutoffSql()})
+        )
     `).all();
 
     monitoredEpisodes.forEach(e => {
@@ -1116,9 +1119,11 @@ const runReleaseMonitoring = async () => {
     WHERE (status IN ('monitored', 'missing'))
       AND monitored = 1
       AND EXISTS (SELECT 1 FROM shows s WHERE s.id = episodes.show_id AND s.monitored = 1)
-      AND air_date IS NOT NULL 
-      AND air_date <= ${getAiredCutoffSql()}
-      AND (last_searched_at IS NULL OR last_searched_at < datetime(air_date))
+      AND (
+        (airstamp IS NOT NULL AND datetime(airstamp, '+30 minutes') <= datetime('now'))
+        OR (airstamp IS NULL AND air_date IS NOT NULL AND air_date <= ${getAiredCutoffSql()})
+      )
+      AND (last_searched_at IS NULL OR last_searched_at < COALESCE(datetime(airstamp), datetime(air_date)))
   `).run();
 
   console.log(`[Automation] Release Monitoring complete. Scheduled search for ${moviesRes.changes} movies and ${episodesRes.changes} episodes.`);

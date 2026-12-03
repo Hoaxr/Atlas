@@ -1889,6 +1889,19 @@ const MIGRATIONS = [
         CREATE INDEX IF NOT EXISTS idx_book_files_author_id ON book_files(author_id);
       `);
     }
+  },
+  {
+    id: 62,
+    name: 'add_tvmaze_id_and_episode_airstamp',
+    run: (db) => {
+      if (!hasColumn('shows', 'tvmaze_id')) {
+        try { db.exec('ALTER TABLE shows ADD COLUMN tvmaze_id INTEGER DEFAULT NULL;'); } catch { /* ignore */ }
+      }
+      if (!hasColumn('episodes', 'airstamp')) {
+        try { db.exec('ALTER TABLE episodes ADD COLUMN airstamp TEXT DEFAULT NULL;'); } catch { /* ignore */ }
+      }
+      try { db.exec('CREATE INDEX IF NOT EXISTS idx_shows_tvmaze_id ON shows(tvmaze_id);'); } catch { /* ignore */ }
+    }
   }
 ];
 

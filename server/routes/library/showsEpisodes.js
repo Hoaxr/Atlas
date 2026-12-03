@@ -356,6 +356,10 @@ const refreshShowData = async (id) => {
         if (removedCount > 0) {
           console.log(`[ShowRefresh] Removed ${removedCount} stale episode(s) from "${show.title}"`);
         }
+
+        await require('../../services/tvmazeService').syncShowEpisodes(show.id).catch((err) => {
+          console.warn('[TVMaze] Show refresh sync skipped:', err.message);
+        });
       }
     } catch (e) {
       console.error('TMDB refresh failed for show:', e.message);

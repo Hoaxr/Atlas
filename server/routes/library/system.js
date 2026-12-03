@@ -661,9 +661,15 @@ router.post('/scan/retry-paths', async (req, res, next) => {
 
 router.get('/calendar', async (req, res, next) => {
   try {
-    const { getAirDateShiftSql } = require('../../utils/airDate');
+    const {
+      getAirDateShiftSql,
+      formatAirstampToLocalDate,
+      formatAirstampToLocalTime,
+      getUserTimezone
+    } = require('../../utils/airDate');
     const shiftSql = getAirDateShiftSql('e.air_date');
     const shiftSqlM = 'm.release_date';
+    const tz = getUserTimezone();
 
     const upcoming = db.prepare(`
       SELECT 
@@ -671,6 +677,7 @@ router.get('/calendar', async (req, res, next) => {
         e.season_number, 
         e.episode_number, 
         ${shiftSql} AS date,
+        e.airstamp,
         e.overview, 
         s.title as show_title, 
         s.id as show_id, 
@@ -691,6 +698,7 @@ router.get('/calendar', async (req, res, next) => {
         NULL as season_number,
         NULL as episode_number,
         ${shiftSqlM} AS date,
+        NULL as airstamp,
         m.overview,
         NULL as show_title,
         m.id as show_id,
@@ -711,7 +719,17 @@ router.get('/calendar', async (req, res, next) => {
       if (dateStr && typeof dateStr === 'string' && dateStr.includes('T')) {
         dateStr = dateStr.split('T')[0];
       }
-      return { ...item, date: dateStr };
+      let airTime = null;
+      if (item.airstamp) {
+        const localDate = formatAirstampToLocalDate(item.airstamp, tz);
+        if (localDate) dateStr = localDate;
+        airTime = formatAirstampToLocalTime(item.airstamp, tz);
+      }
+      return { ...item, date: dateStr, air_time: airTime };
+    }).sort((a, b) => {
+      const dateCmp = String(a.date || '').localeCompare(String(b.date || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(a.air_time || '').localeCompare(String(b.air_time || ''));
     });
 
     res.json({ status: 'success', data: formatted });

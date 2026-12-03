@@ -1,0 +1,234 @@
+const db = require('../config/database');
+
+const BASE_URL = 'https://api.tvmaze.com';
+const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const MIN_REQUEST_INTERVAL_MS = 200; // Polite rate limiting (~5 req/s, well under TVMaze 20 req/10s)
+
+const episodeCache = new Map(); // tvmazeId -> { data, fetchedAt }
+let lastRequestAt = 0;
+let rateLimitChain = Promise.resolve();
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Normalize an ISO-8601 airstamp to canonical UTC ISO string.
+ * @param {string|null|undefined} airstamp
+ * @returns {string|null}
+ */
+function normalizeAirstamp(airstamp) {
+  if (!airstamp) return null;
+  const ms = Date.parse(airstamp);
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms).toISOString();
+}
+
+/**
+ * Perform a polite, rate-limited GET request to TVMaze with 429 retry.
+ * @param {string} pathAndQuery
+ * @param {number} [attempt=0]
+ * @returns {Promise<any|null>}
+ */
+async function fetchTvMazeJson(pathAndQuery, attempt = 0) {
+  // Serialize request pacing so concurrent callers respect TVMaze rate limits
+  const waitPromise = rateLimitChain.then(async () => {
+    const elapsed = Date.now() - lastRequestAt;
+    if (elapsed < MIN_REQUEST_INTERVAL_MS) {
+      await sleep(MIN_REQUEST_INTERVAL_MS - elapsed);
+    }
+    lastRequestAt = Date.now();
+  });
+  rateLimitChain = waitPromise.catch(() => {});
+  await waitPromise;
+
+  const url = `${BASE_URL}${pathAndQuery}`;
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (res.status === 404) {
+    return null;
+  }
+
+  if (res.status === 429 && attempt < 3) {
+    const retryAfter = Number(res.headers.get('retry-after')) || 0;
+    const backoffMs = Math.max(retryAfter * 1000, 1000 * (attempt + 1));
+    await sleep(backoffMs);
+    return fetchTvMazeJson(pathAndQuery, attempt + 1);
+  }
+
+  if (!res.ok) {
+    throw new Error(`TVMaze HTTP ${res.status} for ${pathAndQuery}`);
+  }
+
+  return res.json();
+}
+
+function extractYear(dateStr) {
+  if (!dateStr) return null;
+  const match = String(dateStr).match(/^(\d{4})/);
+  return match ? Number(match[1]) : null;
+}
+
+/**
+ * Resolve a TVMaze show record using IMDb, TVDB, or title/year fallback.
+ * @param {{ imdb_id?: string|null, tvdb_id?: number|string|null, title?: string|null, year?: number|string|null }} meta
+ * @returns {Promise<object|null>}
+ */
+async function resolveShow(meta = {}) {
+  const { imdb_id, tvdb_id, title, year } = meta || {};
+
+  if (imdb_id) {
+    try {
+      const show = await fetchTvMazeJson(`/lookup/shows?imdb=${encodeURIComponent(imdb_id)}`);
+      if (show && show.id) return show;
+    } catch {
+      // Fall through to next identifier
+    }
+  }
+
+  if (tvdb_id) {
+    try {
+      const show = await fetchTvMazeJson(`/lookup/shows?thetvdb=${encodeURIComponent(tvdb_id)}`);
+      if (show && show.id) return show;
+    } catch {
+      // Fall through to title search
+    }
+  }
+
+  if (!title) return null;
+
+  const targetYear = year ? Number(year) : null;
+  const normalizedTitle = String(title).trim().toLowerCase();
+
+  try {
+    const results = await fetchTvMazeJson(`/search/shows?q=${encodeURIComponent(title)}`);
+    if (!Array.isArray(results) || results.length === 0) return null;
+
+    let best = null;
+    let bestScore = -1;
+
+    for (const item of results) {
+      const show = item?.show;
+      if (!show || !show.id) continue;
+
+      let score = item.score || 0;
+      const showTitle = String(show.name || '').trim().toLowerCase();
+      if (showTitle === normalizedTitle) score += 100;
+
+      if (targetYear) {
+        const premieredYear = extractYear(show.premiered);
+        if (premieredYear === targetYear) {
+          score += 50;
+        } else if (premieredYear && Math.abs(premieredYear - targetYear) <= 1) {
+          score += 20;
+        } else if (premieredYear && Math.abs(premieredYear - targetYear) > 2) {
+          score -= 50;
+        }
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = show;
+      }
+    }
+
+    return best;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch all episodes (including specials) for a TVMaze show ID with a 1-hour memory cache.
+ * @param {number} tvmazeId
+ * @returns {Promise<Array<object>>}
+ */
+async function getShowEpisodes(tvmazeId) {
+  if (!tvmazeId) return [];
+
+  const cached = episodeCache.get(tvmazeId);
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    return cached.data;
+  }
+
+  const data = await fetchTvMazeJson(`/shows/${encodeURIComponent(tvmazeId)}/episodes?specials=1`);
+  const episodes = Array.isArray(data) ? data : [];
+  episodeCache.set(tvmazeId, { data: episodes, fetchedAt: Date.now() });
+  return episodes;
+}
+
+/**
+ * Clear in-memory TVMaze episode cache (useful for tests or forced refreshes).
+ * @param {number} [tvmazeId]
+ */
+function clearCache(tvmazeId) {
+  if (tvmazeId !== undefined) {
+    episodeCache.delete(tvmazeId);
+  } else {
+    episodeCache.clear();
+  }
+}
+
+/**
+ * Resolve (if needed) and sync episode airstamps from TVMaze into the local database.
+ * @param {number} showId
+ * @param {{ imdb_id?: string|null, tvdb_id?: number|string|null, title?: string|null, first_air_date?: string|null, tvmaze_id?: number|null }} [showMeta]
+ * @returns {Promise<{ tvmazeId: number|null, updated: number }>}
+ */
+async function syncShowEpisodes(showId, showMeta = null) {
+  if (!showId) return { tvmazeId: null, updated: 0 };
+
+  const row = showMeta || db.prepare(
+    'SELECT id, title, year, tvmaze_id FROM shows WHERE id = ?'
+  ).get(showId);
+
+  if (!row) return { tvmazeId: null, updated: 0 };
+
+  let tvmazeId = row.tvmaze_id || null;
+  if (!tvmazeId) {
+    const resolved = await resolveShow({
+      imdb_id: row.imdb_id,
+      tvdb_id: row.tvdb_id,
+      title: row.title,
+      year: row.year || extractYear(row.first_air_date),
+    });
+    if (!resolved || !resolved.id) {
+      return { tvmazeId: null, updated: 0 };
+    }
+    tvmazeId = resolved.id;
+    db.prepare('UPDATE shows SET tvmaze_id = ? WHERE id = ?').run(tvmazeId, showId);
+  }
+
+  const episodes = await getShowEpisodes(tvmazeId);
+  if (!episodes.length) {
+    return { tvmazeId, updated: 0 };
+  }
+
+  const updateStmt = db.prepare(`
+    UPDATE episodes
+    SET airstamp = ?
+    WHERE show_id = ? AND season_number = ? AND episode_number = ?
+  `);
+
+  let updated = 0;
+  for (const ep of episodes) {
+    if (ep.season == null || ep.number == null) continue;
+    const normalized = normalizeAirstamp(ep.airstamp);
+    if (!normalized) continue;
+    const info = updateStmt.run(normalized, showId, ep.season, ep.number);
+    updated += info.changes || 0;
+  }
+
+  return { tvmazeId, updated };
+}
+
+module.exports = {
+  resolveShow,
+  getShowEpisodes,
+  syncShowEpisodes,
+  normalizeAirstamp,
+  clearCache,
+};

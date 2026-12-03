@@ -168,6 +168,42 @@ const getAiredCutoffSql = () => {
   return "date('now', 'localtime')";
 };
 
+/**
+ * Format an ISO-8601 airstamp into a YYYY-MM-DD date string in the user's timezone.
+ * @param {string|null|undefined} airstamp
+ * @param {string} [tz]
+ * @returns {string|null}
+ */
+const formatAirstampToLocalDate = (airstamp, tz = getUserTimezone()) => {
+  if (!airstamp) return null;
+  const d = new Date(airstamp);
+  if (Number.isNaN(d.getTime())) return null;
+  const opts = { year: 'numeric', month: '2-digit', day: '2-digit' };
+  try {
+    return new Intl.DateTimeFormat('en-CA', tz ? { ...opts, timeZone: tz } : opts).format(d);
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', opts).format(d);
+  }
+};
+
+/**
+ * Format an ISO-8601 airstamp into an HH:mm (24h) time string in the user's timezone.
+ * @param {string|null|undefined} airstamp
+ * @param {string} [tz]
+ * @returns {string|null}
+ */
+const formatAirstampToLocalTime = (airstamp, tz = getUserTimezone()) => {
+  if (!airstamp) return null;
+  const d = new Date(airstamp);
+  if (Number.isNaN(d.getTime())) return null;
+  const opts = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
+  try {
+    return new Intl.DateTimeFormat('en-GB', tz ? { ...opts, timeZone: tz } : opts).format(d);
+  } catch {
+    return new Intl.DateTimeFormat('en-GB', opts).format(d);
+  }
+};
+
 module.exports = {
   localizeAirDate,
   getUserTimezone,
@@ -175,5 +211,7 @@ module.exports = {
   getAiredCutoffSql,
   getAirDateShiftDays,
   isSameDayRelease,
-  getAirDateShiftSql
+  getAirDateShiftSql,
+  formatAirstampToLocalDate,
+  formatAirstampToLocalTime
 };

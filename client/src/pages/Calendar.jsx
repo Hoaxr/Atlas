@@ -379,7 +379,7 @@ export default function Calendar() {
                                     ? 'bg-[#101e31] hover:bg-[#16273f] border-[#1c2d46] hover:border-emerald-500/50'
                                     : 'bg-[#101e31] hover:bg-[#16273f] border-[#1c2d46] hover:border-slate-500/60'
                                 }`}
-                                title={isMovie ? `${item.title}${isDownloaded ? ' (Downloaded)' : ''}` : `${item.show_title}${epCode ? ` — ${epCode}` : ''}${item.title ? `: ${item.title}` : ''}${isDownloaded ? ' (Downloaded)' : ''}`}
+                                title={isMovie ? `${item.title}${isDownloaded ? ' (Downloaded)' : ''}` : `${item.show_title}${epCode ? ` — ${epCode}` : ''}${item.air_time ? ` (${item.air_time})` : ''}${item.title ? `: ${item.title}` : ''}${isDownloaded ? ' (Downloaded)' : ''}`}
                               >
                                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 group-hover/item:scale-125 transition-transform ${
                                   isDownloaded ? 'bg-emerald-400' : isMovie ? 'bg-purple-400' : 'bg-cyan-400'
@@ -387,6 +387,11 @@ export default function Calendar() {
                                 <span className="text-[11px] font-medium text-slate-200 group-hover/item:text-white truncate flex-1 min-w-0">
                                   {showTitle}
                                 </span>
+                                {!isMovie && item.air_time && (
+                                  <span className="text-[9px] font-mono text-cyan-300/80 shrink-0">
+                                    {item.air_time}
+                                  </span>
+                                )}
                                 {epCode && (
                                   <span className="text-[9px] font-mono text-slate-400 shrink-0">
                                     {epCode}
@@ -501,7 +506,12 @@ export default function Calendar() {
                                 <p className="text-sm font-bold text-slate-100 truncate group-hover/item:text-cyan-300 transition-colors">{item.title}</p>
                                 <p className="text-xs text-slate-400 mt-0.5">Movie Release</p>
                               </div>
-                              {isDownloaded ? (
+                              {item.air_time && (
+                              <span className="text-[11px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20 shrink-0">
+                                {item.air_time}
+                              </span>
+                            )}
+                            {isDownloaded ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
                                   <CheckCircle2 className="w-3 h-3" />
                                   Downloaded
@@ -533,6 +543,11 @@ export default function Calendar() {
                                   : (item.title || 'New Episode')}
                               </p>
                             </div>
+                            {item.air_time && (
+                              <span className="text-[11px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20 shrink-0">
+                                {item.air_time}
+                              </span>
+                            )}
                             {isDownloaded ? (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
                                 <CheckCircle2 className="w-3 h-3" />
