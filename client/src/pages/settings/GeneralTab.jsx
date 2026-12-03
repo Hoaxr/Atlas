@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck, LayoutGrid } from 'lucide-react';
+import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck, LayoutGrid, PanelLeft } from 'lucide-react';
 import api from '../../lib/api';
 import CustomSelect from '../../components/shared/CustomSelect';
 import ToggleRow from '../../components/shared/ToggleRow';
@@ -34,6 +34,21 @@ const LANDING_PAGE_OPTIONS = [
   { value: '/music', label: 'Music' },
   { value: '/discover', label: 'Discover' },
   { value: '/downloads', label: 'Activity / Downloads' }
+];
+
+const TOGGLEABLE_MENU_ITEMS = [
+  { path: '/tracker', label: 'Tracker', group: 'Media Hub' },
+  { path: '/discover', label: 'Discover', group: 'Media Hub' },
+  { path: '/movies', label: 'Movies', group: 'Media Hub' },
+  { path: '/shows', label: 'Shows', group: 'Media Hub' },
+  { path: '/music', label: 'Music', group: 'Media Hub' },
+  { path: '/books', label: 'Books', group: 'Media Hub' },
+  { path: '/calendar', label: 'Calendar', group: 'Media Hub' },
+  { path: '/stats', label: 'Statistics', group: 'Media Hub' },
+  { path: '/downloads', label: 'Downloads', group: 'Operations' },
+  { path: '/requests', label: 'Requests', group: 'Operations' },
+  { path: '/tasks', label: 'Tasks', group: 'Operations' },
+  { path: '/watcher', label: 'Watchers', group: 'Operations' },
 ];
 
 export default function GeneralTab({ settings, setSettings, onNavigateTab }) {
@@ -203,6 +218,39 @@ export default function GeneralTab({ settings, setSettings, onNavigateTab }) {
             title="Auto-Approve User Requests"
             description="Automatically approve media requests submitted by users and add them to your library."
           />
+        </div>
+      </SettingsSection>
+
+      {/* Menu Visibility */}
+      <SettingsSection>
+        <SettingsHeader
+          title="Menu Visibility"
+          icon={PanelLeft}
+          description="Show or hide navigation items in the sidebar. Settings always remains accessible."
+        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {TOGGLEABLE_MENU_ITEMS.map((item) => {
+            const disabledList = Array.isArray(settings.disabledMenuItems) ? settings.disabledMenuItems : [];
+            const isVisible = !disabledList.includes(item.path);
+            return (
+              <ToggleRow
+                key={item.path}
+                checked={isVisible}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  setSettings((prev) => {
+                    const current = Array.isArray(prev.disabledMenuItems) ? prev.disabledMenuItems : [];
+                    const next = enabled
+                      ? current.filter((p) => p !== item.path)
+                      : Array.from(new Set([...current, item.path]));
+                    return { ...prev, disabledMenuItems: next };
+                  });
+                }}
+                title={item.label}
+                description={item.group}
+              />
+            );
+          })}
         </div>
       </SettingsSection>
 

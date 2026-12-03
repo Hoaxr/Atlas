@@ -47,6 +47,10 @@ router.get('/', (req, res, next) => {
     const seasonFolderFormat = getSetting('seasonFolderFormat') || 'Season {Season Number}';
     const seriesFolderFormat = getSetting('seriesFolderFormat') || '{Show Title}';
     
+    let disabledMenuItems = [];
+    try { disabledMenuItems = JSON.parse(getSetting('disabledMenuItems') || '[]'); } catch { /* ignore */ }
+    if (!Array.isArray(disabledMenuItems)) disabledMenuItems = [];
+
     // Download Client Preferences
     const removeCompletedDownloads = getSetting('removeCompletedDownloads') === 'true'; // default false
     const deleteTorrentFiles = getSetting('deleteTorrentFiles') === 'true'; // default false
@@ -149,7 +153,8 @@ router.get('/', (req, res, next) => {
         autoDeleteWatchedEnabled: getSetting('autoDeleteWatchedEnabled') === 'true',
         autoDeleteWatchedDays: getSetting('autoDeleteWatchedDays') || '',
         autoWatchUser: isAdmin ? (getSetting('autoWatchUser') || '') : '',
-        autoApproveRequests: getSetting('autoApproveRequests') === 'true'
+        autoApproveRequests: getSetting('autoApproveRequests') === 'true',
+        disabledMenuItems: disabledMenuItems.filter((p) => typeof p === 'string' && p !== '/settings')
       }
     });
   } catch (e) {
@@ -232,6 +237,7 @@ const SETTING_SCHEMA = {
   timezone:                 { type: 'string' },
   blockPrivateTorrentHosts: { type: 'boolean' },
   autoApproveRequests:      { type: 'boolean' },
+  disabledMenuItems:        { type: 'json' },
 };
 
 const isMasked = (val) => typeof val === 'string' && (/^\*+$/.test(val) || val.startsWith('***'));

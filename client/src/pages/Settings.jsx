@@ -161,7 +161,8 @@ export default function Settings() {
     notifyOnHealthIssue: false,
     notifyOnTaskRun: false,
     notifyOnFailedLogin: false,
-    autoApproveRequests: false
+    autoApproveRequests: false,
+    disabledMenuItems: []
   });
   const [paths, setPaths] = useState([]);
   const [indexers, setIndexers] = useState([]);
@@ -386,6 +387,7 @@ export default function Settings() {
           hideCompletedDownloads: res.data.data.hideCompletedDownloads ?? true,
           downloadPathMapping: Array.isArray(res.data.data.downloadPathMapping) ? res.data.data.downloadPathMapping : ['', ''],
           defaultQualityProfileId: res.data.data.defaultQualityProfileId || null,
+          disabledMenuItems: Array.isArray(res.data.data.disabledMenuItems) ? res.data.data.disabledMenuItems : [],
           plexUrl: res.data.data.plexUrl || '',
           plexToken: res.data.data.plexToken || '',
           jellyfinUrl: res.data.data.jellyfinUrl || '',

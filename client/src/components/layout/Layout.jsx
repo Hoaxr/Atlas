@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, BookOpen, ChevronLeft, X } from 'lucide-react';
 import bdekkerLogo from '../../assets/bdekker-logo.png';
@@ -15,6 +15,7 @@ import ShortcutsModal from '../shared/ShortcutsModal';
 import SubtitleJobBanner from '../subtitles/SubtitleJobBanner';
 import MusicPlayerBar from '../music/MusicPlayerBar';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
+import { useSettings } from '../../lib/useSettings';
 
 const navSections = [
   {
@@ -51,6 +52,17 @@ export default function Layout() {
   const { onEvent } = useWebSocket(); // Connect to real-time event stream
   const navigate = useNavigate();
   const location = useLocation();
+  const { disabledMenuItems } = useSettings();
+
+  const visibleNavSections = useMemo(() => {
+    const disabled = new Set(disabledMenuItems || []);
+    return navSections
+      .map((section) => ({
+        ...section,
+        items: section.items.filter((item) => item.path === '/settings' || !disabled.has(item.path)),
+      }))
+      .filter((section) => section.items.length > 0);
+  }, [disabledMenuItems]);
 
   // Close mobile sidebar automatically on navigation
   useEffect(() => {
@@ -533,7 +545,7 @@ export default function Layout() {
               onScroll={updateScrollState}
               className="flex-1 px-3 py-3 space-y-4 overflow-y-auto hide-scrollbar"
             >
-              {navSections.map((section) => (
+              {visibleNavSections.map((section) => (
                 <div key={section.title} className="space-y-1">
                   <div className="px-3 mb-1.5">
                     <h3 className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
