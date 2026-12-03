@@ -450,14 +450,14 @@ const getRecentShows = async () => {
   });
 };
 
-const getRecommendations = async (type, libraryIds) => {
+const getRecommendations = async (type, libraryIds, excludeIds = []) => {
   if (!libraryIds || libraryIds.length === 0) return [];
-  // Pick up to 3 random IDs to seed recommendations
+  // Pick up to 6 random IDs to seed recommendations so filtering watched/library items leaves plenty of results
   const shuffled = [...libraryIds].sort(() => 0.5 - Math.random());
-  const seedIds = shuffled.slice(0, 3);
+  const seedIds = shuffled.slice(0, 6);
   
   const results = [];
-  const seenIds = new Set(libraryIds); // Don't recommend what they already have
+  const seenIds = new Set([...libraryIds, ...excludeIds].map(Number));
 
   await Promise.all(seedIds.map(async (id) => {
     try {
@@ -469,10 +469,10 @@ const getRecommendations = async (type, libraryIds) => {
       });
       const items = data.results || [];
       for (const item of items) {
-        if (!seenIds.has(item.id)) {
+        if (!seenIds.has(Number(item.id))) {
           item.media_type = type;
           results.push(item);
-          seenIds.add(item.id);
+          seenIds.add(Number(item.id));
         }
       }
     } catch (e) {
@@ -480,13 +480,13 @@ const getRecommendations = async (type, libraryIds) => {
     }
   }));
 
-  // Sort by popularity and return top 20
+  // Sort by popularity and return top 30
   results.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
-  return results.slice(0, 20);
+  return results.slice(0, 30);
 };
 
-const getRecommendationsForMovies = (libraryIds) => getRecommendations('movie', libraryIds);
-const getRecommendationsForShows = (libraryIds) => getRecommendations('tv', libraryIds);
+const getRecommendationsForMovies = (libraryIds, excludeIds) => getRecommendations('movie', libraryIds, excludeIds);
+const getRecommendationsForShows = (libraryIds, excludeIds) => getRecommendations('tv', libraryIds, excludeIds);
 
 const getPersonById = async (personId) => {
   try {

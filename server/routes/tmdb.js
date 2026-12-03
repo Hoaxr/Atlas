@@ -144,20 +144,22 @@ router.get('/recommended/:type', async (req, res, next) => {
       const movies = db.prepare('SELECT tmdb_id FROM movies').all();
       libraryIds = movies.map(m => m.tmdb_id);
     }
-    let results = type === 'shows' ? await tmdbService.getRecommendationsForShows(libraryIds) : await tmdbService.getRecommendationsForMovies(libraryIds);
-
-    // Exclude already-watched items by checking watched_tmdb table
+    // Exclude already-watched items by checking watched_tmdb table before slicing
+    let watchedIds = [];
     const simklSync = db.prepare("SELECT value FROM settings WHERE key = 'simklWatchedSync'").get();
     if (simklSync && simklSync.value === 'true') {
       try {
         const itemType = type === 'shows' ? 'show' : 'movie';
         const rows = db.prepare('SELECT tmdb_id FROM watched_tmdb WHERE type = ?').all(itemType);
-        const watchedSet = new Set(rows.map(r => Number(r.tmdb_id)));
-        results = results.filter(item => !watchedSet.has(Number(item.id)));
+        watchedIds = rows.map(r => Number(r.tmdb_id));
       } catch (err) {
         console.error('[Recommendations] Failed to check watched status:', err.message);
       }
     }
+
+    const results = type === 'shows'
+      ? await tmdbService.getRecommendationsForShows(libraryIds, watchedIds)
+      : await tmdbService.getRecommendationsForMovies(libraryIds, watchedIds);
 
     res.json({ status: 'success', data: results });
   } catch (e) {
