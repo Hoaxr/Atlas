@@ -29,7 +29,6 @@ test('AirDate Timezone & Smart Network-Aware Release Date Localization', async (
     // Streaming platforms (release morning in Europe)
     assert.strictEqual(isSameDayRelease('Paramount+', 'US'), true);
     assert.strictEqual(isSameDayRelease('Netflix', 'US'), true);
-    assert.strictEqual(isSameDayRelease('Apple TV+', 'US'), true);
     assert.strictEqual(isSameDayRelease('Amazon Prime Video', 'US'), true);
     assert.strictEqual(isSameDayRelease('Disney+', 'US'), true);
     assert.strictEqual(isSameDayRelease('Hulu, FX', 'US'), true);
@@ -39,7 +38,8 @@ test('AirDate Timezone & Smart Network-Aware Release Date Localization', async (
     assert.strictEqual(isSameDayRelease('Paramount+', 'GB, US'), true); // MobLand
     assert.strictEqual(isSameDayRelease('NPO 1', 'NL'), true);
 
-    // US evening broadcast networks (air 8-10 PM ET = 2-4 AM next day in Europe)
+    // US evening broadcast & Apple TV+ (9 PM ET = early next morning in Europe)
+    assert.strictEqual(isSameDayRelease('Apple TV+', 'US'), false);
     assert.strictEqual(isSameDayRelease('HBO', 'US'), false);
     assert.strictEqual(isSameDayRelease('CBS', 'US'), false);
     assert.strictEqual(isSameDayRelease('NBC', 'US'), false);

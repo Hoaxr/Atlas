@@ -69,7 +69,8 @@ const getAirDateShiftDays = () => {
 const STREAMING_NETWORKS = [
   'netflix',
   'paramount+',
-  'apple tv',
+  // Note: Apple TV+ drops at 9 PM ET / 6 PM PT on the TMDB date (= 3 AM next day in Europe),
+  // so US Apple TV+ shows intentionally shift +1 day like US evening broadcasts.
   'amazon',
   'prime video',
   'disney+',
