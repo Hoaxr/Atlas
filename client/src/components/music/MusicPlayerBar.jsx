@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Shuffle,
-  Repeat, Repeat1, ListMusic, Menu, Monitor, X, Disc, Trash2
+  Repeat, Repeat1, ListMusic, Menu, X, Disc, Trash2
 } from 'lucide-react';
 import { useAudioPlayer, useAudioProgress } from '../../context/AudioPlayerContext';
 import { albumCoverUrl } from '../../lib/posterUrl';
@@ -341,16 +341,8 @@ export default function MusicPlayerBar() {
             </div>
           </div>
 
-          {/* Right: Devices, Volume & Queue */}
+          {/* Right: Volume & Queue */}
           <div className="flex items-center gap-3 sm:gap-4 justify-end w-1/4 sm:w-1/3">
-            {/* Devices / Cast Icon */}
-            <button
-              className="text-slate-400 hover:text-white transition-colors"
-              title="Devices"
-            >
-              <Monitor className="w-4 h-4" />
-            </button>
-
             {/* Volume Control */}
             <div className="flex items-center gap-2">
               <button
