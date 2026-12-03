@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { albumCoverUrl } from '../../lib/posterUrl';
+import { getPosterCardScale } from '../../lib/posterSize';
 
 export default function AlbumCard({
   album,
@@ -14,8 +15,10 @@ export default function AlbumCard({
   isSelected = false,
   onToggleSelect,
   onManualSearch,
-  onClick
+  onClick,
+  cardScale: cardScaleProp
 }) {
+  const cardScale = cardScaleProp || getPosterCardScale();
   const navigate = useNavigate();
   const { playAlbum, currentTrack, isPlaying, togglePlay } = useAudioPlayer();
   const [imgFailed, setImgFailed] = useState(false);
@@ -102,7 +105,10 @@ export default function AlbumCard({
         ) : null}
 
         {/* Status Indicator (Top-Left) */}
-        <div className="absolute top-2 left-2 z-20">
+        <div
+          style={{ top: `${cardScale.cornerOffset}px`, left: `${cardScale.cornerOffset}px` }}
+          className="absolute z-20"
+        >
           {selectMode ? (
             <button
               type="button"
@@ -110,38 +116,52 @@ export default function AlbumCard({
                 e.stopPropagation();
                 onToggleSelect && onToggleSelect(album.id);
               }}
-              className="w-7 h-7 rounded-lg bg-slate-900/90 backdrop-blur border border-white/20 shadow-lg flex items-center justify-center hover:border-cyan-400/60 transition-colors"
+              style={{ width: `${cardScale.badgeSize}px`, height: `${cardScale.badgeSize}px` }}
+              className="rounded-lg bg-slate-900/90 backdrop-blur border border-white/20 shadow-lg flex items-center justify-center hover:border-cyan-400/60 transition-colors"
               aria-label={isSelected ? `Deselect ${album.title}` : `Select ${album.title}`}
             >
               {isSelected ? (
-                <CheckSquare className="w-4 h-4 text-cyan-400" />
+                <CheckSquare style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className="text-cyan-400" />
               ) : (
-                <Square className="w-4 h-4 text-slate-300" />
+                <Square style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className="text-slate-300" />
               )}
             </button>
           ) : isComplete ? (
             <div
               title="Downloaded"
-              className="w-7 h-7 rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 flex items-center justify-center shadow-lg"
+              style={{ width: `${cardScale.badgeSize}px`, height: `${cardScale.badgeSize}px` }}
+              className="rounded-full bg-slate-900/80 backdrop-blur border border-emerald-500/30 flex items-center justify-center shadow-lg"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 fill-emerald-400/20" />
+              <CheckCircle2 style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className="text-emerald-400 fill-emerald-400/20" />
             </div>
           ) : (
             <div
               title={isPartial ? `Partial (${downloadedTracks}/${totalTracks} tracks)` : 'Missing'}
-              className={`w-7 h-7 rounded-full bg-slate-900/80 backdrop-blur border flex items-center justify-center shadow-lg ${
+              style={{ width: `${cardScale.badgeSize}px`, height: `${cardScale.badgeSize}px` }}
+              className={`rounded-full bg-slate-900/80 backdrop-blur border flex items-center justify-center shadow-lg ${
                 isPartial ? 'border-amber-500/30' : 'border-rose-500/30'
               }`}
             >
-              <AlertCircle className={`w-4 h-4 ${isPartial ? 'text-amber-400' : 'text-rose-400'}`} />
+              <AlertCircle style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className={isPartial ? 'text-amber-400' : 'text-rose-400'} />
             </div>
           )}
         </div>
 
         {/* Format Badge (Top-Right) */}
         {formatLabel && (
-          <div className="absolute top-2 right-2 z-20 pointer-events-none">
-            <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-900/80 backdrop-blur text-slate-200 border border-white/15 shadow-lg">
+          <div
+            style={{ top: `${cardScale.cornerOffset}px`, right: `${cardScale.cornerOffset}px` }}
+            className="absolute z-20 pointer-events-none"
+          >
+            <span
+              style={{
+                height: `${cardScale.seasonHeight}px`,
+                paddingLeft: `${cardScale.seasonPaddingX}px`,
+                paddingRight: `${cardScale.seasonPaddingX}px`,
+                fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
+              }}
+              className="inline-flex items-center rounded-lg font-bold uppercase tracking-wider bg-slate-900/80 backdrop-blur text-slate-200 border border-white/15 shadow-lg leading-none"
+            >
               {formatLabel}
               {album.file_format && album.file_bitdepth ? ` ${album.file_bitdepth}b` : ''}
             </span>
@@ -149,20 +169,24 @@ export default function AlbumCard({
         )}
 
         {/* Hover Overlay with Action Buttons */}
-        <div className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-2.5 z-30">
+        <div
+          style={{ gap: `${cardScale.dockGap}px` }}
+          className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center z-30"
+        >
           {isDownloaded && (
             <button
               type="button"
               onClick={handlePlayClick}
-              className={`w-11 h-11 rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-transform duration-200 hover:scale-110 active:scale-95 ${
+              style={{ width: `${cardScale.dockBtnSize}px`, height: `${cardScale.dockBtnSize}px` }}
+              className={`rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-transform duration-200 hover:scale-110 active:scale-95 ${
                 isCurrentAlbumPlaying ? 'ring-4 ring-cyan-300/60' : ''
               }`}
               title={isCurrentAlbumPlaying ? 'Pause Album' : `Play ${album.title}`}
             >
               {isCurrentAlbumPlaying ? (
-                <Pause className="w-5 h-5 fill-slate-950" />
+                <Pause style={{ width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` }} className="fill-slate-950" />
               ) : (
-                <Play className="w-5 h-5 fill-slate-950 ml-0.5" />
+                <Play style={{ width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` }} className="fill-slate-950 ml-0.5" />
               )}
             </button>
           )}
@@ -171,10 +195,11 @@ export default function AlbumCard({
             <button
               type="button"
               onClick={handleSearchClick}
-              className="w-9 h-9 rounded-full bg-slate-900/90 hover:bg-white text-slate-200 hover:text-slate-950 border border-white/20 flex items-center justify-center shadow-lg transition-transform duration-200 hover:scale-110 active:scale-95"
+              style={{ width: `${Math.max(24, Math.round(cardScale.dockBtnSize * 0.85))}px`, height: `${Math.max(24, Math.round(cardScale.dockBtnSize * 0.85))}px` }}
+              className="rounded-full bg-slate-900/90 hover:bg-white text-slate-200 hover:text-slate-950 border border-white/20 flex items-center justify-center shadow-lg transition-transform duration-200 hover:scale-110 active:scale-95"
               title="Search releases for this album"
             >
-              <Search className="w-4 h-4" />
+              <Search style={{ width: `${Math.max(11, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(11, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
             </button>
           )}
         </div>

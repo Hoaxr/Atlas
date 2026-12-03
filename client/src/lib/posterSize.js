@@ -63,3 +63,24 @@ export function useGlobalPosterSize() {
 
   return [posterSize, setPosterSize];
 }
+
+export function getPosterCardScale(posterSize = POSTER_SIZE_DEFAULT) {
+  const clamped = clampPosterSize(posterSize);
+  const t = Math.min(1, Math.max(0, (clamped - POSTER_SIZE_MIN) / (POSTER_SIZE_MAX - POSTER_SIZE_MIN)));
+  return {
+    badgeSize: Math.round((22 + t * 14) / 2) * 2,        // 22px at 90 -> 36px at 240 (always even)
+    badgeIconSize: Math.round((12 + t * 8) / 2) * 2,     // 12px at 90 -> 20px at 240 (always even)
+    badgeGap: Math.round(4 + t * 4),                     // 4px at 90 -> 8px at 240
+    cornerOffset: Math.round(4 + t * 6),                 // 4px at 90 -> 10px at 240
+    dockBtnSize: Math.round(24 + t * 20),                // 24px at 90 -> 44px at 240
+    dockIconSize: Math.round(12 + t * 8),                // 12px at 90 -> 20px at 240
+    dockGap: Math.round(4 + t * 4),                      // 4px at 90 -> 8px at 240
+    dockPadding: Math.round(3 + t * 3),                  // 3px at 90 -> 6px at 240
+    seasonHeight: Math.round(20 + t * 8),                // 20px at 90 -> 28px at 240
+    seasonIconSize: Math.round(11 + t * 5),              // 11px at 90 -> 16px at 240
+    seasonFontSize: Math.round(10 + t * 3),              // 10px at 90 -> 13px at 240
+    seasonPaddingX: Math.round(5 + t * 4),               // 5px at 90 -> 9px at 240
+    backdropIconSize: Math.round(32 + t * 16),           // 32px at 90 -> 48px at 240
+    isCompact: clamped <= 140,
+  };
+}

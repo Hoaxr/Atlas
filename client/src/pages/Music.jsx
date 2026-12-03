@@ -14,7 +14,7 @@ import api from '../lib/api';
 import { cachedMusic, setCachedMusic } from '../lib/libraryCache';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
-import { useGlobalPosterSize } from '../lib/posterSize';
+import { useGlobalPosterSize, getPosterCardScale } from '../lib/posterSize';
 import useWebSocket from '../lib/useWebSocket';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import AddArtistModal from '../components/music/AddArtistModal';
@@ -327,6 +327,7 @@ export default function Music() {
       ? `${activeCount} ${activeCount === 1 ? 'album' : 'albums'}`
       : `${activeCount} ${activeCount === 1 ? 'track' : 'tracks'}`;
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
+  const cardScale = useMemo(() => getPosterCardScale(posterSize), [posterSize]);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -775,6 +776,7 @@ export default function Music() {
                             isSelected={selectedAlbumIds.has(album.id)}
                             onToggleSelect={toggleSelectAlbum}
                             onManualSearch={setManualSearchAlbum}
+                            cardScale={cardScale}
                           />
                         )}
                       />
@@ -993,32 +995,42 @@ export default function Music() {
                                 </div>
 
                                 {/* Top-left: monitor toggle */}
-                                <div className="absolute top-2 left-2 z-20">
+                                <div
+                                  style={{ top: `${cardScale.cornerOffset}px`, left: `${cardScale.cornerOffset}px` }}
+                                  className="absolute z-20"
+                                >
                                   <button
                                     onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleArtistMonitorToggle(artist); }}
-                                    className={`w-7 h-7 rounded-full bg-slate-900/80 backdrop-blur border hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/mon ${artist.monitored ? 'border-emerald-500/30' : 'border-rose-500/30'}`}
+                                    style={{ width: `${cardScale.badgeSize}px`, height: `${cardScale.badgeSize}px` }}
+                                    className={`rounded-full bg-slate-900/80 backdrop-blur border hover:bg-slate-800 transition-colors shadow-lg flex items-center justify-center group/mon ${artist.monitored ? 'border-emerald-500/30' : 'border-rose-500/30'}`}
                                     title={artist.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
                                     aria-label={artist.monitored ? 'Unmonitor artist' : 'Monitor artist'}
                                   >
                                     {artist.monitored ? (
-                                      <Bookmark className="w-4 h-4 text-emerald-500 fill-emerald-500 group-hover/mon:text-rose-400 group-hover/mon:fill-transparent" />
+                                      <Bookmark style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className="text-emerald-500 fill-emerald-500 group-hover/mon:text-rose-400 group-hover/mon:fill-transparent" />
                                     ) : (
-                                      <Bookmark className="w-4 h-4 text-rose-400 group-hover/mon:text-emerald-400" />
+                                      <Bookmark style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className="text-rose-400 group-hover/mon:text-emerald-400" />
                                     )}
                                   </button>
                                 </div>
 
                                 {/* Top-right: status badge (matches Movies / Shows) */}
                                 <div
-                                  className={`absolute top-2 right-2 z-20 w-7 h-7 rounded-full bg-slate-900/80 backdrop-blur border shadow-lg flex items-center justify-center ${
+                                  style={{
+                                    top: `${cardScale.cornerOffset}px`,
+                                    right: `${cardScale.cornerOffset}px`,
+                                    width: `${cardScale.badgeSize}px`,
+                                    height: `${cardScale.badgeSize}px`,
+                                  }}
+                                  className={`absolute z-20 rounded-full bg-slate-900/80 backdrop-blur border shadow-lg flex items-center justify-center ${
                                     isComplete ? 'border-emerald-500/30' : isPartial ? 'border-amber-500/30' : 'border-rose-500/30'
                                   }`}
                                   title={isComplete ? 'Complete' : isPartial ? 'Partial' : 'Missing'}
                                 >
                                   {isComplete ? (
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 fill-emerald-400/20" />
+                                    <CheckCircle2 style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className="text-emerald-400 fill-emerald-400/20" />
                                   ) : (
-                                    <AlertCircle className={`w-4 h-4 ${isPartial ? 'text-amber-400' : 'text-rose-400'}`} />
+                                    <AlertCircle style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} className={isPartial ? 'text-amber-400' : 'text-rose-400'} />
                                   )}
                                 </div>
 
