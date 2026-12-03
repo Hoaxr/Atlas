@@ -279,10 +279,12 @@ export function AudioPlayerProvider({ children }) {
   }, []);
 
   const seekTo = useCallback((seconds) => {
-    if (audioRef.current) {
-      audioRef.current.currentTime = seconds;
-      setProgress(seconds);
-    }
+    const audio = audioRef.current;
+    if (!audio || isNaN(seconds) || !isFinite(seconds)) return;
+    const maxDuration = (audio.duration && isFinite(audio.duration)) ? audio.duration : seconds;
+    const clamped = Math.max(0, Math.min(seconds, maxDuration));
+    audio.currentTime = clamped;
+    setProgress(clamped);
   }, []);
 
   const setVolume = useCallback((v) => {

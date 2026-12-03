@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, Shuffle,
@@ -36,6 +36,25 @@ export default function MusicPlayerBar() {
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubProgress, setScrubProgress] = useState(0);
+  const isPointerDownRef = useRef(false);
+  const scrubValueRef = useRef(0);
+
+  useEffect(() => {
+    if (!isScrubbing) return;
+    const handleGlobalPointerUp = () => {
+      if (isPointerDownRef.current) {
+        isPointerDownRef.current = false;
+        setIsScrubbing(false);
+        seekTo(scrubValueRef.current);
+      }
+    };
+    window.addEventListener('pointerup', handleGlobalPointerUp);
+    window.addEventListener('pointercancel', handleGlobalPointerUp);
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalPointerUp);
+      window.removeEventListener('pointercancel', handleGlobalPointerUp);
+    };
+  }, [isScrubbing, seekTo]);
 
   if (!currentTrack) return null;
 
@@ -266,36 +285,45 @@ export default function MusicPlayerBar() {
                 {formatTime(activeProgress)}
               </span>
 
-              <div className="relative flex-1 flex items-center group/scrubber cursor-pointer py-1">
+              <div className="relative flex-1 h-5 flex items-center group/scrubber cursor-pointer">
+                <div className="w-full h-1 group-hover/scrubber:h-1.5 rounded-full bg-white/20 overflow-hidden transition-all pointer-events-none">
+                  <div
+                    className="h-full bg-white rounded-full"
+                    style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+                  />
+                </div>
                 <input
                   type="range"
                   min="0"
                   max={duration || 100}
+                  step="0.1"
                   value={activeProgress}
+                  aria-label="Seek track progress"
+                  onPointerDown={() => {
+                    isPointerDownRef.current = true;
+                  }}
                   onChange={(e) => {
-                    setIsScrubbing(true);
-                    setScrubProgress(parseFloat(e.target.value));
+                    const val = parseFloat(e.target.value);
+                    scrubValueRef.current = val;
+                    if (isPointerDownRef.current) {
+                      setIsScrubbing(true);
+                      setScrubProgress(val);
+                    } else {
+                      seekTo(val);
+                    }
                   }}
-                  onMouseUp={(e) => {
+                  onPointerUp={(e) => {
+                    isPointerDownRef.current = false;
                     setIsScrubbing(false);
-                    seekTo(parseFloat(e.target.value));
-                  }}
-                  onTouchEnd={(e) => {
-                    setIsScrubbing(false);
-                    seekTo(parseFloat(e.target.value));
+                    const val = parseFloat(e.currentTarget.value);
+                    scrubValueRef.current = val;
+                    seekTo(val);
                   }}
                   onKeyUp={(e) => {
                     setIsScrubbing(false);
-                    seekTo(parseFloat(e.target.value));
+                    seekTo(parseFloat(e.currentTarget.value));
                   }}
-                  onBlur={(e) => {
-                    setIsScrubbing(false);
-                    seekTo(parseFloat(e.target.value));
-                  }}
-                  className="w-full h-1 group-hover/scrubber:h-1.5 rounded-full appearance-none cursor-pointer transition-all bg-white/20 accent-white"
-                  style={{
-                    background: `linear-gradient(to right, #ffffff 0%, #ffffff ${progressPercent}%, rgba(255,255,255,0.2) ${progressPercent}%, rgba(255,255,255,0.2) 100%)`
-                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 m-0"
                 />
                 <div
                   className={`absolute top-1/2 -translate-y-1/2 pointer-events-none rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] transition-all duration-150 ${
@@ -303,7 +331,7 @@ export default function MusicPlayerBar() {
                       ? 'w-3.5 h-3.5 opacity-100'
                       : 'w-2 h-2 opacity-0 group-hover/scrubber:opacity-100 group-hover/scrubber:w-3.5 group-hover/scrubber:h-3.5'
                   }`}
-                  style={{ left: `calc(${progressPercent}% - ${isScrubbing ? 7 : 4}px)` }}
+                  style={{ left: `calc(${Math.min(100, Math.max(0, progressPercent))}% - ${isScrubbing ? 7 : 4}px)` }}
                 />
               </div>
 
