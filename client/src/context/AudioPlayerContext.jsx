@@ -28,7 +28,7 @@ export function AudioPlayerProvider({ children }) {
   // Initialize Audio element once
   useEffect(() => {
     const audio = new Audio();
-    audio.preload = 'metadata';
+    audio.preload = 'auto';
     audioRef.current = audio;
 
     const handleTimeUpdate = () => {

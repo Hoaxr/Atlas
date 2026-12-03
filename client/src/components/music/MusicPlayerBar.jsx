@@ -36,8 +36,19 @@ export default function MusicPlayerBar() {
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [scrubProgress, setScrubProgress] = useState(0);
+  const scrubberRef = useRef(null);
   const isPointerDownRef = useRef(false);
   const scrubValueRef = useRef(0);
+
+  const calcTimeFromClientX = (clientX) => {
+    const el = scrubberRef.current;
+    const maxDur = duration > 0 ? duration : 0;
+    if (!el || maxDur <= 0) return 0;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return 0;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return ratio * maxDur;
+  };
 
   useEffect(() => {
     if (!isScrubbing) return;
@@ -285,46 +296,57 @@ export default function MusicPlayerBar() {
                 {formatTime(activeProgress)}
               </span>
 
-              <div className="relative flex-1 h-5 flex items-center group/scrubber cursor-pointer">
+              <div
+                ref={scrubberRef}
+                role="slider"
+                tabIndex={0}
+                aria-label="Seek track progress"
+                aria-valuemin={0}
+                aria-valuemax={duration || 100}
+                aria-valuenow={Math.round(activeProgress)}
+                onPointerDown={(e) => {
+                  if (!duration || duration <= 0) return;
+                  e.preventDefault();
+                  isPointerDownRef.current = true;
+                  try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+                  const val = calcTimeFromClientX(e.clientX);
+                  scrubValueRef.current = val;
+                  setIsScrubbing(true);
+                  setScrubProgress(val);
+                }}
+                onPointerMove={(e) => {
+                  if (!isPointerDownRef.current) return;
+                  const val = calcTimeFromClientX(e.clientX);
+                  scrubValueRef.current = val;
+                  setScrubProgress(val);
+                }}
+                onPointerUp={(e) => {
+                  if (!isPointerDownRef.current) return;
+                  isPointerDownRef.current = false;
+                  try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+                  const val = calcTimeFromClientX(e.clientX);
+                  scrubValueRef.current = val;
+                  setIsScrubbing(false);
+                  seekTo(val);
+                }}
+                onKeyDown={(e) => {
+                  if (!duration || duration <= 0) return;
+                  if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    seekTo(Math.min(duration, activeProgress + 5));
+                  } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    seekTo(Math.max(0, activeProgress - 5));
+                  }
+                }}
+                className="relative flex-1 h-5 flex items-center group/scrubber cursor-pointer select-none touch-none focus:outline-none"
+              >
                 <div className="w-full h-1 group-hover/scrubber:h-1.5 rounded-full bg-white/20 overflow-hidden transition-all pointer-events-none">
                   <div
                     className="h-full bg-white rounded-full"
                     style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
                   />
                 </div>
-                <input
-                  type="range"
-                  min="0"
-                  max={duration || 100}
-                  step="0.1"
-                  value={activeProgress}
-                  aria-label="Seek track progress"
-                  onPointerDown={() => {
-                    isPointerDownRef.current = true;
-                  }}
-                  onChange={(e) => {
-                    const val = parseFloat(e.target.value);
-                    scrubValueRef.current = val;
-                    if (isPointerDownRef.current) {
-                      setIsScrubbing(true);
-                      setScrubProgress(val);
-                    } else {
-                      seekTo(val);
-                    }
-                  }}
-                  onPointerUp={(e) => {
-                    isPointerDownRef.current = false;
-                    setIsScrubbing(false);
-                    const val = parseFloat(e.currentTarget.value);
-                    scrubValueRef.current = val;
-                    seekTo(val);
-                  }}
-                  onKeyUp={(e) => {
-                    setIsScrubbing(false);
-                    seekTo(parseFloat(e.currentTarget.value));
-                  }}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 m-0"
-                />
                 <div
                   className={`absolute top-1/2 -translate-y-1/2 pointer-events-none rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)] transition-all duration-150 ${
                     isScrubbing
