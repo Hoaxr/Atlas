@@ -478,6 +478,9 @@ export default function Discover() {
       Boolean(media.downloaded_episodes && media.downloaded_episodes > 0)
     );
     const isWatched = Boolean(tmdbId && (watchedMap.get(tmdbId) || watchedMap.get(Number(tmdbId)) || watchedMap.get(String(tmdbId))));
+    const isMissing = isInLibrary && (displayType === 'show'
+      ? ((libItem?.missing_episodes || 0) > 0 || !isDownloaded)
+      : !isDownloaded);
     const downloadInfo = (isUpcoming && !isDownloaded) ? getProbableDownloadInfo(media) : null;
     const displayType = media.media_type === 'tv' ? 'show' : media.media_type === 'movie' ? 'movie' : mode === 'movies' ? 'movie' : 'show';
 
@@ -554,11 +557,8 @@ export default function Discover() {
             </div>
           )}
 
-          {isBadgeEnabled(posterBadgeLayout, 'status') && isInLibrary && (() => {
-            const isMissing = displayType === 'show'
-              ? ((libItem?.missing_episodes || 0) > 0 || !isDownloaded)
-              : !isDownloaded;
-            return isMissing ? (
+          {isBadgeEnabled(posterBadgeLayout, 'status') && isInLibrary && (
+            isMissing ? (
               <div
                 style={{
                   ...getBadgePositionStyle(posterBadgeLayout, 'status'),
@@ -594,8 +594,8 @@ export default function Discover() {
                   className="text-emerald-400 fill-emerald-400/20"
                 />
               </div>
-            );
-          })()}
+            )
+          )}
 
           {isBadgeEnabled(posterBadgeLayout, 'watched') && (
             <div
@@ -782,11 +782,22 @@ export default function Discover() {
                     navigate(displayType === 'movie' ? `/movies/${libraryId}` : `/shows/${libraryId}`);
                   }
                 }}
-                className={`bg-emerald-500/20 hover:bg-emerald-500/30 transition-colors text-emerald-400 border border-emerald-500/30 w-full rounded-lg font-bold flex items-center justify-center shadow-lg cursor-pointer pointer-events-auto ${isCompact ? 'py-1 px-1 text-xs gap-1' : 'py-1.5 px-2 text-sm gap-1.5'
+                className={`${isMissing
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border-amber-500/30'
+                  : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border-emerald-500/30'
+                  } transition-colors border w-full rounded-lg font-bold flex items-center justify-center shadow-lg cursor-pointer pointer-events-auto ${isCompact ? 'py-1 px-1 text-xs gap-1' : 'py-1.5 px-2 text-sm gap-1.5'
                   }`}
-                title="In Library"
+                title={isMissing
+                  ? (displayType === 'show' && libItem?.missing_episodes > 0
+                    ? `In Library (${libItem.missing_episodes} Missing Episode${libItem.missing_episodes > 1 ? 's' : ''})`
+                    : 'In Library (Missing)')
+                  : 'In Library'}
               >
-                <CheckCircle2 className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} />
+                {isMissing ? (
+                  <AlertCircle className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} />
+                ) : (
+                  <CheckCircle2 className={`${isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4'} flex-shrink-0`} />
+                )}
                 <span>In Library</span>
               </button>
             )}
