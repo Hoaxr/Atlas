@@ -478,11 +478,11 @@ export default function Discover() {
       Boolean(media.downloaded_episodes && media.downloaded_episodes > 0)
     );
     const isWatched = Boolean(tmdbId && (watchedMap.get(tmdbId) || watchedMap.get(Number(tmdbId)) || watchedMap.get(String(tmdbId))));
+    const downloadInfo = (isUpcoming && !isDownloaded) ? getProbableDownloadInfo(media) : null;
+    const displayType = media.media_type === 'tv' ? 'show' : media.media_type === 'movie' ? 'movie' : mode === 'movies' ? 'movie' : 'show';
     const isMissing = isInLibrary && (displayType === 'show'
       ? ((libItem?.missing_episodes || 0) > 0 || !isDownloaded)
       : !isDownloaded);
-    const downloadInfo = (isUpcoming && !isDownloaded) ? getProbableDownloadInfo(media) : null;
-    const displayType = media.media_type === 'tv' ? 'show' : media.media_type === 'movie' ? 'movie' : mode === 'movies' ? 'movie' : 'show';
 
     const isCompact = cardScale.isCompact;
 
