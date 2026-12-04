@@ -3,6 +3,7 @@ const fs = require('fs');
 const db = require('../config/database');
 const eventBus = require('./eventBus');
 const { getSetting } = require('../utils/settings');
+const { isVideoFile } = require('../utils/fileUtils');
 const adapters = {
   qbittorrent: require('./clients/qbittorrent'),
   deluge: require('./clients/deluge'),
@@ -14,6 +15,46 @@ const adapters = {
 
 const DANGEROUS_EXTS_REGEX = /\.(exe|bat|cmd|com|msi|scr|pif|vbs|vbe|ps1|ps2|jar|apk|reg|hta|cpl)($|\?|&|#|\s)/i;
 const DANGEROUS_FILE_REGEX = /\.(exe|bat|cmd|com|msi|scr|pif|vbs|vbe|ps1|ps2|jar|apk|reg|hta|cpl)$/i;
+const MIN_VALID_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB minimum when size metadata is available
+
+/**
+ * Evaluate a torrent's file list for dangerous executables.
+ * Allows torrents that bundle sidecar executables (e.g. RARBG_DO_NOT_MIRROR.exe)
+ * alongside at least one legitimate video file.
+ * @param {Array<string|{ name?: string, path?: string, size?: number }>} files
+ * @returns {{ safe: boolean, badFile: string|null, hasValidVideo: boolean }}
+ */
+const evaluateTorrentFilesSafety = (files) => {
+  if (!Array.isArray(files) || files.length === 0) {
+    return { safe: true, badFile: null, hasValidVideo: false };
+  }
+
+  let badFile = null;
+  let hasValidVideo = false;
+
+  for (const f of files) {
+    const rawName = typeof f === 'string' ? f : (f?.name || f?.path || '');
+    const trimmed = rawName.trim();
+    if (!trimmed) continue;
+
+    if (!badFile && DANGEROUS_FILE_REGEX.test(trimmed)) {
+      badFile = trimmed;
+    }
+
+    if (isVideoFile(trimmed)) {
+      const fileSize = typeof f === 'object' && f !== null ? Number(f.size) : NaN;
+      if (!Number.isFinite(fileSize) || fileSize >= MIN_VALID_VIDEO_BYTES) {
+        hasValidVideo = true;
+      }
+    }
+  }
+
+  if (badFile && !hasValidVideo) {
+    return { safe: false, badFile, hasValidVideo: false };
+  }
+
+  return { safe: true, badFile, hasValidVideo };
+};
 
 const safeHashes = new Set();
 const inspectingHashes = new Set();
@@ -559,15 +600,14 @@ const inspectTorrentsForMalware = (torrents) => {
             return;
           }
 
-          const badFile = files.find(f => {
-            const n = typeof f === 'string' ? f : (f.name || f.path || '');
-            return DANGEROUS_FILE_REGEX.test(n.trim());
-          });
+          const { safe, badFile, hasValidVideo } = evaluateTorrentFilesSafety(files);
 
-          if (badFile) {
-            const badName = typeof badFile === 'string' ? badFile : (badFile.name || badFile.path);
-            await quarantineMaliciousTorrent(t, badName);
+          if (!safe) {
+            await quarantineMaliciousTorrent(t, badFile);
           } else {
+            if (badFile && hasValidVideo) {
+              console.warn(`[Security] Allowing "${t.name}": sidecar "${badFile}" detected alongside valid video file (sidecar will be skipped during import).`);
+            }
             safeHashes.add(t.hash);
           }
         } catch {
@@ -610,6 +650,6 @@ module.exports = {
   getClient, getAllClients,
   addTorrent, getTorrents, getTransferInfo, getTorrentFiles, pauseTorrent, resumeTorrent, deleteTorrent,
   pauseTorrents, resumeTorrents, deleteTorrents, testClientConnection,
-  quarantineMaliciousTorrent, inspectTorrentsForMalware,
+  quarantineMaliciousTorrent, inspectTorrentsForMalware, evaluateTorrentFilesSafety,
   isExplicitlyNonMedia, isAtlasMediaCandidate
 };
