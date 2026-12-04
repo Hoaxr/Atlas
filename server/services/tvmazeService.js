@@ -216,8 +216,10 @@ async function syncShowEpisodes(showId, showMeta = null) {
   let updated = 0;
   for (const ep of episodes) {
     if (ep.season == null || ep.number == null) continue;
-    const normalized = normalizeAirstamp(ep.airstamp);
-    if (!normalized) continue;
+    // TVMaze populates a dummy 12:00:00+00:00 airstamp for web/streaming shows with empty airtime.
+    // Only trust airstamp when an explicit broadcast/release airtime is present.
+    const hasExplicitTime = typeof ep.airtime === 'string' && ep.airtime.trim().length > 0;
+    const normalized = hasExplicitTime ? normalizeAirstamp(ep.airstamp) : null;
     const info = updateStmt.run(normalized, showId, ep.season, ep.number);
     updated += info.changes || 0;
   }

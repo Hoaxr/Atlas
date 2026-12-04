@@ -110,8 +110,8 @@ describe('tvmazeService', () => {
       if (String(url).includes('/shows/4242/episodes')) {
         return new Response(
           JSON.stringify([
-            { id: 10, season: 1, number: 1, airstamp: '2026-12-06T20:00:00-05:00' },
-            { id: 11, season: 1, number: 2, airstamp: null },
+            { id: 10, season: 1, number: 1, airtime: '20:00', airstamp: '2026-12-06T20:00:00-05:00' },
+            { id: 11, season: 1, number: 2, airtime: '', airstamp: '2026-12-13T12:00:00+00:00' },
           ]),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -127,14 +127,14 @@ describe('tvmazeService', () => {
 
     try {
       db.prepare(`
-        INSERT INTO episodes (show_id, season_number, episode_number, title, status, air_date, monitored)
-        VALUES (?, 1, 1, 'Ep 1', 'monitored', '2026-12-06', 1),
-               (?, 1, 2, 'Ep 2', 'monitored', '2026-12-13', 1)
+        INSERT INTO episodes (show_id, season_number, episode_number, title, status, air_date, airstamp, monitored)
+        VALUES (?, 1, 1, 'Ep 1', 'monitored', '2026-12-06', NULL, 1),
+               (?, 1, 2, 'Ep 2', 'monitored', '2026-12-13', '2026-12-13T12:00:00.000Z', 1)
       `).run(showId, showId);
 
       const res = await tvmazeService.syncShowEpisodes(showId);
       assert.equal(res.tvmazeId, 4242);
-      assert.equal(res.updated, 1);
+      assert.equal(res.updated, 2);
 
       const showRow = db.prepare('SELECT tvmaze_id FROM shows WHERE id = ?').get(showId);
       assert.equal(showRow.tvmaze_id, 4242);
