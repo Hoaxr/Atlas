@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import api from '../../lib/api';
-import { Plus, Trash2, RefreshCw, CheckCircle2, AlertCircle, FolderTree, ChevronDown, Disc } from 'lucide-react';
+import { Plus, Trash2, RefreshCw, CheckCircle2, AlertCircle, FolderTree, ChevronDown, Disc, Film, Tv, Music, BookOpen, Download } from 'lucide-react';
 import { customAlert } from '../../utils/alerts';
 import { useOutsideClick } from '../../lib/useOutsideClick';
 import DuplicateSection from './DuplicateSection';
@@ -347,10 +347,10 @@ export default function LibraryTab({
       )}
       
       <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-2.5">
           <input
             type="text"
-            className="glass-input flex-1"
+            className="flex-1 bg-[#0c1624] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-sm text-slate-200 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500/50 focus:border-cyan-500/50 transition-colors"
             placeholder={{
               movies: 'e.g. /data/movies',
               tv: 'e.g. /data/tvshows',
@@ -362,41 +362,74 @@ export default function LibraryTab({
             onChange={(e) => setNewPath(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleAddPath()}
           />
-          <div className="flex gap-3">
-          <CustomSelect
-            value={newPathType}
-            onChange={(e) => setNewPathType(e.target.value)}
-            options={[
-              { label: 'Movies', value: 'movies' },
-              { label: 'TV Shows', value: 'tv' },
-              { label: 'Music', value: 'music' },
-              { label: 'Books', value: 'books' },
-              { label: 'Downloads', value: 'downloads' },
-            ]}
-            className="w-36 shrink-0"
-          />
-          <button onClick={handleAddPath} className="bg-slate-800 hover:bg-slate-700 text-white px-6 py-2.5 rounded-xl font-bold flex items-center gap-2 shrink-0"><Plus className="w-4 h-4"/> Add Path</button>
+          <div className="flex gap-2.5">
+            <CustomSelect
+              value={newPathType}
+              onChange={(e) => setNewPathType(e.target.value)}
+              options={[
+                { label: 'Movies', value: 'movies' },
+                { label: 'TV Shows', value: 'tv' },
+                { label: 'Music', value: 'music' },
+                { label: 'Books', value: 'books' },
+                { label: 'Downloads', value: 'downloads' },
+              ]}
+              className="w-36 shrink-0"
+            />
+            <button
+              type="button"
+              onClick={handleAddPath}
+              className={`px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-1.5 shrink-0 border transition-all ${
+                newPath.trim()
+                  ? 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-500/40 shadow-sm shadow-cyan-500/10'
+                  : 'bg-[#101e31] hover:bg-[#162740] text-slate-200 border-[#1c2d46] hover:border-cyan-500/30'
+              }`}
+            >
+              <Plus className="w-4 h-4 text-cyan-400" />
+              <span>Add Path</span>
+            </button>
           </div>
         </div>
-        
-        <div className="space-y-3 pt-4">
-          {paths.length === 0 ? <p className="text-slate-500 italic">No root folders configured yet.</p> : paths.map((p) => (
-            <div key={p.id} className="bg-slate-950/50 p-4 rounded-xl border border-white/5 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className={`text-xs font-bold px-2 py-0.5 rounded ${
-                  p.type === 'movies' ? 'bg-cyan-500/20 text-cyan-400' :
-                  p.type === 'tv' ? 'bg-purple-500/20 text-purple-400' :
-                  p.type === 'music' ? 'bg-indigo-500/20 text-indigo-400' :
-                  p.type === 'books' ? 'bg-emerald-500/20 text-emerald-400' :
-                  'bg-amber-500/20 text-amber-400'
-                }`}>
-                  {p.type === 'movies' ? 'Movies' : p.type === 'tv' ? 'TV' : p.type === 'music' ? 'Music' : p.type === 'books' ? 'Books' : 'Downloads'}
-                </span>
-                <button onClick={() => api.delete(`/library/paths/${p.id}`).then(fetchPaths)} className="text-red-400 hover:text-red-300 p-2"><Trash2 className="w-5 h-5" /></button>
-              </div>
-              <span className="text-slate-200 font-mono text-sm break-all">{p.path}</span>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 pt-1">
+          {paths.length === 0 ? (
+            <div className="lg:col-span-2 py-8 text-center rounded-xl border border-dashed border-[#1c2d46] bg-[#0c1624]/50 text-slate-500 text-sm">
+              No root folders configured yet.
             </div>
-          ))}
+          ) : paths.map((p) => {
+            const typeMeta = {
+              movies: { label: 'Movies', icon: Film, badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30' },
+              tv: { label: 'TV', icon: Tv, badge: 'bg-purple-500/15 text-purple-300 border-purple-500/30' },
+              music: { label: 'Music', icon: Music, badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
+              books: { label: 'Books', icon: BookOpen, badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+              downloads: { label: 'Downloads', icon: Download, badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+            }[p.type] || { label: p.type, icon: FolderTree, badge: 'bg-slate-500/15 text-slate-300 border-slate-500/30' };
+            const TypeIcon = typeMeta.icon;
+            return (
+              <div
+                key={p.id}
+                className="group bg-[#0d1829]/80 hover:bg-[#101e31] px-3.5 py-2.5 rounded-xl border border-[#1c2d46] hover:border-cyan-500/30 flex items-center justify-between gap-3 transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border shrink-0 ${typeMeta.badge}`}>
+                    <TypeIcon className="w-3.5 h-3.5" />
+                    <span>{typeMeta.label}</span>
+                  </span>
+                  <span className="text-slate-200 font-mono text-sm truncate" title={p.path}>
+                    {p.path}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => api.delete(`/library/paths/${p.id}`).then(fetchPaths)}
+                  className="text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 p-1.5 rounded-lg transition-colors shrink-0"
+                  title="Remove path"
+                  aria-label={`Remove ${p.path}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       </div>
     </SettingsSection>
