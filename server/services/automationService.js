@@ -760,6 +760,7 @@ const scheduleTask = (taskId, cronExp) => {
   }
   activeJobs[taskId] = cron.schedule(cronExp, () => taskRegistry.executeTask(taskId));
   registerJob(activeJobs[taskId]);
+  taskRegistry.updateTaskSchedule(taskId, cronExp);
 };
 
 const runDatabaseBackup = async () => {

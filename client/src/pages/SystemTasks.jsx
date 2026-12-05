@@ -463,18 +463,28 @@ export default function SystemTasks() {
                               {formatDuration(task.lastRunDuration)}
                             </span>
                           )}
-                          {task.status === 'error' && task.lastMessage && (
-                            <span className="text-rose-400 truncate max-w-[160px]" title={task.lastMessage}>
+                          {task.lastMessage && !running && task.lastMessage !== 'Task completed successfully' && task.lastMessage !== 'Task started' && (
+                            <span
+                              className={`truncate max-w-[180px] px-1.5 py-0.5 rounded ${
+                                task.status === 'error' ? 'text-rose-400 bg-rose-500/10' : 'text-slate-400 bg-slate-800/60'
+                              }`}
+                              title={task.lastMessage}
+                            >
                               {task.lastMessage}
                             </span>
                           )}
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {running && (
+                          {running ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">
                               <Loader2 className="w-3 h-3 animate-spin" />
                               {task.status === 'running' ? 'Running' : 'Done'}
+                            </span>
+                          ) : task.status === 'error' && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full">
+                              <AlertCircle className="w-3 h-3" />
+                              Error
                             </span>
                           )}
                           <button

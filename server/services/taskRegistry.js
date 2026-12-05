@@ -30,6 +30,13 @@ const getNextRun = (cronExpression) => {
   }
 };
 
+const updateTaskSchedule = (id, cronExpression) => {
+  if (tasks[id]) {
+    tasks[id].cronExpression = cronExpression;
+    tasks[id].nextRun = getNextRun(cronExpression);
+  }
+};
+
 const updateTaskStatus = (id, status, message = '') => {
   if (tasks[id]) {
     const now = new Date();
@@ -58,22 +65,25 @@ const executeTask = async (id) => {
     updateTaskStatus(id, 'running', 'Task started');
     const result = await task.executeFn();
     
-    if (result === 'skipped') {
-      updateTaskStatus(id, 'idle', 'Task skipped (no active downloads)');
+    if (result === 'skipped' || (result && typeof result === 'object' && result.skipped)) {
+      const skipMsg = (result && typeof result === 'object' && typeof result.message === 'string')
+        ? result.message
+        : 'Skipped (nothing to process)';
+      updateTaskStatus(id, 'idle', skipMsg);
     } else {
-      updateTaskStatus(id, 'idle', 'Task completed successfully');
+      const summary = typeof result === 'string'
+        ? result
+        : (result && typeof result === 'object' && typeof result.message === 'string' ? result.message : null);
+      updateTaskStatus(id, 'idle', summary || 'Task completed successfully');
       // database_backup already emits "Database backup completed" which is handled by notifyOnBackup
       if (id !== 'database_backup') {
         const durationMs = tasks[id]?.lastRunDuration;
         const durationSec = durationMs ? (durationMs / 1000).toFixed(1) : null;
-        const summary = typeof result === 'string'
-          ? result
-          : (result && typeof result === 'object' && typeof result.message === 'string' ? result.message : undefined);
         eventBus.info('Scheduled task completed', {
           taskId: id,
           taskName: task.name,
           duration: durationSec ? `${durationSec}s` : undefined,
-          message: summary
+          message: summary || undefined
         });
       }
     }
@@ -84,8 +94,6 @@ const executeTask = async (id) => {
       taskName: task.name,
       error: err.message
     });
-    // Reset to idle after a while so it can run again
-    setTimeout(() => updateTaskStatus(id, 'idle', 'Reset after error'), 10000);
   }
 };
 
@@ -95,6 +103,7 @@ const getAllTasks = () => {
 
 module.exports = {
   registerTask,
+  updateTaskSchedule,
   updateTaskStatus,
   executeTask,
   getAllTasks
