@@ -676,7 +676,7 @@ router.get('/calendar', async (req, res, next) => {
         e.title, 
         e.season_number, 
         e.episode_number, 
-        ${shiftSql} AS date,
+        CASE WHEN s.tvmaze_id IS NOT NULL THEN e.air_date ELSE ${shiftSql} END AS date,
         e.airstamp,
         e.overview, 
         s.title as show_title, 

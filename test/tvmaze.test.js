@@ -110,8 +110,8 @@ describe('tvmazeService', () => {
       if (String(url).includes('/shows/4242/episodes')) {
         return new Response(
           JSON.stringify([
-            { id: 10, season: 1, number: 1, airtime: '20:00', airstamp: '2026-12-06T20:00:00-05:00' },
-            { id: 11, season: 1, number: 2, airtime: '', airstamp: '2026-12-13T12:00:00+00:00' },
+            { id: 10, season: 1, number: 1, airdate: '2026-12-06', airtime: '20:00', airstamp: '2026-12-06T20:00:00-05:00' },
+            { id: 11, season: 1, number: 2, airdate: '2026-12-04', airtime: '', airstamp: '2026-12-04T12:00:00+00:00' },
           ]),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -140,9 +140,10 @@ describe('tvmazeService', () => {
       assert.equal(showRow.tvmaze_id, 4242);
 
       const ep1 = db.prepare('SELECT airstamp FROM episodes WHERE show_id = ? AND season_number = 1 AND episode_number = 1').get(showId);
-      const ep2 = db.prepare('SELECT airstamp FROM episodes WHERE show_id = ? AND season_number = 1 AND episode_number = 2').get(showId);
+      const ep2 = db.prepare('SELECT airstamp, air_date FROM episodes WHERE show_id = ? AND season_number = 1 AND episode_number = 2').get(showId);
       assert.equal(ep1.airstamp, '2026-12-07T01:00:00.000Z');
       assert.equal(ep2.airstamp, null);
+      assert.equal(ep2.air_date, '2026-12-04');
     } finally {
       db.prepare('DELETE FROM episodes WHERE show_id = ?').run(showId);
       db.prepare('DELETE FROM shows WHERE id = ?').run(showId);

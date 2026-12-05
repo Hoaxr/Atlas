@@ -209,7 +209,8 @@ async function syncShowEpisodes(showId, showMeta = null) {
 
   const updateStmt = db.prepare(`
     UPDATE episodes
-    SET airstamp = ?
+    SET airstamp = ?,
+        air_date = COALESCE(?, air_date)
     WHERE show_id = ? AND season_number = ? AND episode_number = ?
   `);
 
@@ -220,7 +221,8 @@ async function syncShowEpisodes(showId, showMeta = null) {
     // Only trust airstamp when an explicit broadcast/release airtime is present.
     const hasExplicitTime = typeof ep.airtime === 'string' && ep.airtime.trim().length > 0;
     const normalized = hasExplicitTime ? normalizeAirstamp(ep.airstamp) : null;
-    const info = updateStmt.run(normalized, showId, ep.season, ep.number);
+    const tvmazeAirDate = (typeof ep.airdate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ep.airdate)) ? ep.airdate : null;
+    const info = updateStmt.run(normalized, tvmazeAirDate, showId, ep.season, ep.number);
     updated += info.changes || 0;
   }
 

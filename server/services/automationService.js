@@ -198,7 +198,8 @@ const runSearchCycle = async () => {
         AND (e.next_search_at IS NULL OR e.next_search_at <= datetime('now'))
         AND (
           (e.airstamp IS NOT NULL AND datetime(e.airstamp, '+30 minutes') <= datetime('now'))
-          OR (e.airstamp IS NULL AND e.air_date IS NOT NULL AND date(${getAirDateShiftSql('e.air_date')}) <= ${getAiredCutoffSql()})
+          OR (e.airstamp IS NULL AND s.tvmaze_id IS NOT NULL AND e.air_date IS NOT NULL AND date(e.air_date) <= ${getAiredCutoffSql()})
+          OR (e.airstamp IS NULL AND s.tvmaze_id IS NULL AND e.air_date IS NOT NULL AND date(${getAirDateShiftSql('e.air_date')}) <= ${getAiredCutoffSql()})
         )
     `).all();
 
@@ -230,7 +231,7 @@ const runSearchCycle = async () => {
       if (ep.scene_name && activeTitles.has(ep.scene_name.toLowerCase().trim())) return;
 
       try {
-        const showRow = db.prepare("SELECT folder_path, network, origin_country FROM shows WHERE id = ?").get(ep.show_id);
+        const showRow = db.prepare("SELECT folder_path, network, origin_country, tvmaze_id FROM shows WHERE id = ?").get(ep.show_id);
         const profile = getProfile(ep.quality_profile_id);
         if (!profile) return;
 
@@ -281,8 +282,15 @@ const runSearchCycle = async () => {
         }
 
         // Prevent premature searches on unreleased / unaired episodes
-        if (ep.air_date) {
-          const epDateOnly = localizeAirDate(ep.air_date, showRow?.network, showRow?.origin_country).split('T')[0];
+        if (ep.airstamp) {
+          const readyAt = Date.parse(ep.airstamp) + 30 * 60 * 1000;
+          if (!Number.isNaN(readyAt) && readyAt > Date.now()) {
+            return;
+          }
+        } else if (ep.air_date) {
+          const epDateOnly = showRow?.tvmaze_id
+            ? String(ep.air_date).split('T')[0]
+            : localizeAirDate(ep.air_date, showRow?.network, showRow?.origin_country).split('T')[0];
           const todayDateOnly = new Intl.DateTimeFormat('en-CA').format(new Date());
           if (epDateOnly > todayDateOnly) {
             const next = calculateNextSearchAt(ep, 'episode', { isDownloaded: (ep.status === 'downloaded' || hasFile), isCutoffMet: false });

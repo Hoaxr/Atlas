@@ -258,7 +258,7 @@ if (process.env.NODE_ENV !== 'test') {
            OR EXISTS (
              SELECT 1 FROM episodes e
              WHERE e.show_id = s.id AND e.air_date IS NOT NULL
-               AND (e.airstamp IS NULL OR e.airstamp LIKE '%T12:00:00.000Z')
+               AND (e.airstamp IS NULL OR e.airstamp LIKE '%T12:00:00.000Z' OR e.air_date >= date('now', '-7 days'))
            )
       `).all();
       for (const s of tvmazeBackfillShows) {
