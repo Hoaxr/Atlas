@@ -25,6 +25,7 @@ export const FilterSelect = memo(function FilterSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [menuOffset, setMenuOffset] = useState(0);
+  const [menuMaxHeight, setMenuMaxHeight] = useState(288);
   const ref = useRef(null);
   const menuRef = useRef(null);
 
@@ -65,6 +66,8 @@ export const FilterSelect = memo(function FilterSelect({
       }
 
       setMenuOffset(offset);
+      const availableBelow = window.innerHeight - triggerRect.bottom - 16;
+      setMenuMaxHeight(Math.min(288, Math.max(160, availableBelow)));
     };
 
     adjustPosition();
@@ -135,8 +138,8 @@ export const FilterSelect = memo(function FilterSelect({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.97 }}
             transition={{ duration: 0.14 }}
-            style={{ left: `${menuOffset}px` }}
-            className="absolute top-full mt-2 w-52 max-w-[calc(100vw-1rem)] bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5 max-h-[85vh] overflow-y-auto hide-scrollbar"
+            style={{ left: `${menuOffset}px`, maxHeight: `${menuMaxHeight}px` }}
+            className="absolute top-full mt-2 w-52 max-w-[calc(100vw-1rem)] bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5 overflow-y-auto"
           >
             {options.map(opt => {
               const isSelected = String(value) === String(opt.value);
@@ -179,6 +182,7 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [menuOffset, setMenuOffset] = useState(0);
+  const [menuMaxHeight, setMenuMaxHeight] = useState(288);
   const ref = useRef(null);
   const menuRef = useRef(null);
 
@@ -219,6 +223,8 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
       }
 
       setMenuOffset(offset);
+      const availableBelow = window.innerHeight - triggerRect.bottom - 16;
+      setMenuMaxHeight(Math.min(288, Math.max(160, availableBelow)));
     };
 
     adjustPosition();
@@ -284,8 +290,8 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.97 }}
             transition={{ duration: 0.14 }}
-            style={{ left: `${menuOffset}px` }}
-            className="absolute top-full mt-2 w-56 max-w-[calc(100vw-1rem)] max-h-[85vh] overflow-y-auto bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5 hide-scrollbar"
+            style={{ left: `${menuOffset}px`, maxHeight: `${menuMaxHeight}px` }}
+            className="absolute top-full mt-2 w-56 max-w-[calc(100vw-1rem)] overflow-y-auto bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5"
           >
             {options.map(opt => {
               const isSelected = values.includes(opt.value);
