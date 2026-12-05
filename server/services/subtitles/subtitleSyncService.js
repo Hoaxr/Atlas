@@ -1455,13 +1455,15 @@ const reclassifyForcedSubtitles = async () => {
  * 1. Reclassifies low-cue forced subtitles (<65 cues) -> in_sync.
  * 2. High-confidence constant offset issues (sync_confidence >= minConfidence, |sync_offset| >= 0.2s) -> applyOffsetRepair.
  * 3. High-confidence framerate drift issues (sync_confidence >= minConfidence, |sync_drift| >= 0.0002) -> applyDriftRepair.
+ * 4. Unfixable sync/cut/timing issues (desynced, duration_mismatch, invalid_timing) -> force re-download replacement (and purge corrupt invalid_timing files if none found).
  *
  * @param {object} [options]
  * @param {number} [options.minConfidence=0.70]
  * @param {boolean} [options.dryRun=false]
- * @returns {Promise<{ reclassified: number, offsetRepaired: number, driftRepaired: number, totalRepaired: number, errors: string[] }>}
+ * @param {number} [options.maxRedownloads=50]
+ * @returns {Promise<{ reclassified: number, offsetRepaired: number, driftRepaired: number, redownloaded: number, cleanedInvalid: number, totalRepaired: number, errors: string[] }>}
  */
-const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false } = {}) => {
+const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRedownloads = 50 } = {}) => {
   console.log(`[SubtitleSyncService] Starting Subtitle Auto-Repair (minConfidence: ${minConfidence}, dryRun: ${dryRun})...`);
 
   // Step 1: Reclassify forced tracks
@@ -1499,6 +1501,8 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false } = {}
 
   let offsetRepaired = 0;
   let driftRepaired = 0;
+  let redownloaded = 0;
+  let cleanedInvalid = 0;
   const errors = [];
 
   // Repair offsets
@@ -1539,17 +1543,81 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false } = {}
     }
   }
 
-  const totalRepaired = reclassified + offsetRepaired + driftRepaired;
-  console.log(`[SubtitleSyncService] Auto-repair complete: ${totalRepaired} tracks repaired/reclassified (${reclassified} forced, ${offsetRepaired} offsets, ${driftRepaired} drifts).`);
+  // Step 4: Replace unfixable sync/cut/invalid tracks via forced re-download (capped per run for provider rate limits)
+  const unfixableCandidates = db.prepare(`
+    SELECT id, media_type, media_id, filename, file_path, lang_code, sync_status, track_type, cue_count
+    FROM subtitle_tracks
+    WHERE sync_status IN ('desynced', 'duration_mismatch', 'invalid_timing')
+      AND (is_forced IS NULL OR is_forced = 0)
+      AND (track_type IS NULL OR track_type != 'embedded')
+      AND (sync_status != 'duration_mismatch' OR cue_count IS NULL OR cue_count >= 65 OR cue_count = 0)
+    ORDER BY updated_at ASC NULLS FIRST, id ASC
+    LIMIT ?
+  `).all(maxRedownloads);
+
+  if (unfixableCandidates.length > 0) {
+    const subtitlesService = dryRun ? null : require('./index');
+    for (const track of unfixableCandidates) {
+      if (dryRun) {
+        redownloaded++;
+        continue;
+      }
+      try {
+        let replaced = false;
+        if (track.lang_code) {
+          try {
+            if (track.media_type === 'movie') {
+              const movie = db.prepare('SELECT * FROM movies WHERE id = ?').get(track.media_id);
+              if (movie && movie.file_path && fs.existsSync(movie.file_path)) {
+                const dlRes = await subtitlesService.downloadSubtitlesForMovie(movie, track.lang_code, { force: true });
+                replaced = Boolean(dlRes && dlRes.success);
+              }
+            } else if (track.media_type === 'episode') {
+              const ep = db.prepare('SELECT * FROM episodes WHERE id = ?').get(track.media_id);
+              const show = ep ? db.prepare('SELECT * FROM shows WHERE id = ?').get(ep.show_id) : null;
+              if (ep && show && ep.file_path && fs.existsSync(ep.file_path)) {
+                const dlRes = await subtitlesService.downloadSubtitlesForEpisode(ep, show, track.lang_code, { force: true });
+                replaced = Boolean(dlRes && dlRes.success);
+              }
+            }
+          } catch (dlErr) {
+            if (!/No valid subtitle found/i.test(dlErr.message || '')) {
+              errors.push(`${track.filename}: ${dlErr.message}`);
+            }
+          }
+        }
+
+        if (replaced) {
+          redownloaded++;
+        } else if (track.sync_status === 'invalid_timing') {
+          if (track.file_path && fs.existsSync(track.file_path)) {
+            await fs.promises.unlink(track.file_path).catch(() => {});
+          }
+          db.prepare('DELETE FROM subtitle_tracks WHERE id = ?').run(track.id);
+          cleanedInvalid++;
+        } else {
+          // Rotate updated_at so subsequent runs progress through remaining backlog
+          db.prepare("UPDATE subtitle_tracks SET updated_at = datetime('now') WHERE id = ?").run(track.id);
+        }
+      } catch (err) {
+        errors.push(`${track.filename}: ${err.message}`);
+      }
+    }
+  }
+
+  const totalRepaired = reclassified + offsetRepaired + driftRepaired + redownloaded + cleanedInvalid;
+  console.log(`[SubtitleSyncService] Auto-repair complete: ${totalRepaired} tracks repaired/reclassified (${reclassified} forced, ${offsetRepaired} offsets, ${driftRepaired} drifts, ${redownloaded} re-downloaded, ${cleanedInvalid} invalid removed).`);
 
   if (totalRepaired > 0) {
-    eventBus.success(`Subtitle Auto-Repair: Repaired/reclassified ${totalRepaired} subtitle tracks.`);
+    eventBus.success(`Subtitle Auto-Repair: Fixed ${totalRepaired} subtitle tracks.`);
   }
 
   return {
     reclassified,
     offsetRepaired,
     driftRepaired,
+    redownloaded,
+    cleanedInvalid,
     totalRepaired,
     errors
   };
@@ -1559,7 +1627,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false } = {}
  * Initializes task registry and scheduled cron job
  */
 const init = () => {
-  const cronExp = '0 4 * * 0'; // Sundays at 4:00 AM
+  const cronExp = '0 4 * * *'; // Daily at 4:00 AM
   taskRegistry.registerTask(
     'subtitle_sync_checker',
     'Subtitle Sync & Integrity Checker',
@@ -1572,11 +1640,11 @@ const init = () => {
   registerJob(job);
   console.log('[SubtitleSyncService] Registered and scheduled subtitle_sync_checker task.');
 
-  const repairCronExp = '0 5 * * 0'; // Sundays at 5:00 AM
+  const repairCronExp = '0 5 * * *'; // Daily at 5:00 AM
   taskRegistry.registerTask(
     'subtitle_auto_repair',
     'Subtitle Auto-Repair & Sync Alignment',
-    'Automatically repairs timing offsets, framerate drifts, and reclassifies forced subtitles across the entire library.',
+    'Automatically repairs timing offsets, framerate drifts, reclassifies forced subtitles, and replaces desynced/corrupt tracks.',
     repairCronExp,
     () => autoRepairSubtitles({ minConfidence: 0.70 })
   );
