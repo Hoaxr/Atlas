@@ -348,7 +348,20 @@ export default function LibraryTab({
       
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row gap-3">
-          <input type="text" className="glass-input flex-1" placeholder="e.g. /mnt/nas/movies" value={newPath} onChange={(e) => setNewPath(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && handleAddPath()} />
+          <input
+            type="text"
+            className="glass-input flex-1"
+            placeholder={{
+              movies: 'e.g. /data/movies',
+              tv: 'e.g. /data/tvshows',
+              music: 'e.g. /data/music',
+              books: 'e.g. /data/books',
+              downloads: 'e.g. /data/downloads',
+            }[newPathType] || 'e.g. /data/movies'}
+            value={newPath}
+            onChange={(e) => setNewPath(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleAddPath()}
+          />
           <div className="flex gap-3">
           <CustomSelect
             value={newPathType}
