@@ -76,7 +76,12 @@ export default function Calendar() {
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-  const goToToday = () => setCurrentDate(new Date());
+  const [selectedDate, setSelectedDate] = useState(today);
+
+  const goToToday = () => {
+    setCurrentDate(new Date());
+    setSelectedDate(today);
+  };
 
   const prev = () => {
     const d = new Date(currentDate);
@@ -310,7 +315,158 @@ export default function Calendar() {
 
       {/* ═══════════════════ MONTH VIEW ═══════════════════ */}
       {viewMode === 'month' && calendarGrid ? (<>
-        <div className="rounded-2xl overflow-hidden border border-[#1c2d46] bg-[#0c1424] shadow-2xl">
+        {/* Mobile compact month grid + selected day agenda */}
+        <div className="sm:hidden space-y-4">
+          <div className="rounded-2xl overflow-hidden border border-[#1c2d46] bg-[#0c1424] shadow-xl">
+            <div className="grid grid-cols-7 border-b border-[#1c2d46] bg-[#101e31]">
+              {DAYS.map((d) => (
+                <div key={d} className="text-center py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {d.slice(0, 2)}
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7">
+              {calendarGrid.flat().map((cell, i) => {
+                const colIndex = i % 7;
+                const isLastRow = i >= calendarGrid.flat().length - 7;
+                const isSelected = Boolean(cell && cell.date === selectedDate);
+
+                return (
+                  <button
+                    key={`m-cell-${i}`}
+                    type="button"
+                    disabled={!cell}
+                    onClick={() => {
+                      if (!cell) return;
+                      setSelectedDate(cell.date);
+                      setCurrentDate(new Date(cell.date + 'T00:00:00'));
+                    }}
+                    className={`h-12 p-1 border-r border-b flex flex-col items-center justify-center gap-1 transition-colors
+                      ${!isLastRow ? 'border-b-[#1c2d46]/50' : 'border-b-transparent'}
+                      ${colIndex < 6 ? 'border-r-[#1c2d46]/50' : 'border-r-transparent'}
+                      ${!cell ? 'bg-[#080f1a]/50 cursor-default' : 'bg-[#0a1320] active:bg-[#101e31]'}
+                      ${isSelected ? '!bg-[#102642] ring-1 ring-inset ring-cyan-400/70' : ''}
+                      ${cell?.isToday && !isSelected ? '!bg-[#0c1e34] ring-1 ring-inset ring-cyan-500/40' : ''}
+                    `}
+                  >
+                    {cell && (
+                      <>
+                        <span className={`text-xs leading-none font-semibold ${
+                          cell.isToday
+                            ? 'bg-gradient-to-b from-[#38a7f4] to-[#2291ea] text-slate-950 w-5 h-5 rounded-full flex items-center justify-center font-bold'
+                            : isSelected
+                              ? 'text-cyan-300 font-bold'
+                              : 'text-slate-300'
+                        }`}>
+                          {cell.day}
+                        </span>
+                        <div className="flex items-center justify-center gap-0.5 h-2">
+                          {cell.episodes.slice(0, 3).map((item, idx) => {
+                            const isDownloaded = !!(item.has_file || item.status === 'downloaded');
+                            const isMovie = item.type === 'movie';
+                            return (
+                              <span
+                                key={`dot-${idx}`}
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isDownloaded ? 'bg-emerald-400' : isMovie ? 'bg-purple-400' : 'bg-cyan-400'
+                                }`}
+                              />
+                            );
+                          })}
+                          {cell.episodes.length > 3 && (
+                            <span className="text-[8px] font-bold text-slate-400 leading-none">+</span>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Selected day details */}
+          {(() => {
+            const activeDate = selectedDate || today;
+            const dayEps = groupedByDate[activeDate] || [];
+            const dObj = new Date(activeDate + 'T00:00:00');
+            const isSelectedToday = activeDate === today;
+            return (
+              <div className="rounded-2xl overflow-hidden border border-[#1c2d46] bg-[#0c1626]/90 shadow-lg">
+                <div className={`px-4 py-3 flex items-center justify-between border-b ${
+                  isSelectedToday ? 'bg-cyan-500/15 border-cyan-500/30' : 'bg-[#15243b] border-[#1c2d46]'
+                }`}>
+                  <div>
+                    <p className={`text-sm font-bold ${isSelectedToday ? 'text-cyan-300' : 'text-slate-100'}`}>
+                      {dObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      {dayEps.length === 0 ? 'No releases' : `${dayEps.length} release${dayEps.length > 1 ? 's' : ''}`}
+                    </p>
+                  </div>
+                  {isSelectedToday && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                      Today
+                    </span>
+                  )}
+                </div>
+                {dayEps.length === 0 ? (
+                  <p className="px-4 py-5 text-xs text-slate-400 text-center">
+                    Tap any day with colored dots above to view releases.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-white/5">
+                    {dayEps.map((item, idx) => {
+                      const isDownloaded = !!(item.has_file || item.status === 'downloaded');
+                      const isMovie = item.type === 'movie';
+                      const epCode = !isMovie && item.season_number !== null && item.season_number !== undefined && item.episode_number !== null && item.episode_number !== undefined
+                        ? `S${String(item.season_number).padStart(2, '0')}E${String(item.episode_number).padStart(2, '0')}`
+                        : '';
+                      return (
+                        <div
+                          key={`m-ep-${idx}`}
+                          onClick={() => navigate(isMovie ? `/movies/${item.show_id}` : `/shows/${item.show_id}`)}
+                          className="px-4 py-3 flex items-center gap-3 active:bg-[#101e31]/70 cursor-pointer"
+                        >
+                          <div className={`p-2 rounded-xl border shrink-0 ${
+                            isDownloaded
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                              : isMovie
+                                ? 'bg-[#101e31] border-[#1c2d46] text-purple-400'
+                                : 'bg-[#101e31] border-[#1c2d46] text-cyan-400'
+                          }`}>
+                            {isMovie ? <Film className="w-4 h-4" /> : <Tv className="w-4 h-4" />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-bold text-slate-100 truncate">
+                              {isMovie ? item.title : item.show_title}
+                            </p>
+                            <p className="text-xs text-slate-400 truncate mt-0.5">
+                              {isMovie ? 'Movie Release' : `${epCode}${item.title ? ` · ${item.title}` : ''}`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!isMovie && item.air_time && (
+                              <span className="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
+                                {item.air_time}
+                              </span>
+                            )}
+                            {isDownloaded && (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </div>
+
+        {/* Desktop full 7-column month grid */}
+        <div className="hidden sm:block rounded-2xl overflow-hidden border border-[#1c2d46] bg-[#0c1424] shadow-2xl">
           {/* Day-of-week header */}
           <div className="grid grid-cols-7 border-b border-[#1c2d46] bg-[#101e31]">
             {DAYS.map((d) => (
