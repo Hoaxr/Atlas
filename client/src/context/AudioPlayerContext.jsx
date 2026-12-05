@@ -149,7 +149,7 @@ export function AudioPlayerProvider({ children }) {
     if (!trackList || trackList.length === 0 || index < 0 || index >= trackList.length) return;
 
     const track = trackList[index];
-    const streamUrl = trackStreamUrl(track.id);
+    const streamUrl = track.streamUrl || trackStreamUrl(track.id);
     if (!streamUrl) {
       toast.error('Unable to stream track');
       return;
@@ -177,7 +177,7 @@ export function AudioPlayerProvider({ children }) {
     // MediaSession lockscreen / notification controls
     if ('mediaSession' in navigator) {
       try {
-        const cover = albumCoverUrl(track.album_id || track.album_mbid);
+        const cover = track.coverUrl || albumCoverUrl(track.album_id || track.album_mbid);
         navigator.mediaSession.metadata = new window.MediaMetadata({
           title: track.title || 'Unknown Title',
           artist: track.artist_name || 'Unknown Artist',

@@ -78,7 +78,7 @@ export default function MusicPlayerBar() {
 
   const activeProgress = isScrubbing ? scrubProgress : progress;
   const progressPercent = duration > 0 ? (activeProgress / duration) * 100 : 0;
-  const coverUrl = albumCoverUrl(currentTrack.album_id || currentTrack.album_mbid);
+  const coverUrl = currentTrack.coverUrl || albumCoverUrl(currentTrack.album_id || currentTrack.album_mbid);
 
   const formatLabel = (currentTrack.format || currentTrack.file_format || '').toUpperCase();
 
@@ -175,12 +175,14 @@ export default function MusicPlayerBar() {
               tabIndex={0}
               aria-label={`Go to album ${currentTrack.album_title || ''}`}
               onClick={() => {
-                if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
+                if (currentTrack.book_id) navigate(`/books/${currentTrack.book_id}`);
+                else if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
+                  if (currentTrack.book_id) navigate(`/books/${currentTrack.book_id}`);
+                  else if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
                 }
               }}
               className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-white/10 shadow-md cursor-pointer group focus:outline-none focus:ring-1 focus:ring-cyan-400"
@@ -206,7 +208,8 @@ export default function MusicPlayerBar() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (currentTrack.artist_id) navigate(`/music/artists/${currentTrack.artist_id}`);
+                    if (currentTrack.author_id) navigate(`/books/authors/${currentTrack.author_id}`);
+                    else if (currentTrack.artist_id) navigate(`/music/artists/${currentTrack.artist_id}`);
                   }}
                   className="text-sm sm:text-base font-bold text-white hover:text-cyan-400 transition-colors truncate cursor-pointer leading-tight text-left"
                   title={currentTrack.artist_name}
@@ -223,7 +226,8 @@ export default function MusicPlayerBar() {
               <button
                 type="button"
                 onClick={() => {
-                  if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
+                  if (currentTrack.book_id) navigate(`/books/${currentTrack.book_id}`);
+                  else if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
                 }}
                 className="text-xs sm:text-sm text-slate-300 hover:text-white transition-colors truncate cursor-pointer mt-0.5 text-left block"
                 title={currentTrack.title || currentTrack.album_title}
