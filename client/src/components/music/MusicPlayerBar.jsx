@@ -167,9 +167,9 @@ export default function MusicPlayerBar() {
 
       {/* ── Main Persistent Bottom Player Bar ───────────────────────────────── */}
       <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-slate-950/80 backdrop-blur-2xl border-t border-white/10 shadow-[0_-8px_30px_rgba(0,0,0,0.6)]">
-        <div className="w-full px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
+        <div className="w-full px-3 sm:px-6 py-2 sm:py-2.5 grid grid-cols-[1fr_auto] sm:flex items-center sm:justify-between gap-x-2 gap-y-1.5 sm:gap-4">
           {/* Left: Track info */}
-          <div className="flex items-center gap-3 min-w-0 w-1/4 sm:w-1/3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 sm:w-1/3">
             <div
               role="button"
               tabIndex={0}
@@ -238,12 +238,12 @@ export default function MusicPlayerBar() {
           </div>
 
           {/* Center: Controls & Scrubber */}
-          <div className="flex flex-col items-center flex-1 max-w-lg min-w-0">
+          <div className="contents sm:flex sm:flex-col sm:items-center sm:flex-1 sm:max-w-lg sm:min-w-0">
             {/* Control buttons */}
-            <div className="flex items-center gap-5 sm:gap-6">
+            <div className="flex items-center gap-2 sm:gap-6 justify-end sm:justify-center">
               <button
                 onClick={toggleShuffle}
-                className={`p-1 transition-colors ${
+                className={`hidden sm:inline-flex p-1 transition-colors ${
                   isShuffle ? 'text-cyan-400' : 'text-slate-400/80 hover:text-white'
                 }`}
                 title="Shuffle"
@@ -281,7 +281,7 @@ export default function MusicPlayerBar() {
 
               <button
                 onClick={toggleRepeat}
-                className={`p-1 transition-colors relative ${
+                className={`hidden sm:inline-flex p-1 transition-colors relative ${
                   repeatMode !== 'none' ? 'text-cyan-400' : 'text-slate-400/80 hover:text-white'
                 }`}
                 title={`Repeat: ${repeatMode}`}
@@ -292,11 +292,29 @@ export default function MusicPlayerBar() {
                   <Repeat className="w-4 h-4" />
                 )}
               </button>
+
+              {/* Mobile-only Queue & Close buttons */}
+              <button
+                onClick={() => setQueueVisible((prev) => !prev)}
+                className={`sm:hidden p-1 transition-colors ${
+                  queueVisible ? 'text-cyan-400' : 'text-slate-400 hover:text-white'
+                }`}
+                title="Queue"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+              <button
+                onClick={clearQueue}
+                className="sm:hidden p-1 text-slate-500 hover:text-rose-400 transition-colors"
+                title="Close player"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             {/* Scrub slider */}
-            <div className="w-full flex items-center gap-3 mt-1">
-              <span className="text-xs font-semibold text-slate-300 w-10 text-right shrink-0 tabular-nums">
+            <div className="col-span-2 sm:col-span-1 w-full flex items-center gap-2 sm:gap-3 sm:mt-1">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-300 w-9 sm:w-10 text-right shrink-0 tabular-nums">
                 {formatTime(activeProgress)}
               </span>
 
@@ -368,7 +386,7 @@ export default function MusicPlayerBar() {
           </div>
 
           {/* Right: Volume & Queue */}
-          <div className="flex items-center gap-3 sm:gap-4 justify-end w-1/4 sm:w-1/3">
+          <div className="hidden sm:flex items-center gap-3 sm:gap-4 justify-end sm:w-1/3">
             {/* Volume Control */}
             <div className="flex items-center gap-2">
               <button
