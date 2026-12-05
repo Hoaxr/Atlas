@@ -395,11 +395,10 @@ export default function SystemTasks() {
           {groupedTasks.map((group) => (
             <div key={group.id} className="space-y-2.5">
               {selectedCategory === 'all' && (
-                <div className="flex items-center justify-between px-1">
+                <div className="flex items-center px-1">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     {group.label}
                   </h2>
-                  <span className="text-[11px] font-mono text-slate-500">{group.items.length}</span>
                 </div>
               )}
 
