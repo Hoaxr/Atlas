@@ -242,7 +242,7 @@ const getMovieById = async (id) => {
 const getShowById = async (id) => {
   return withCache(`show_${id}`, async () => {
     try {
-      const response = await tmdbApi.get(`/tv/${id}`, { params: { append_to_response: 'videos,credits,aggregate_credits' } });
+      const response = await tmdbApi.get(`/tv/${id}`, { params: { append_to_response: 'videos,credits,aggregate_credits,external_ids' } });
       return response.data;
     } catch (error) {
       if (error.response?.status === 404) return null;

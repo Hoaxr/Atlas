@@ -182,16 +182,28 @@ async function syncShowEpisodes(showId, showMeta = null) {
   if (!showId) return { tvmazeId: null, updated: 0 };
 
   const row = showMeta || db.prepare(
-    'SELECT id, title, year, tvmaze_id FROM shows WHERE id = ?'
+    'SELECT id, title, year, tvmaze_id, tmdb_id FROM shows WHERE id = ?'
   ).get(showId);
 
   if (!row) return { tvmazeId: null, updated: 0 };
 
   let tvmazeId = row.tvmaze_id || null;
   if (!tvmazeId) {
+    let imdbId = row.imdb_id || null;
+    let tvdbId = row.tvdb_id || null;
+    if (!imdbId && !tvdbId && row.tmdb_id) {
+      try {
+        const tmdbService = require('./tmdbService');
+        const details = await tmdbService.getShowById(row.tmdb_id);
+        imdbId = details?.external_ids?.imdb_id || null;
+        tvdbId = details?.external_ids?.tvdb_id || null;
+      } catch {
+        // Ignore TMDB external_ids lookup failure and fall back to title/year
+      }
+    }
     const resolved = await resolveShow({
-      imdb_id: row.imdb_id,
-      tvdb_id: row.tvdb_id,
+      imdb_id: imdbId,
+      tvdb_id: tvdbId,
       title: row.title,
       year: row.year || extractYear(row.first_air_date),
     });

@@ -8,6 +8,7 @@ const indexerService = require('./indexerService');
 const downloadClientService = require('./downloadClientService');
 const taskRegistry = require('./taskRegistry');
 const tmdbService = require('./tmdbService');
+const tvmazeService = require('./tvmazeService');
 const imageService = require('./imageService');
 const musicScannerService = require('./musicScannerService');
 const eventBus = require('./eventBus');
@@ -495,6 +496,7 @@ const runRefreshMetadata = async () => {
 
           runStaleDeletion();
         }
+        await tvmazeService.syncShowEpisodes(show.id).catch(() => {});
         showsUpdated++;
       } else {
         db.prepare("UPDATE shows SET last_refreshed_at = datetime('now') WHERE id = ?").run(show.id);
@@ -1095,6 +1097,7 @@ const runDeepMetadataRefresh = async () => {
             }
           })();
         }
+        await tvmazeService.syncShowEpisodes(show.id).catch(() => {});
 
         showsUpdated++;
       } else {
