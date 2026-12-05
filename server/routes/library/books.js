@@ -8,7 +8,7 @@ const bookLibraryService = require('../../services/bookLibraryService');
 const bookImportService = require('../../services/bookImportService');
 const indexerService = require('../../services/indexerService');
 const downloadClientService = require('../../services/downloadClientService');
-const { isPathContainedInLibrary } = require('./helpers');
+const { isPathContainedInLibrary } = require('../../utils/fileUtils');
 
 // ── Metadata Search (Open Library) ───────────────────────────────────────────
 
