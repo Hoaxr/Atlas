@@ -3,6 +3,25 @@ import { X, Search, Plus, Loader2, BookOpen, User, Headphones } from 'lucide-rea
 import toast from 'react-hot-toast';
 import api from '../../lib/api';
 
+const ThumbImage = ({ src, fallback: FallbackIcon, wrapperClass, iconClass }) => {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className={wrapperClass}>
+      {src && !failed ? (
+        <img
+          src={src}
+          alt=""
+          loading="lazy"
+          className="w-full h-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <FallbackIcon className={iconClass} />
+      )}
+    </div>
+  );
+};
+
 export default function AddBookModal({ open, onClose, onAdded }) {
   const [searchMode, setSearchMode] = useState('book'); // 'book' | 'author'
   const [bookType, setBookType] = useState('ebook'); // 'ebook' | 'audiobook'
@@ -166,9 +185,12 @@ export default function AddBookModal({ open, onClose, onAdded }) {
             items.map((a) => (
               <div key={a.olid} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/50 border border-white/5 hover:border-cyan-500/30 transition-colors">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-full bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500">
-                    {a.image_url ? <img src={a.image_url} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <User className="w-5 h-5" />}
-                  </div>
+                  <ThumbImage
+                    src={a.image_url}
+                    fallback={User}
+                    wrapperClass="w-11 h-11 rounded-full bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500"
+                    iconClass="w-5 h-5"
+                  />
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-slate-100 truncate">{a.name}</p>
                     <p className="text-xs text-slate-400 truncate">
@@ -190,9 +212,12 @@ export default function AddBookModal({ open, onClose, onAdded }) {
             items.map((b) => (
               <div key={b.olid} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/50 border border-white/5 hover:border-cyan-500/30 transition-colors">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-14 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500">
-                    {b.cover_url ? <img src={b.cover_url} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} /> : <BookOpen className="w-5 h-5" />}
-                  </div>
+                  <ThumbImage
+                    src={b.cover_url}
+                    fallback={BookOpen}
+                    wrapperClass="w-10 h-14 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500"
+                    iconClass="w-5 h-5"
+                  />
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-slate-100 truncate">{b.title}</p>
                     <p className="text-xs text-slate-400 truncate">

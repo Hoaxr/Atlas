@@ -464,7 +464,7 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      imgSrc: ["'self'", "data:", "blob:", "https://image.tmdb.org"],
+      imgSrc: ["'self'", "data:", "blob:", "https://image.tmdb.org", "https://covers.openlibrary.org", "https://*.archive.org"],
       fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"],
       connectSrc: ["'self'", "ws:", "wss:", "https://api.github.com"],
       manifestSrc: ["'self'"],
