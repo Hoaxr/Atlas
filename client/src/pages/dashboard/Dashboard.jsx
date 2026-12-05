@@ -25,6 +25,18 @@ import BulkActions from '../../components/dashboard/BulkActions';
 import ManualSearchModal from '../../components/ManualSearchModal';
 
 
+const readMultiFilter = (key) => {
+  try {
+    const stored = localStorage.getItem(key);
+    if (!stored || stored === 'all') return [];
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed) ? parsed.map(String) : [String(parsed)];
+  } catch {
+    const raw = localStorage.getItem(key);
+    return raw && raw !== 'all' ? [raw] : [];
+  }
+};
+
 export default function Dashboard() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -105,20 +117,12 @@ export default function Dashboard() {
 
   const [statusFilter, setStatusFilter] = useState(() => localStorage.getItem(scopeKey('StatusFilter')) || 'all');
   const [watchedFilter, setWatchedFilter] = useState(() => localStorage.getItem(scopeKey('WatchedFilter')) || 'all');
-  const [genreFilter, setGenreFilter] = useState(() => {
-    try {
-      const stored = localStorage.getItem(scopeKey('GenreFilter'));
-      if (stored && stored !== 'all') return JSON.parse(stored);
-    } catch {
-      /* ignore parse error */
-    }
-    return [];
-  });
-  const [qualityFilter, setQualityFilter] = useState(() => localStorage.getItem(scopeKey('QualityFilter')) || 'all');
-  const [resolutionFilter, setResolutionFilter] = useState(() => localStorage.getItem(scopeKey('ResolutionFilter')) || 'all');
-  const [codecFilter, setCodecFilter] = useState(() => localStorage.getItem(scopeKey('CodecFilter')) || 'all');
-  const [yearFilter, setYearFilter] = useState(() => localStorage.getItem(scopeKey('YearFilter')) || 'all');
-  const [tmdbStatusFilter, setTmdbStatusFilter] = useState(() => localStorage.getItem(scopeKey('TmdbStatusFilter')) || 'all');
+  const [genreFilter, setGenreFilter] = useState(() => readMultiFilter(scopeKey('GenreFilter')));
+  const [qualityFilter, setQualityFilter] = useState(() => readMultiFilter(scopeKey('QualityFilter')));
+  const [resolutionFilter, setResolutionFilter] = useState(() => readMultiFilter(scopeKey('ResolutionFilter')));
+  const [codecFilter, setCodecFilter] = useState(() => readMultiFilter(scopeKey('CodecFilter')));
+  const [yearFilter, setYearFilter] = useState(() => readMultiFilter(scopeKey('YearFilter')));
+  const [tmdbStatusFilter, setTmdbStatusFilter] = useState(() => readMultiFilter(scopeKey('TmdbStatusFilter')));
   const [ratingFilter, setRatingFilter] = useState('all');
   const [sort, setSort] = useState(() => localStorage.getItem(scopeKey('Sort')) || 'added_desc');
   const [viewStyle, setViewStyle] = useState(() => localStorage.getItem('dashboardViewStyle') || 'grid');
@@ -211,8 +215,8 @@ export default function Dashboard() {
     const ratingParam = searchParams.get('rating');
     const genreParam = searchParams.get('genre');
     if (yearParam) {
-      setYearFilter(yearParam);
-      localStorage.setItem(scopeKey('YearFilter'), yearParam);
+      setYearFilter([String(yearParam)]);
+      localStorage.setItem(scopeKey('YearFilter'), JSON.stringify([String(yearParam)]));
     }
     if (ratingParam) {
       setRatingFilter(ratingParam);
@@ -229,14 +233,15 @@ export default function Dashboard() {
     localStorage.setItem(scopeKey('StatusFilter'), statusFilter);
     localStorage.setItem(scopeKey('WatchedFilter'), watchedFilter);
     localStorage.setItem(scopeKey('GenreFilter'), JSON.stringify(genreFilter));
-    localStorage.setItem(scopeKey('QualityFilter'), qualityFilter);
-    localStorage.setItem(scopeKey('ResolutionFilter'), resolutionFilter);
-    localStorage.setItem(scopeKey('CodecFilter'), codecFilter);
-    localStorage.setItem(scopeKey('YearFilter'), yearFilter);
+    localStorage.setItem(scopeKey('QualityFilter'), JSON.stringify(qualityFilter));
+    localStorage.setItem(scopeKey('ResolutionFilter'), JSON.stringify(resolutionFilter));
+    localStorage.setItem(scopeKey('CodecFilter'), JSON.stringify(codecFilter));
+    localStorage.setItem(scopeKey('YearFilter'), JSON.stringify(yearFilter));
+    localStorage.setItem(scopeKey('TmdbStatusFilter'), JSON.stringify(tmdbStatusFilter));
     localStorage.setItem(scopeKey('Sort'), sort);
     // scopeKey is derived from viewMode; persistence should not re-run per render
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewStyle, statusFilter, watchedFilter, genreFilter, qualityFilter, resolutionFilter, codecFilter, yearFilter, sort]);
+  }, [viewStyle, statusFilter, watchedFilter, genreFilter, qualityFilter, resolutionFilter, codecFilter, yearFilter, tmdbStatusFilter, sort]);
 
   // Reset filters when switching between movies and shows
   const [page, setPage] = useState(1);
@@ -245,16 +250,13 @@ export default function Dashboard() {
   useEffect(() => {
     setStatusFilter(() => localStorage.getItem(scopeKey('StatusFilter')) || 'all');
     setWatchedFilter(() => localStorage.getItem(scopeKey('WatchedFilter')) || 'all');
-    try {
-      const stored = localStorage.getItem(scopeKey('GenreFilter'));
-      setGenreFilter(stored && stored !== 'all' ? JSON.parse(stored) : []);
-    } catch { setGenreFilter([]); }
-    setQualityFilter(localStorage.getItem(scopeKey('QualityFilter')) || 'all');
-    setResolutionFilter(localStorage.getItem(scopeKey('ResolutionFilter')) || 'all');
-    setCodecFilter(localStorage.getItem(scopeKey('CodecFilter')) || 'all');
-    setYearFilter(localStorage.getItem(scopeKey('YearFilter')) || 'all');
+    setGenreFilter(readMultiFilter(scopeKey('GenreFilter')));
+    setQualityFilter(readMultiFilter(scopeKey('QualityFilter')));
+    setResolutionFilter(readMultiFilter(scopeKey('ResolutionFilter')));
+    setCodecFilter(readMultiFilter(scopeKey('CodecFilter')));
+    setYearFilter(readMultiFilter(scopeKey('YearFilter')));
     setSort(localStorage.getItem(scopeKey('Sort')) || 'added_desc');
-    setTmdbStatusFilter('all');
+    setTmdbStatusFilter(readMultiFilter(scopeKey('TmdbStatusFilter')));
     setRatingFilter('all');
     setPage(1);
 
@@ -439,8 +441,8 @@ export default function Dashboard() {
     }
 
     // TMDB status filter (shows only)
-    if (tmdbStatusFilter !== 'all') {
-      items = items.filter(item => item.tmdb_status === tmdbStatusFilter);
+    if (tmdbStatusFilter.length > 0) {
+      items = items.filter(item => tmdbStatusFilter.includes(item.tmdb_status));
     }
 
     // Watched filter
@@ -451,8 +453,8 @@ export default function Dashboard() {
     }
 
     // Year filter
-    if (yearFilter !== 'all') {
-      items = items.filter(item => String(item.year) === String(yearFilter));
+    if (yearFilter.length > 0) {
+      items = items.filter(item => yearFilter.includes(String(item.year)));
     }
 
     // Genre filter
@@ -465,18 +467,18 @@ export default function Dashboard() {
     }
 
     // Quality profile filter
-    if (qualityFilter !== 'all') {
-      items = items.filter(item => item.quality_profile_name === qualityFilter);
+    if (qualityFilter.length > 0) {
+      items = items.filter(item => qualityFilter.includes(item.quality_profile_name));
     }
 
     // Resolution filter
-    if (resolutionFilter !== 'all') {
-      items = items.filter(item => (item.resolution || parseResolution(item.scene_name || item.sample_episode_path || item.file_path)) === resolutionFilter);
+    if (resolutionFilter.length > 0) {
+      items = items.filter(item => resolutionFilter.includes(item.resolution || parseResolution(item.scene_name || item.sample_episode_path || item.file_path)));
     }
 
     // Codec filter
-    if (codecFilter !== 'all') {
-      items = items.filter(item => (item.codec || parseCodec(item.scene_name || item.sample_episode_path || item.file_path)) === codecFilter);
+    if (codecFilter.length > 0) {
+      items = items.filter(item => codecFilter.includes(item.codec || parseCodec(item.scene_name || item.sample_episode_path || item.file_path)));
     }
 
     // Rating filter (from statistics page)
@@ -516,7 +518,7 @@ export default function Dashboard() {
   // --- Active filter chips ---
   const activeFilters = [];
   if (searchQuery.trim()) activeFilters.push({ key: 'search', label: `"${searchQuery}"` });
-  if (yearFilter !== 'all') activeFilters.push({ key: 'year', label: `Year: ${yearFilter}` });
+  if (yearFilter.length > 0) activeFilters.push({ key: 'year', label: `Years: ${yearFilter.join(', ')}` });
   if (statusFilter !== 'all') {
     const statusLabels = { monitored: 'Monitored', unmonitored: 'Unmonitored', downloaded: 'Downloaded', downloading: 'Downloading', missing: 'Missing' };
     activeFilters.push({ key: 'status', label: statusLabels[statusFilter] || statusFilter });
@@ -525,38 +527,38 @@ export default function Dashboard() {
     activeFilters.push({ key: 'watched', label: watchedFilter === 'watched' ? 'Watched' : 'Unwatched' });
   }
   if (genreFilter.length > 0) activeFilters.push({ key: 'genre', label: `Genres: ${genreFilter.join(', ')}` });
-  if (qualityFilter !== 'all') activeFilters.push({ key: 'quality', label: qualityFilter });
-  if (resolutionFilter !== 'all') activeFilters.push({ key: 'resolution', label: resolutionFilter });
-  if (codecFilter !== 'all') activeFilters.push({ key: 'codec', label: codecFilter });
+  if (qualityFilter.length > 0) activeFilters.push({ key: 'quality', label: `Quality: ${qualityFilter.join(', ')}` });
+  if (resolutionFilter.length > 0) activeFilters.push({ key: 'resolution', label: `Resolution: ${resolutionFilter.join(', ')}` });
+  if (codecFilter.length > 0) activeFilters.push({ key: 'codec', label: `Codec: ${codecFilter.join(', ')}` });
   if (ratingFilter !== 'all') activeFilters.push({ key: 'rating', label: `Rating: ${ratingFilter}` });
-  if (tmdbStatusFilter !== 'all') activeFilters.push({ key: 'tmdbStatus', label: `Show: ${tmdbStatusFilter}` });
+  if (tmdbStatusFilter.length > 0) activeFilters.push({ key: 'tmdbStatus', label: `Show: ${tmdbStatusFilter.join(', ')}` });
   if (alphaFilter) activeFilters.push({ key: 'alpha', label: alphaFilter });
 
   const clearFilter = (key) => {
     if (key === 'search') setSearchQuery('');
-    if (key === 'year') setYearFilter('all');
+    if (key === 'year') setYearFilter([]);
     if (key === 'status') setStatusFilter('all');
     if (key === 'watched') setWatchedFilter('all');
     if (key === 'genre') setGenreFilter([]);
-    if (key === 'quality') setQualityFilter('all');
-    if (key === 'resolution') setResolutionFilter('all');
-    if (key === 'codec') setCodecFilter('all');
+    if (key === 'quality') setQualityFilter([]);
+    if (key === 'resolution') setResolutionFilter([]);
+    if (key === 'codec') setCodecFilter([]);
     if (key === 'rating') setRatingFilter('all');
-    if (key === 'tmdbStatus') setTmdbStatusFilter('all');
+    if (key === 'tmdbStatus') setTmdbStatusFilter([]);
     if (key === 'alpha') setAlphaFilter(null);
   };
 
   const clearAllFilters = () => {
     setSearchQuery('');
-    setYearFilter('all');
+    setYearFilter([]);
     setStatusFilter('all');
     setWatchedFilter('all');
     setGenreFilter([]);
-    setQualityFilter('all');
-    setResolutionFilter('all');
-    setCodecFilter('all');
+    setQualityFilter([]);
+    setResolutionFilter([]);
+    setCodecFilter([]);
     setRatingFilter('all');
-    setTmdbStatusFilter('all');
+    setTmdbStatusFilter([]);
     setAlphaFilter(null);
   };
 
@@ -776,9 +778,9 @@ export default function Dashboard() {
             )}
 
             {allQualities.length > 0 && (
-              <FilterSelect
-                value={qualityFilter}
-                onChange={e => setQualityFilter(e.target.value)}
+              <MultiFilterSelect
+                values={qualityFilter}
+                onChange={setQualityFilter}
                 label="All Quality"
                 icon={Layers}
                 mobileIconOnly
@@ -788,7 +790,7 @@ export default function Dashboard() {
                 {allQualities.map(q => (
                   <option key={q} value={q}>{q}</option>
                 ))}
-              </FilterSelect>
+              </MultiFilterSelect>
             )}
 
             <FilterSelect
@@ -1064,21 +1066,21 @@ export default function Dashboard() {
               className="p-3 sm:p-3.5 rounded-xl bg-[#0d1829]/90 border border-[#1c2d46] shadow-lg shadow-black/30 mt-1"
             >
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-2">
-                <FilterSelect
-                  value={yearFilter}
-                  onChange={e => setYearFilter(e.target.value)}
+                <MultiFilterSelect
+                  values={yearFilter}
+                  onChange={setYearFilter}
                   label="All Years"
                   icon={Calendar}
                 >
                   {allYears.map(year => (
-                    <option key={year} value={year}>{year}</option>
+                    <option key={year} value={String(year)}>{year}</option>
                   ))}
-                </FilterSelect>
+                </MultiFilterSelect>
 
                 {viewMode === 'shows' && (
-                  <FilterSelect
-                    value={tmdbStatusFilter}
-                    onChange={e => setTmdbStatusFilter(e.target.value)}
+                  <MultiFilterSelect
+                    values={tmdbStatusFilter}
+                    onChange={setTmdbStatusFilter}
                     label="Show: All"
                     icon={Tv}
                   >
@@ -1086,7 +1088,7 @@ export default function Dashboard() {
                     <option value="Ended">Ended</option>
                     <option value="Canceled">Canceled</option>
                     <option value="In Production">In Production</option>
-                  </FilterSelect>
+                  </MultiFilterSelect>
                 )}
 
                 <FilterSelect
@@ -1100,29 +1102,29 @@ export default function Dashboard() {
                 </FilterSelect>
 
                 {allResolutions.length > 0 && (
-                  <FilterSelect
-                    value={resolutionFilter}
-                    onChange={e => setResolutionFilter(e.target.value)}
+                  <MultiFilterSelect
+                    values={resolutionFilter}
+                    onChange={setResolutionFilter}
                     label="All Resolutions"
                     icon={Monitor}
                   >
                     {allResolutions.map(r => (
                       <option key={r} value={r}>{r}</option>
                     ))}
-                  </FilterSelect>
+                  </MultiFilterSelect>
                 )}
 
                 {allCodecs.length > 0 && (
-                  <FilterSelect
-                    value={codecFilter}
-                    onChange={e => setCodecFilter(e.target.value)}
+                  <MultiFilterSelect
+                    values={codecFilter}
+                    onChange={setCodecFilter}
                     label="All Codecs"
                     icon={FileVideo}
                   >
                     {allCodecs.map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
-                  </FilterSelect>
+                  </MultiFilterSelect>
                 )}
               </div>
             </motion.div>
@@ -1756,17 +1758,7 @@ export default function Dashboard() {
               <>
                 <p>No {viewMode === 'movies' ? 'movies' : 'TV shows'} match your current filters.</p>
                 <button
-                  onClick={() => {
-                    setStatusFilter('all');
-                    setWatchedFilter('all');
-                    setGenreFilter([]);
-                    setQualityFilter('all');
-                    setResolutionFilter('all');
-                    setCodecFilter('all');
-                    setYearFilter('all');
-                    setRatingFilter('all');
-                    setSearchQuery('');
-                  }}
+                  onClick={clearAllFilters}
                   className="mt-5 px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-sm font-medium transition-all flex items-center gap-2"
                 >
                   <RotateCcw className="w-4 h-4" /> Clear Filters

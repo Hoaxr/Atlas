@@ -293,11 +293,24 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
             style={{ left: `${menuOffset}px`, maxHeight: `${menuMaxHeight}px` }}
             className="absolute top-full mt-2 w-56 max-w-[calc(100vw-1rem)] overflow-y-auto bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5"
           >
+            {selectedCount > 0 && (
+              <div className="flex items-center justify-between px-2.5 py-1.5 mb-1 border-b border-[#1c2d46] text-[11px]">
+                <span className="font-medium text-slate-400">{selectedCount} selected</span>
+                <button
+                  type="button"
+                  onClick={() => onChange([])}
+                  className="font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
             {options.map(opt => {
-              const isSelected = values.includes(opt.value);
+              const optKey = String(opt.value);
+              const isSelected = values.some(v => String(v) === optKey);
               return (
                 <label
-                  key={opt.value}
+                  key={optKey}
                   className={`w-full text-left px-2.5 py-2 rounded-lg text-sm flex items-center justify-between transition-colors cursor-pointer ${
                     isSelected
                       ? 'text-white font-medium hover:bg-[#162740]'
@@ -320,8 +333,8 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
                     checked={isSelected}
                     onChange={(e) => {
                       const newValues = e.target.checked 
-                        ? [...values, opt.value] 
-                        : values.filter(v => v !== opt.value);
+                        ? [...values.filter(v => String(v) !== optKey), optKey] 
+                        : values.filter(v => String(v) !== optKey);
                       onChange(newValues);
                     }}
                   />
