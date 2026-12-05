@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, memo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Check, ChevronUp } from 'lucide-react';
-import { memo } from 'react';
 
 export const SortIcon = memo(function SortIcon({ field, sort }) {
   if (!sort || !sort.startsWith(field)) return null;
@@ -103,12 +103,12 @@ export const FilterSelect = memo(function FilterSelect({
         aria-label={title || selected.label}
         className={`relative ${
           mobileIconOnly
-            ? 'w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center sm:justify-between gap-1.5 sm:gap-4'
-            : 'w-full flex items-center justify-between gap-3.5 sm:gap-4 px-3.5 py-2'
-        } text-xs sm:text-sm font-medium rounded-xl border transition-colors ${
+            ? 'w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center sm:justify-between gap-1.5 sm:gap-3'
+            : 'w-full flex items-center justify-between gap-3 sm:gap-3.5 px-3.5 py-2'
+        } text-xs sm:text-sm font-medium rounded-xl border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 ${
           isActive
-            ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
-            : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
+            ? 'bg-cyan-500/10 text-cyan-200 border-cyan-500/40 shadow-sm shadow-cyan-500/10'
+            : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-cyan-500/30 hover:bg-[#13233a] hover:text-white'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -121,38 +121,47 @@ export const FilterSelect = memo(function FilterSelect({
         </div>
         <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${
           mobileIconOnly ? 'hidden sm:block' : ''
-        } ${isActive ? 'text-[#aac6dd]' : 'text-slate-400'} ${isOpen ? 'rotate-180' : ''}`} />
+        } ${isActive ? 'text-cyan-400' : 'text-slate-400'} ${isOpen ? 'rotate-180' : ''}`} />
         {mobileIconOnly && isFiltered && (
-          <span className="sm:hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-[#0e1a2b]" />
+          <span className="sm:hidden absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-[#0d1829]" />
         )}
       </button>
 
-      {isOpen && (
-        <div
-          ref={menuRef}
-          style={{ left: `${menuOffset}px` }}
-          className="absolute top-full mt-1.5 w-48 max-w-[calc(100vw-1rem)] bg-[#0e1a2b] border border-[#1c2d46] rounded-xl shadow-xl shadow-black/50 z-[60] overflow-hidden py-1 max-h-[85vh] overflow-y-auto hide-scrollbar"
-        >
-          {options.map(opt => (
-            <button
-              key={opt.value}
-              type="button"
-              className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors ${
-                String(value) === String(opt.value)
-                  ? 'bg-[#0d2b51] text-[#e7ecf6] font-medium'
-                  : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
-              }`}
-              onClick={() => {
-                onChange({ target: { value: opt.value } });
-                setIsOpen(false);
-              }}
-            >
-              <span className="truncate">{opt.label}</span>
-              {String(value) === String(opt.value) && <Check className="w-4 h-4 text-[#aac6dd] shrink-0" />}
-            </button>
-          ))}
-        </div>
-      )}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            ref={menuRef}
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.14 }}
+            style={{ left: `${menuOffset}px` }}
+            className="absolute top-full mt-2 w-52 max-w-[calc(100vw-1rem)] bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5 max-h-[85vh] overflow-y-auto hide-scrollbar"
+          >
+            {options.map(opt => {
+              const isSelected = String(value) === String(opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className={`w-full text-left px-2.5 py-2 rounded-lg text-sm flex items-center justify-between gap-2 transition-colors ${
+                    isSelected
+                      ? 'bg-cyan-500/15 text-cyan-300 font-medium'
+                      : 'text-slate-300 hover:bg-[#162740] hover:text-white'
+                  }`}
+                  onClick={() => {
+                    onChange({ target: { value: opt.value } });
+                    setIsOpen(false);
+                  }}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {isSelected && <Check className="w-4 h-4 text-cyan-400 shrink-0" />}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 });
@@ -241,12 +250,12 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
         aria-label={title || `${label}${selectedCount > 0 ? ` (${selectedCount})` : ''}`}
         className={`relative ${
           mobileIconOnly
-            ? 'w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center sm:justify-between gap-1.5 sm:gap-4'
-            : 'w-full flex items-center justify-between gap-3.5 sm:gap-4 px-3.5 py-2'
-        } text-xs sm:text-sm font-medium rounded-xl border transition-colors ${
+            ? 'w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center sm:justify-between gap-1.5 sm:gap-3'
+            : 'w-full flex items-center justify-between gap-3 sm:gap-3.5 px-3.5 py-2'
+        } text-xs sm:text-sm font-medium rounded-xl border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 ${
           isMultiActive
-            ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
-            : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
+            ? 'bg-cyan-500/10 text-cyan-200 border-cyan-500/40 shadow-sm shadow-cyan-500/10'
+            : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-cyan-500/30 hover:bg-[#13233a] hover:text-white'
         }`}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -259,7 +268,7 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
         </div>
         <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${
           mobileIconOnly ? 'hidden sm:block' : ''
-        } ${isMultiActive ? 'text-[#aac6dd]' : 'text-slate-400'} ${isOpen ? 'rotate-180' : ''}`} />
+        } ${isMultiActive ? 'text-cyan-400' : 'text-slate-400'} ${isOpen ? 'rotate-180' : ''}`} />
         {mobileIconOnly && selectedCount > 0 && (
           <span className="sm:hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-cyan-500 text-slate-950 text-[10px] font-bold flex items-center justify-center shadow-sm">
             {selectedCount}
@@ -267,45 +276,55 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
         )}
       </button>
 
-      {isOpen && (
-        <div
-          ref={menuRef}
-          style={{ left: `${menuOffset}px` }}
-          className="absolute top-full mt-1.5 w-56 max-w-[calc(100vw-1rem)] max-h-[85vh] overflow-y-auto bg-[#0e1a2b] border border-[#1c2d46] rounded-xl shadow-xl shadow-black/50 z-[60] py-1.5 hide-scrollbar"
-        >
-          {options.map(opt => {
-            const isSelected = values.includes(opt.value);
-            return (
-              <label
-                key={opt.value}
-                className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#0d2b51]/60 text-white font-medium'
-                    : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
-                }`}
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isSelected ? 'bg-[#0d2b51] border-[#1b4273]' : 'bg-slate-900 border-slate-700/80'}`}>
-                    {isSelected && <Check className="w-3 h-3 text-[#e7ecf6]" />}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            ref={menuRef}
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.14 }}
+            style={{ left: `${menuOffset}px` }}
+            className="absolute top-full mt-2 w-56 max-w-[calc(100vw-1rem)] max-h-[85vh] overflow-y-auto bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5 hide-scrollbar"
+          >
+            {options.map(opt => {
+              const isSelected = values.includes(opt.value);
+              return (
+                <label
+                  key={opt.value}
+                  className={`w-full text-left px-2.5 py-2 rounded-lg text-sm flex items-center justify-between transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'text-white font-medium hover:bg-[#162740]'
+                      : 'text-slate-300 hover:bg-[#162740] hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all ${
+                      isSelected
+                        ? 'bg-gradient-to-b from-[#38a7f4] to-[#2291ea] border-transparent text-slate-950 shadow-sm shadow-cyan-500/20'
+                        : 'bg-[#101e31] border-[#243856]'
+                    }`}>
+                      {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                    </div>
+                    <span className="truncate">{opt.label}</span>
                   </div>
-                  <span className="truncate">{opt.label}</span>
-                </div>
-                <input 
-                  type="checkbox" 
-                  className="hidden" 
-                  checked={isSelected}
-                  onChange={(e) => {
-                    const newValues = e.target.checked 
-                      ? [...values, opt.value] 
-                      : values.filter(v => v !== opt.value);
-                    onChange(newValues);
-                  }}
-                />
-              </label>
-            );
-          })}
-        </div>
-      )}
+                  <input 
+                    type="checkbox" 
+                    className="hidden" 
+                    checked={isSelected}
+                    onChange={(e) => {
+                      const newValues = e.target.checked 
+                        ? [...values, opt.value] 
+                        : values.filter(v => v !== opt.value);
+                      onChange(newValues);
+                    }}
+                  />
+                </label>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 });

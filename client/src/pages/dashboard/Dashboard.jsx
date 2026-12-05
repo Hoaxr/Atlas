@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import api from '../../lib/api';
-import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Grid3x3 } from 'lucide-react';
+import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Grid3x3, Calendar, Monitor, FileVideo } from 'lucide-react';
 import { customAlert, customConfirm } from '../../utils/alerts';
 import { cachedMovies, cachedShows, setCachedMovies, setCachedShows, warmTopPosters } from '../../lib/libraryCache';
 import { parseResolution, parseCodec } from '../../lib/format';
@@ -808,12 +808,13 @@ export default function Dashboard() {
             </FilterSelect>
 
             <button
+              type="button"
               onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
               title="Filters"
               aria-label="Filters"
-              className={`relative w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium rounded-xl border transition-colors shrink-0 ${showAdvancedFilters || activeFilterCount > 0
-                ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
-                : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
+              className={`relative w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 flex items-center justify-center gap-1.5 text-xs sm:text-sm font-medium rounded-xl border transition-all shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 ${showAdvancedFilters || activeFilterCount > 0
+                ? 'bg-cyan-500/10 text-cyan-200 border-cyan-500/40 shadow-sm shadow-cyan-500/10'
+                : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-cyan-500/30 hover:bg-[#13233a] hover:text-white'
                 }`}
             >
               <FilterIcon className={`w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0 ${showAdvancedFilters || activeFilterCount > 0 ? 'text-cyan-400' : 'text-slate-400'}`} />
@@ -1053,67 +1054,80 @@ export default function Dashboard() {
           )}
         </div>
 
-        {showAdvancedFilters && (
-          <div className="p-3 sm:p-4 rounded-xl bg-slate-900/60 border border-slate-800/80 mt-1">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-2 mb-1">
-              <FilterSelect
-                value={yearFilter}
-                onChange={e => setYearFilter(e.target.value)}
-                label="All Years"
-              >
-                {allYears.map(year => (
-                  <option key={year} value={year}>{year}</option>
-                ))}
-              </FilterSelect>
-
-              {viewMode === 'shows' && (
+        <AnimatePresence>
+          {showAdvancedFilters && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className="p-3 sm:p-3.5 rounded-xl bg-[#0d1829]/90 border border-[#1c2d46] shadow-lg shadow-black/30 mt-1"
+            >
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-2">
                 <FilterSelect
-                  value={tmdbStatusFilter}
-                  onChange={e => setTmdbStatusFilter(e.target.value)}
-                  label="Show: All"
+                  value={yearFilter}
+                  onChange={e => setYearFilter(e.target.value)}
+                  label="All Years"
+                  icon={Calendar}
                 >
-                  <option value="Returning Series">Returning Series</option>
-                  <option value="Ended">Ended</option>
-                  <option value="Canceled">Canceled</option>
-                  <option value="In Production">In Production</option>
-                </FilterSelect>
-              )}
-
-              <FilterSelect
-                value={watchedFilter}
-                onChange={e => setWatchedFilter(e.target.value)}
-                label="Watched: All"
-              >
-                <option value="watched">Watched</option>
-                <option value="unwatched">Unwatched</option>
-              </FilterSelect>
-
-              {allResolutions.length > 0 && (
-                <FilterSelect
-                  value={resolutionFilter}
-                  onChange={e => setResolutionFilter(e.target.value)}
-                  label="All Resolutions"
-                >
-                  {allResolutions.map(r => (
-                    <option key={r} value={r}>{r}</option>
+                  {allYears.map(year => (
+                    <option key={year} value={year}>{year}</option>
                   ))}
                 </FilterSelect>
-              )}
 
-              {allCodecs.length > 0 && (
+                {viewMode === 'shows' && (
+                  <FilterSelect
+                    value={tmdbStatusFilter}
+                    onChange={e => setTmdbStatusFilter(e.target.value)}
+                    label="Show: All"
+                    icon={Tv}
+                  >
+                    <option value="Returning Series">Returning Series</option>
+                    <option value="Ended">Ended</option>
+                    <option value="Canceled">Canceled</option>
+                    <option value="In Production">In Production</option>
+                  </FilterSelect>
+                )}
+
                 <FilterSelect
-                  value={codecFilter}
-                  onChange={e => setCodecFilter(e.target.value)}
-                  label="All Codecs"
+                  value={watchedFilter}
+                  onChange={e => setWatchedFilter(e.target.value)}
+                  label="Watched: All"
+                  icon={Eye}
                 >
-                  {allCodecs.map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
+                  <option value="watched">Watched</option>
+                  <option value="unwatched">Unwatched</option>
                 </FilterSelect>
-              )}
-            </div>
-          </div>
-        )}
+
+                {allResolutions.length > 0 && (
+                  <FilterSelect
+                    value={resolutionFilter}
+                    onChange={e => setResolutionFilter(e.target.value)}
+                    label="All Resolutions"
+                    icon={Monitor}
+                  >
+                    {allResolutions.map(r => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </FilterSelect>
+                )}
+
+                {allCodecs.length > 0 && (
+                  <FilterSelect
+                    value={codecFilter}
+                    onChange={e => setCodecFilter(e.target.value)}
+                    label="All Codecs"
+                    icon={FileVideo}
+                  >
+                    {allCodecs.map(c => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </FilterSelect>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Active Filter Chips */}
         {activeFilterCount > 0 && (
