@@ -526,8 +526,8 @@ router.post('/paths', (req, res, next) => {
     if (!path) {
       return res.status(400).json({ status: 'error', message: 'path is required' });
     }
-    if (type && !['movies', 'tv', 'downloads', 'music'].includes(type)) {
-      return res.status(400).json({ status: 'error', message: 'type must be movies, tv, downloads, or music' });
+    if (type && !['movies', 'tv', 'downloads', 'music', 'books'].includes(type)) {
+      return res.status(400).json({ status: 'error', message: 'type must be movies, tv, downloads, music, or books' });
     }
     const result = libraryService.addPath(path, type || 'movies');
     res.json({ status: 'success', data: result });
@@ -1173,8 +1173,8 @@ router.post('/cleanup-junk', requireAdmin, async (req, res, next) => {
     const allDeleted = [];
 
     for (const libPath of configuredPaths) {
-      // Never run junk cleanup on downloads or music library directories
-      if (libPath.type === 'downloads' || libPath.type === 'music') continue;
+      // Never run junk cleanup on downloads, music, or books library directories
+      if (libPath.type === 'downloads' || libPath.type === 'music' || libPath.type === 'books') continue;
       const deleted = await processLibraryPath(libPath.path);
       allDeleted.push(...deleted);
     }
