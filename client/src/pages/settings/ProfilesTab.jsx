@@ -421,7 +421,7 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
                 <div className="flex flex-wrap gap-3">
                   {AUDIO_FORMAT_OPTIONS.map((fmt) => {
                     const activeObj = editingAudioProfile || newAudioProfile;
-                    let accepted = [];
+                    let accepted;
                     try {
                       accepted = typeof activeObj.accepted_formats === 'string'
                         ? JSON.parse(activeObj.accepted_formats)
@@ -503,7 +503,7 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
             ) : (
               <div className="divide-y divide-[#1c2d46]/70">
                 {audioProfiles.map((p) => {
-                  let accepted = [];
+                  let accepted;
                   try {
                     accepted = typeof p.accepted_formats === 'string' ? JSON.parse(p.accepted_formats) : p.accepted_formats || [];
                   } catch {
@@ -538,7 +538,7 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
                           icon={Edit}
                           title="Edit"
                           onClick={() => {
-                            let acc = ['FLAC', 'MP3'];
+                            let acc;
                             try {
                               acc = typeof p.accepted_formats === 'string' ? JSON.parse(p.accepted_formats) : p.accepted_formats || [];
                             } catch {

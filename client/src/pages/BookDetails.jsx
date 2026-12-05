@@ -56,7 +56,7 @@ export default function BookDetails() {
 
   if (loading || !book) return null;
 
-  let genres = [];
+  let genres;
   try {
     genres = Array.isArray(book.genres) ? book.genres : JSON.parse(book.genres || '[]');
   } catch { genres = []; }

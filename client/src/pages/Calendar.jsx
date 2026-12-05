@@ -100,7 +100,7 @@ export default function Calendar() {
   };
 
   const { displayLabel, filteredDates, calendarGrid } = useMemo(() => {
-    let label = '';
+    let label;
     let dates = [];
     let grid = null;
 
