@@ -1,11 +1,11 @@
-import { useState, useEffect, useMemo, useRef, useCallback, forwardRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import {
   BookOpen, Search, Plus, LayoutGrid, Grid3x3, List, User, FileText,
   CheckCircle2, AlertCircle, ChevronRight, X, Filter, RotateCcw,
-  CheckSquare, Square, Trash2, Eye, EyeOff, Bookmark, Download
+  CheckSquare, Square, Trash2, Eye, EyeOff, Bookmark, Download, ArrowUpDown
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -231,9 +231,9 @@ export default function Books() {
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2.5 sm:gap-3 !mb-0">
               <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Books</span>
             </h1>
@@ -242,8 +242,8 @@ export default function Books() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="relative w-full sm:w-64 md:w-72">
+          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
+            <div className="relative flex-1 sm:w-64 md:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <input
                 type="text"
@@ -359,8 +359,11 @@ export default function Books() {
                 value={sortKey}
                 onChange={(e) => setSortKey(e.target.value)}
                 label="Sort: Recently Added"
+                icon={ArrowUpDown}
+                mobileIconOnly
+                title="Sort"
                 hideAll
-                className="max-w-[140px] sm:max-w-none shrink-0"
+                className="shrink-0"
               >
                 {activeTab === 'books' ? (
                   <>
