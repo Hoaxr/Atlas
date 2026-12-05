@@ -278,7 +278,7 @@ export default function ShowDetails() {
         {/* ── Top Navigation ── */}
         <div className="flex items-center justify-between">
           <button
-            onClick={() => navigate('/shows')}
+            onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/shows'))}
             className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-900/80 hover:bg-slate-800 text-slate-200 rounded-lg border border-slate-800 hover:border-slate-700 transition-colors text-sm font-medium shrink-0"
           >
             <ArrowLeft className="w-4 h-4" /> Back
