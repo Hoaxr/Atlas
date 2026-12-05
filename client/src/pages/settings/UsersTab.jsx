@@ -3,8 +3,7 @@ import api from '../../lib/api';
 import useWebSocket from '../../lib/useWebSocket';
 import {
   Users, UserPlus, Trash2, Shield, User, Edit,
-  Search, Mail, Download,
-  UserCog, ShieldAlert, Clock
+  Search, Download
 } from 'lucide-react';
 import { customAlert, customConfirm } from '../../utils/alerts';
 import CustomSelect from '../../components/shared/CustomSelect';
@@ -12,7 +11,7 @@ import PasswordInput from '../../components/shared/PasswordInput';
 import Button from '../../components/shared/Button';
 import ModalShell from '../../components/shared/ModalShell';
 import ToggleRow from '../../components/shared/ToggleRow';
-import { SettingsSection, SettingsHeader, SettingsLabel, SettingsHelper } from '../../components/settings/layout';
+import { SettingsSection, SettingsHeader, SettingsLabel } from '../../components/settings/layout';
 
 // Visual tokens shared with the other settings tabs — keep in sync
 const INPUT_CLASS = 'w-full bg-[#0c1624] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-colors placeholder:text-slate-600';
@@ -41,7 +40,7 @@ function StatCard({ icon: Icon, accent = 'cyan', value, label }) {
 }
 
 const roleOptions = [
-  { label: 'User (Request Portal Only)', value: 'user' },
+  { label: 'User (Requests)', value: 'user' },
   { label: 'Admin (Full Access)', value: 'admin' }
 ];
 
@@ -475,10 +474,10 @@ export default function UsersTab() {
         icon={<UserPlus className="w-5 h-5 text-cyan-400" />}
         title="Create User"
       >
-        <form onSubmit={handleAddUser} className="space-y-5">
+        <form onSubmit={handleAddUser} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <SettingsLabel title={<span className="flex items-center gap-1.5"><UserPlus className="w-3.5 h-3.5 text-cyan-400" /> Username</span>} required />
+              <SettingsLabel title="Username" required />
               <input
                 type="text"
                 required
@@ -489,7 +488,7 @@ export default function UsersTab() {
               />
             </div>
             <div>
-              <SettingsLabel title={<span className="flex items-center gap-1.5"><ShieldAlert className="w-3.5 h-3.5 text-cyan-400" /> Password</span>} required />
+              <SettingsLabel title="Password" required />
               <PasswordInput
                 required
                 value={newUser.password}
@@ -498,19 +497,18 @@ export default function UsersTab() {
                 placeholder="Min. 8 characters"
               />
             </div>
-            <div>
-              <SettingsLabel title={<span className="flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-cyan-400" /> Email</span>} />
+            <div className="sm:col-span-2">
+              <SettingsLabel title="Email" />
               <input
                 type="email"
                 value={newUser.email}
                 onChange={(e) => setNewUser({...newUser, email: e.target.value})}
                 className={INPUT_CLASS}
-                placeholder="Required for Plex invites"
+                placeholder="Optional — required for Plex invites"
               />
-              <SettingsHelper text="Make sure the user has a Plex account" />
             </div>
-            <div>
-              <SettingsLabel title={<span className="flex items-center gap-1.5"><UserCog className="w-3.5 h-3.5 text-cyan-400" /> Role</span>} />
+            <div className={newUser.role === 'admin' ? 'sm:col-span-2' : ''}>
+              <SettingsLabel title="Role" />
               <CustomSelect
                 value={newUser.role}
                 onChange={(e) => setNewUser({...newUser, role: e.target.value})}
@@ -519,48 +517,48 @@ export default function UsersTab() {
             </div>
             {newUser.role !== 'admin' && (
               <div>
-                <SettingsLabel title={<span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-cyan-400" /> Weekly Request Quota</span>} />
+                <SettingsLabel title="Weekly Request Quota" />
                 <input
                   type="number"
                   min="0"
                   value={newUser.request_limit}
                   onChange={(e) => setNewUser({...newUser, request_limit: e.target.value})}
                   className={INPUT_CLASS}
-                  placeholder="Leave blank for unlimited"
+                  placeholder="Unlimited (per 7 days)"
                 />
-                <SettingsHelper text="Max requests per rolling 7 days" />
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl bg-[#0c1624] border border-[#1c2d46] divide-y divide-[#1c2d46]/70 overflow-hidden">
             {newUser.role !== 'admin' && (
               <>
                 <ToggleRow
                   checked={newUser.can_request}
                   onChange={() => setNewUser({...newUser, can_request: !newUser.can_request})}
                   title="Allow Requests"
-                  description="Let this user submit new movie and show requests."
+                  description="Submit new movie and show requests."
+                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
                 />
                 <ToggleRow
                   checked={newUser.can_download}
                   onChange={() => setNewUser({...newUser, can_download: !newUser.can_download})}
                   title="Allow Downloads"
-                  description="Let this user send approved requests to your download clients."
+                  description="Dispatch approved requests to download clients."
+                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
                 />
               </>
             )}
-            <div className={newUser.role !== 'admin' ? 'sm:col-span-2' : ''}>
-              <ToggleRow
-                checked={newUser.autoCreateMedia}
-                onChange={() => setNewUser({...newUser, autoCreateMedia: !newUser.autoCreateMedia})}
-                title="Auto-create in Media Servers"
-                description="Automatically create/invite this user in Jellyfin, Emby, and/or Plex."
-              />
-            </div>
+            <ToggleRow
+              checked={newUser.autoCreateMedia}
+              onChange={() => setNewUser({...newUser, autoCreateMedia: !newUser.autoCreateMedia})}
+              title="Auto-create in Media Servers"
+              description="Provision or invite in Jellyfin, Emby, or Plex."
+              className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+            />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-1">
+          <div className="flex justify-end gap-2.5 pt-2 border-t border-[#1c2d46]">
             <Button
               type="button"
               variant="secondary"
@@ -590,10 +588,10 @@ export default function UsersTab() {
         title="Edit User"
       >
         {editingUser && (
-          <form onSubmit={handleUpdateUser} className="space-y-5">
-            <div className="flex items-center gap-4 p-4 rounded-xl bg-[#101e31] border border-[#1c2d46]">
-              <div className={`w-12 h-12 rounded-xl shrink-0 ${getAvatarColor(editingUser.username)} flex items-center justify-center shadow-sm`}>
-                <span className="text-lg font-bold text-white">{getInitials(editingUser.username)}</span>
+          <form onSubmit={handleUpdateUser} className="space-y-4">
+            <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-[#101e31] border border-[#1c2d46]">
+              <div className={`w-11 h-11 rounded-xl shrink-0 ${getAvatarColor(editingUser.username)} flex items-center justify-center shadow-sm`}>
+                <span className="text-base font-bold text-white">{getInitials(editingUser.username)}</span>
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-slate-200 truncate">{editingUser.username}</p>
@@ -624,7 +622,7 @@ export default function UsersTab() {
                   placeholder="Leave blank to keep current"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <SettingsLabel title="Email" />
                 <input
                   type="email"
@@ -634,7 +632,7 @@ export default function UsersTab() {
                   placeholder="user@example.com"
                 />
               </div>
-              <div>
+              <div className={editingUser.role === 'admin' ? 'sm:col-span-2' : ''}>
                 <SettingsLabel title="Role" />
                 <CustomSelect
                   value={editingUser.role}
@@ -642,40 +640,41 @@ export default function UsersTab() {
                   options={roleOptions}
                 />
               </div>
-
               {editingUser.role !== 'admin' && (
-                <>
-                  <div>
-                    <SettingsLabel title={<span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5 text-cyan-400" /> Weekly Request Quota</span>} />
-                    <input
-                      type="number"
-                      min="0"
-                      value={editingUser.request_limit ?? ''}
-                      onChange={(e) => setEditingUser({...editingUser, request_limit: e.target.value})}
-                      className={INPUT_CLASS}
-                      placeholder="Leave blank for unlimited"
-                    />
-                    <SettingsHelper text="Max requests per rolling 7 days" />
-                  </div>
-                  <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <ToggleRow
-                      checked={editingUser.can_request !== false}
-                      onChange={() => setEditingUser({...editingUser, can_request: editingUser.can_request === false})}
-                      title="Allow Requests"
-                      description="Let this user submit new movie and show requests."
-                    />
-                    <ToggleRow
-                      checked={editingUser.can_download !== false}
-                      onChange={() => setEditingUser({...editingUser, can_download: editingUser.can_download === false})}
-                      title="Allow Downloads"
-                      description="Let this user send approved requests to your download clients."
-                    />
-                  </div>
-                </>
+                <div>
+                  <SettingsLabel title="Weekly Request Quota" />
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingUser.request_limit ?? ''}
+                    onChange={(e) => setEditingUser({...editingUser, request_limit: e.target.value})}
+                    className={INPUT_CLASS}
+                    placeholder="Unlimited (per 7 days)"
+                  />
+                </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-1">
+            {editingUser.role !== 'admin' && (
+              <div className="rounded-xl bg-[#0c1624] border border-[#1c2d46] divide-y divide-[#1c2d46]/70 overflow-hidden">
+                <ToggleRow
+                  checked={editingUser.can_request !== false}
+                  onChange={() => setEditingUser({...editingUser, can_request: editingUser.can_request === false})}
+                  title="Allow Requests"
+                  description="Submit new movie and show requests."
+                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+                />
+                <ToggleRow
+                  checked={editingUser.can_download !== false}
+                  onChange={() => setEditingUser({...editingUser, can_download: editingUser.can_download === false})}
+                  title="Allow Downloads"
+                  description="Dispatch approved requests to download clients."
+                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+                />
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-[#1c2d46]">
               <Button
                 type="button"
                 variant="secondary"
