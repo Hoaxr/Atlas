@@ -446,11 +446,6 @@ export default function Calendar() {
                             </p>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {!isMovie && item.air_time && (
-                              <span className="text-[10px] font-mono text-cyan-300 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20">
-                                {item.air_time}
-                              </span>
-                            )}
                             {isDownloaded && (
                               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                             )}
@@ -543,11 +538,6 @@ export default function Calendar() {
                                 <span className="text-[11px] font-medium text-slate-200 group-hover/item:text-white truncate flex-1 min-w-0">
                                   {showTitle}
                                 </span>
-                                {!isMovie && item.air_time && (
-                                  <span className="text-[9px] font-mono text-cyan-300/80 shrink-0">
-                                    {item.air_time}
-                                  </span>
-                                )}
                                 {epCode && (
                                   <span className="text-[9px] font-mono text-slate-400 shrink-0">
                                     {epCode}
@@ -662,11 +652,6 @@ export default function Calendar() {
                                 <p className="text-sm font-bold text-slate-100 truncate group-hover/item:text-cyan-300 transition-colors">{item.title}</p>
                                 <p className="text-xs text-slate-400 mt-0.5">Movie Release</p>
                               </div>
-                              {item.air_time && (
-                              <span className="text-[11px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20 shrink-0">
-                                {item.air_time}
-                              </span>
-                            )}
                             {isDownloaded ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
                                   <CheckCircle2 className="w-3 h-3" />
@@ -699,11 +684,6 @@ export default function Calendar() {
                                   : (item.title || 'New Episode')}
                               </p>
                             </div>
-                            {item.air_time && (
-                              <span className="text-[11px] font-mono text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20 shrink-0">
-                                {item.air_time}
-                              </span>
-                            )}
                             {isDownloaded ? (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
                                 <CheckCircle2 className="w-3 h-3" />
