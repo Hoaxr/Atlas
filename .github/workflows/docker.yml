@@ -53,6 +53,9 @@ jobs:
     needs: test-and-audit
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -104,3 +107,24 @@ jobs:
           platforms: linux/amd64
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Auto-publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$(git tag --points-at HEAD)" ]; then
+            echo "Commit already tagged, skipping release."
+            exit 0
+          fi
+          PKG_VER=$(node -p "'v' + (require('./package.json').version || '1.0.0')")
+          if ! git rev-parse "$PKG_VER" >/dev/null 2>&1; then
+            NEXT_TAG="$PKG_VER"
+          else
+            LATEST=$(git tag -l 'v*' --sort=-v:refname | head -n1)
+            LATEST=${LATEST:-v1.0.0}
+            IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+            PATCH=${PATCH:-0}
+            NEXT_TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+          fi
+          echo "Creating GitHub Release $NEXT_TAG..."
+          gh release create "$NEXT_TAG" --target "${{ github.sha }}" --title "$NEXT_TAG" --generate-notes
