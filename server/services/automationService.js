@@ -1112,7 +1112,7 @@ const runMusicLibraryScan = async () => {
 
 const init = () => {
   const tasks = [
-    { id: 'search_cycle',           name: 'Torrent Search Cycle',           desc: 'Searches for missing monitored movies and episodes and sends them to the download client.', fn: runSearchCycle },
+    { id: 'search_cycle',           name: 'Missing Movies & Shows Search',  desc: 'Searches for missing monitored movies and episodes and sends them to the download client.', fn: runSearchCycle },
     { id: 'refresh_metadata',       name: 'Refresh Metadata',               desc: 'Nightly trickle-refresh of metadata to keep posters, overviews, ratings and seasons up to date.', fn: runRefreshMetadata },
     { id: 'simkl_watched_sync',     name: 'Simkl Watched Sync',             desc: 'Syncs watched status from your Simkl account to your local library.',                     fn: runSimklWatchedSync },
     { id: 'missing_files_check',    name: 'Missing Files Check',            desc: 'Quickly checks library folders and removes items that have been deleted from disk.',       fn: runMissingFilesCheck },
