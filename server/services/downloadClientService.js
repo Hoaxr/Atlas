@@ -144,7 +144,7 @@ const addTorrent = async (torrentUrl, type = 'movie', clientId = null) => {
 
 const enrichTorrents = (torrents) => {
   if (!torrents || torrents.length === 0) return [];
-  
+
   let knownArtists = [];
   let knownAlbums = [];
   try {
@@ -158,7 +158,9 @@ const enrichTorrents = (torrents) => {
     const tags = (Array.isArray(t.tags) ? t.tags.join(' ') : (t.tags || '')).toLowerCase();
     const savePath = (t.save_path || t.downloadDir || '').toLowerCase();
 
-    if (cat === 'music' || cat === 'audio' || tags.includes('music') || savePath.includes('/music')) {
+    if (cat === 'books' || cat === 'book' || cat === 'ebook' || cat === 'audiobook' || tags.includes('book') || savePath.includes('/book')) {
+      mediaType = 'books';
+    } else if (cat === 'music' || cat === 'audio' || tags.includes('music') || savePath.includes('/music')) {
       mediaType = 'music';
     } else if (cat === 'tv' || tags.includes('tv') || savePath.includes('/tv')) {
       mediaType = 'tv';
@@ -489,7 +491,7 @@ const quarantineMaliciousTorrent = async (torrent, badFileName) => {
   // 3. Reset any database items currently marked as downloading that correspond to this torrent
   try {
     const torrentName = (torrent.name || '').toLowerCase();
-    
+
     // Check downloading episodes
     const downloadingEpisodes = db.prepare(`
       SELECT e.id, e.show_id, e.season_number, e.episode_number, e.monitored, s.title as show_title, s.monitored as show_monitored
@@ -584,7 +586,7 @@ const inspectTorrentsForMalware = (torrents) => {
 
     // Fast check: if torrent name itself has executable extension
     if (DANGEROUS_FILE_REGEX.test((t.name || '').trim())) {
-      quarantineMaliciousTorrent(t, t.name).catch(() => {});
+      quarantineMaliciousTorrent(t, t.name).catch(() => { });
       continue;
     }
 

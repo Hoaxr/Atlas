@@ -37,15 +37,16 @@ const decodeHtml = (str) => {
 };
 
 const parseReleaseInfo = (rawName, torrent = {}) => {
-  if (!rawName) return { title: 'Unknown', mediaLabel: 'Movie', resolution: null, source: null, codec: null, audio: null, hdr: null, isTv: false, isMusic: false, raw: '' };
+  if (!rawName) return { title: 'Unknown', mediaLabel: 'Movie', resolution: null, source: null, codec: null, audio: null, hdr: null, isTv: false, isMusic: false, isBook: false, raw: '' };
 
   const safeRawName = decodeHtml(rawName.trim());
   const isHashName = /^[a-f0-9]{32,64}$/i.test(safeRawName);
   if (isHashName) {
+    const isBookClient = torrent.mediaType === 'books' || torrent.category === 'books' || torrent.category === 'book' || torrent.category === 'ebook' || torrent.category === 'audiobook';
     const isMusicClient = torrent.mediaType === 'music' || torrent.category === 'music' || torrent.category === 'audio';
     return {
       title: 'Retrieving metadata...',
-      mediaLabel: isMusicClient ? 'Music' : 'Download',
+      mediaLabel: isBookClient ? 'Book' : isMusicClient ? 'Music' : 'Download',
       resolution: null,
       source: null,
       codec: null,
@@ -53,12 +54,13 @@ const parseReleaseInfo = (rawName, torrent = {}) => {
       hdr: null,
       isTv: false,
       isMusic: isMusicClient,
+      isBook: isBookClient,
       isPendingMetadata: true,
       raw: safeRawName
     };
   }
   
-  const name = safeRawName.replace(/\.(mp4|mkv|avi|mov|flac|mp3|m4a|aac|opus|ogg|wav|webm|ts|m2ts)$/i, '');
+  const name = safeRawName.replace(/\.(mp4|mkv|avi|mov|flac|mp3|m4a|m4b|aac|opus|ogg|wav|webm|ts|m2ts|epub|pdf|mobi|azw3|cbz|cbr)$/i, '');
   const totalBytes = torrent.total_size || torrent.size || 0;
   const isSmallSize = totalBytes > 0 && totalBytes < 1200 * 1024 * 1024; // Music releases are < 1.2GB
 
@@ -102,6 +104,53 @@ const parseReleaseInfo = (rawName, torrent = {}) => {
     torrent.category === 'tv' ||
     (torrent.save_path || torrent.downloadDir || '').toLowerCase().includes('/movies') ||
     (torrent.save_path || torrent.downloadDir || '').toLowerCase().includes('/tv');
+
+  const isClientBook =
+    torrent.mediaType === 'books' ||
+    torrent.category === 'books' ||
+    torrent.category === 'book' ||
+    torrent.category === 'ebook' ||
+    torrent.category === 'audiobook' ||
+    (typeof torrent.tags === 'string' && torrent.tags.toLowerCase().includes('book')) ||
+    (Array.isArray(torrent.tags) && torrent.tags.some(t => String(t).toLowerCase().includes('book'))) ||
+    (torrent.save_path || torrent.downloadDir || '').toLowerCase().includes('/book');
+
+  const isBook = !isClientVideo && !hasVideoClues && (
+    isClientBook ||
+    /\b(epub|pdf|mobi|azw3|cbz|cbr|m4b|audiobook|audio\s*book)\b/i.test(safeRawName)
+  );
+
+  if (isBook) {
+    let bookFormat = null;
+    if (/\bepub\b/i.test(safeRawName)) bookFormat = 'EPUB';
+    else if (/\bm4b\b/i.test(safeRawName)) bookFormat = 'M4B';
+    else if (/\bazw3\b/i.test(safeRawName)) bookFormat = 'AZW3';
+    else if (/\bmobi\b/i.test(safeRawName)) bookFormat = 'MOBI';
+    else if (/\bpdf\b/i.test(safeRawName)) bookFormat = 'PDF';
+    else if (/\b(cbz|cbr)\b/i.test(safeRawName)) bookFormat = 'CBZ';
+    else if (/\bflac\b/i.test(safeRawName)) bookFormat = 'FLAC';
+    else if (/\bmp3\b/i.test(safeRawName)) bookFormat = 'MP3';
+    else if (/\baudiobook\b/i.test(safeRawName)) bookFormat = 'Audiobook';
+
+    const cleanBookTitle = name
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    return {
+      title: cleanBookTitle || safeRawName,
+      mediaLabel: 'Book',
+      resolution: null,
+      source: null,
+      codec: null,
+      audio: bookFormat,
+      hdr: null,
+      isTv: false,
+      isMusic: false,
+      isBook: true,
+      raw: rawName
+    };
+  }
 
   const isMusic = !isClientVideo && (
     isClientMusic ||
@@ -917,7 +966,7 @@ export default function Downloads() {
             const info = parseReleaseInfo(t.name, t);
             const isPaused = (t.state || '').toLowerCase().includes('pause') || (t.state || '').toLowerCase().includes('stop');
             const isComplete = progressPct >= 100 || (t.state || '').toLowerCase().includes('seed') || (t.state || '').toLowerCase().includes('complete');
-            const folderPath = t.save_path || t.downloadDir || (info.isMusic ? '/downloads/music' : info.isTv ? '/downloads/tvshows' : '/downloads/movies');
+            const folderPath = t.save_path || t.downloadDir || (info.isBook ? '/downloads/books' : info.isMusic ? '/downloads/music' : info.isTv ? '/downloads/tvshows' : '/downloads/movies');
 
             const isDownloading = t.dlspeed > 0;
             const isUploading = t.upspeed > 0;
@@ -1233,6 +1282,7 @@ export default function Downloads() {
                   <option value="movie">Movie</option>
                   <option value="show">TV Show</option>
                   <option value="music">Music</option>
+                  <option value="books">Books</option>
                   <option value="manual">Manual / Other</option>
                 </select>
               </div>
