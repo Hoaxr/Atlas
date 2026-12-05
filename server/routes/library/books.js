@@ -310,4 +310,52 @@ router.post('/:id/import', async (req, res, next) => {
   }
 });
 
+// ── Quality Profiles ──────────────────────────────────────────────────────────
+router.get('/quality-profiles', (req, res, next) => {
+  try {
+    const profiles = db.prepare('SELECT * FROM book_quality_profiles ORDER BY id ASC').all();
+    res.json({ status: 'success', data: profiles });
+  } catch (err) { next(err); }
+});
+
+router.post('/quality-profiles', (req, res, next) => {
+  try {
+    const { name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed } = req.body;
+    if (!name) return res.status(400).json({ status: 'error', message: 'name is required' });
+    const result = db.prepare(`
+      INSERT INTO book_quality_profiles (name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(
+      name,
+      preferred_format || 'EPUB',
+      JSON.stringify(accepted_formats || ['EPUB']),
+      cutoff_format || preferred_format || 'EPUB',
+      upgrade_allowed !== false ? 1 : 0
+    );
+    const profile = db.prepare('SELECT * FROM book_quality_profiles WHERE id = ?').get(result.lastInsertRowid);
+    res.json({ status: 'success', data: profile });
+  } catch (err) { next(err); }
+});
+
+router.put('/quality-profiles/:id', (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed } = req.body;
+    db.prepare(`
+      UPDATE book_quality_profiles
+      SET name = ?, preferred_format = ?, accepted_formats = ?, cutoff_format = ?, upgrade_allowed = ?
+      WHERE id = ?
+    `).run(name, preferred_format, JSON.stringify(accepted_formats || []), cutoff_format, upgrade_allowed ? 1 : 0, id);
+    const profile = db.prepare('SELECT * FROM book_quality_profiles WHERE id = ?').get(id);
+    res.json({ status: 'success', data: profile });
+  } catch (err) { next(err); }
+});
+
+router.delete('/quality-profiles/:id', (req, res, next) => {
+  try {
+    db.prepare('DELETE FROM book_quality_profiles WHERE id = ?').run(req.params.id);
+    res.json({ status: 'success' });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

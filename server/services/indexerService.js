@@ -211,9 +211,9 @@ const searchProwlarr = async (query, type = 'search') => {
     const url = `${baseUrl}/api/v1/search?${params}`;
     const res = await axios.get(url, {
       timeout: 45000,
-      headers: { 
+      headers: {
         'X-Api-Key': prowlarrApiKey,
-        'User-Agent': 'Atlas/1.0' 
+        'User-Agent': 'Atlas/1.0'
       },
     });
     const elapsed = Date.now() - startMs;
@@ -316,22 +316,35 @@ const searchProwlarr = async (query, type = 'search') => {
 
 // ─── Filter & Sort ────────────────────────────────────────────────────────────
 
-const filterAndSortResults = (results, profile, type, currentQuality = null, isManualSearch = false, expectedTitle = null, expectedYear = null) => {
-  let releaseProfiles = [];
-  if (!isManualSearch) {
-    try {
-      releaseProfiles = db.prepare(`
-        SELECT rp.*, i.name as indexer_name 
-        FROM release_profiles rp 
-        LEFT JOIN indexers i ON rp.indexer_id = i.id 
-        WHERE rp.enabled = 1
-      `).all().map(p => ({
-        ...p,
-        must_contain: JSON.parse(p.must_contain || '[]').map(t => t.toLowerCase()),
-        must_not_contain: JSON.parse(p.must_not_contain || '[]').map(t => t.toLowerCase()),
-      }));
-    } catch { /* ignore */ }
+const getEnabledReleaseProfiles = () => {
+  try {
+    return db.prepare(`
+      SELECT rp.*, i.name as indexer_name 
+      FROM release_profiles rp 
+      LEFT JOIN indexers i ON rp.indexer_id = i.id 
+      WHERE rp.enabled = 1
+    `).all().map(p => ({
+      ...p,
+      must_contain: JSON.parse(p.must_contain || '[]').map(t => t.toLowerCase()),
+      must_not_contain: JSON.parse(p.must_not_contain || '[]').map(t => t.toLowerCase()),
+    }));
+  } catch {
+    return [];
   }
+};
+
+const matchesReleaseProfiles = (titleLower, indexerName, type, releaseProfiles) => {
+  for (const rp of releaseProfiles) {
+    if (rp.apply_to && rp.apply_to !== 'all' && rp.apply_to !== type) continue;
+    if (rp.indexer_name && rp.indexer_name !== indexerName) continue;
+    if (rp.must_not_contain.length > 0 && rp.must_not_contain.some(t => titleLower.includes(t))) return false;
+    if (rp.must_contain.length > 0 && !rp.must_contain.every(t => titleLower.includes(t))) return false;
+  }
+  return true;
+};
+
+const filterAndSortResults = (results, profile, type, currentQuality = null, isManualSearch = false, expectedTitle = null, expectedYear = null) => {
+  const releaseProfiles = !isManualSearch ? getEnabledReleaseProfiles() : [];
 
   const camTerms = /\b(cam|ts|telesync|hdts|hdcam|hc|telecine|tc|workprint|wp|screener|scr)\b/;
   let camFiltered = 0;
@@ -390,13 +403,8 @@ const filterAndSortResults = (results, profile, type, currentQuality = null, isM
       r.isCam = true;
     }
 
-    if (!isManualSearch) {
-      for (const rp of releaseProfiles) {
-        if (rp.apply_to && rp.apply_to !== 'all' && rp.apply_to !== type) continue;
-        if (rp.indexer_name && rp.indexer_name !== r.indexer) continue;
-        if (rp.must_not_contain.length > 0 && rp.must_not_contain.some(t => titleLower.includes(t))) return false;
-        if (rp.must_contain.length > 0 && !rp.must_contain.every(t => titleLower.includes(t))) return false;
-      }
+    if (!isManualSearch && !matchesReleaseProfiles(titleLower, r.indexer, type, releaseProfiles)) {
+      return false;
     }
     return true;
   });
@@ -469,9 +477,9 @@ const searchMovie = async (title, year, profile = null, currentQuality = null, i
 
   const cleanedTitle = cleanTitle(title);
   const rawNoAndTitle = (title || '').replace(/['']/g, '').replace(/[^a-zA-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-  
+
   let allResults;
-  
+
   if (year) {
     // Try the given year first
     let rawResults = await searchProwlarr(`${cleanedTitle} ${year}`, 'movie');
@@ -518,7 +526,7 @@ const searchMovie = async (title, year, profile = null, currentQuality = null, i
       allResults = filterAndSortResults(rawResults, profile, 'movies', currentQuality, isManualSearch, title);
     }
   }
-  
+
   return allResults;
 };
 
@@ -619,9 +627,13 @@ const searchMusic = async (artistName, albumTitle = null, profile = null, isManu
   // Filter out malicious releases and video releases for music searches
   let filtered = rawResults.filter(r => !isMaliciousOrFakeRelease(r.title, r.categories, { link: r.link }) && !isVideoMusicRelease(r.title, r.categories));
 
-  // For automated searches, require seeders
+  // For automated searches, require seeders and apply release profiles
   if (!isManualSearch) {
-    filtered = filtered.filter(r => r.seeders && r.seeders >= 1);
+    const releaseProfiles = getEnabledReleaseProfiles();
+    filtered = filtered.filter(r =>
+      r.seeders && r.seeders >= 1 &&
+      matchesReleaseProfiles((r.title || '').toLowerCase(), r.indexer, 'music', releaseProfiles)
+    );
   }
 
   // If we have an album title, filter to results that mention the artist or album.
@@ -629,11 +641,11 @@ const searchMusic = async (artistName, albumTitle = null, profile = null, isManu
   // from similarly-named artists (e.g. "After the Burial" when searching "Burial").
   if (cleanAlbum && artistName) {
     const artistWords = tokenizeTitle(artistName);
-    const albumWords  = tokenizeTitle(albumTitle);
+    const albumWords = tokenizeTitle(albumTitle);
     filtered = filtered.filter(r => {
       const resultWords = tokenizeTitle(r.title);
       const hasArtist = artistTokensMatch(resultWords, artistWords);
-      const hasAlbum  = findTokenSequenceMatch(resultWords, albumWords) !== -1;
+      const hasAlbum = findTokenSequenceMatch(resultWords, albumWords) !== -1;
       // Automated: require artist AND album both present to minimise false positives.
       // Manual: relax to OR so users can still browse by just artist or just album.
       return isManualSearch ? (hasArtist || hasAlbum) : (hasArtist && hasAlbum);
@@ -702,8 +714,10 @@ const searchBooks = async (authorName, bookTitle = null, bookType = 'ebook', isM
     }
   }
 
+  const releaseProfiles = !isManualSearch ? getEnabledReleaseProfiles() : [];
   let filtered = rawResults.filter((r) => {
     if (isMaliciousOrFakeRelease(r.title, r.categories, r)) return false;
+    if (!isManualSearch && !matchesReleaseProfiles((r.title || '').toLowerCase(), r.indexer, 'books', releaseProfiles)) return false;
     if (Array.isArray(r.categories) && r.categories.length > 0) {
       const hasBookOrAudioCat = r.categories.some((c) => {
         const catId = typeof c === 'object' ? c?.id : Number(c);

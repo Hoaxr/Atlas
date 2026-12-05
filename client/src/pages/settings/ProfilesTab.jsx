@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import api from '../../lib/api';
-import { Save, Plus, Trash2, Settings2, CheckCircle2, Star, Film, Music2, Edit } from 'lucide-react';
+import { Save, Plus, Trash2, Settings2, CheckCircle2, Star, Film, Music2, BookOpen, Edit, ListFilter } from 'lucide-react';
 import { customAlert } from '../../utils/alerts';
 import CustomSelect from '../../components/shared/CustomSelect';
 import Button from '../../components/shared/Button';
@@ -9,6 +9,7 @@ import ToggleRow from '../../components/shared/ToggleRow';
 import { SettingsSection, SettingsHeader } from '../../components/settings/layout';
 
 const AUDIO_FORMAT_OPTIONS = ['FLAC', 'MP3', 'AAC', 'Opus', 'ALAC', 'OGG'];
+const BOOK_FORMAT_OPTIONS = ['EPUB', 'AZW3', 'MOBI', 'PDF', 'CBZ', 'CBR', 'M4B', 'MP3', 'FLAC'];
 const VIDEO_QUALITY_OPTIONS = ['SD', '720p', '1080p', '2160p', 'Unknown'];
 
 // Visual tokens shared with the other settings tabs — keep in sync
@@ -21,6 +22,19 @@ const CHIP_OFF = 'bg-[#0c1624] border-[#1c2d46] text-slate-400 hover:text-slate-
 const ROW_LIST_CLASS = 'rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 overflow-hidden';
 const EMPTY_CLASS = 'py-10 px-4 text-center text-xs sm:text-sm text-slate-400';
 const TAG_CLASS = 'text-[11px] font-medium bg-[#101e31] border border-[#1c2d46] px-2 py-0.5 rounded-md text-slate-300';
+
+const parseAcceptedFormats = (val) => {
+  if (Array.isArray(val)) return val;
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
 
 function MediaTypeBadge({ mediaType }) {
   const styles = mediaType === 'movies'
@@ -49,6 +63,7 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('type') === 'audio' || params.get('media') === 'audio') return 'audio';
+      if (params.get('type') === 'books' || params.get('media') === 'books') return 'books';
     }
     return 'video';
   });
@@ -65,6 +80,17 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     upgrade_allowed: true
   });
 
+  // Book Profiles State
+  const [bookProfiles, setBookProfiles] = useState([]);
+  const [editingBookProfile, setEditingBookProfile] = useState(null);
+  const [newBookProfile, setNewBookProfile] = useState({
+    name: '',
+    preferred_format: 'EPUB',
+    accepted_formats: ['EPUB', 'AZW3', 'MOBI', 'PDF'],
+    cutoff_format: 'EPUB',
+    upgrade_allowed: true
+  });
+
   const fetchAudioProfiles = async () => {
     try {
       const res = await api.get('/library/music/quality-profiles');
@@ -76,8 +102,20 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     }
   };
 
+  const fetchBookProfiles = async () => {
+    try {
+      const res = await api.get('/library/books/quality-profiles');
+      if (res.data.status === 'success') {
+        setBookProfiles(res.data.data || []);
+      }
+    } catch (err) {
+      console.error('Failed to load book profiles:', err);
+    }
+  };
+
   useEffect(() => {
     fetchAudioProfiles();
+    fetchBookProfiles();
   }, []);
 
   const handleSaveAudioProfile = async () => {
@@ -117,6 +155,45 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
       fetchAudioProfiles();
     } catch {
       customAlert('Failed to delete audio profile', 'error');
+    }
+  };
+
+  const handleSaveBookProfile = async () => {
+    const profileData = editingBookProfile || newBookProfile;
+    if (!profileData.name.trim()) {
+      customAlert('Profile name is required', 'error');
+      return;
+    }
+
+    try {
+      if (editingBookProfile) {
+        await api.put(`/library/books/quality-profiles/${editingBookProfile.id}`, editingBookProfile);
+        setEditingBookProfile(null);
+        customAlert('Book quality profile updated!', 'success');
+      } else {
+        await api.post('/library/books/quality-profiles', newBookProfile);
+        setNewBookProfile({
+          name: '',
+          preferred_format: 'EPUB',
+          accepted_formats: ['EPUB', 'AZW3', 'MOBI', 'PDF'],
+          cutoff_format: 'EPUB',
+          upgrade_allowed: true
+        });
+        customAlert('Book quality profile created!', 'success');
+      }
+      fetchBookProfiles();
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to save book profile', 'error');
+    }
+  };
+
+  const handleDeleteBookProfile = async (id) => {
+    try {
+      await api.delete(`/library/books/quality-profiles/${id}`);
+      customAlert('Book quality profile deleted!', 'success');
+      fetchBookProfiles();
+    } catch {
+      customAlert('Failed to delete book profile', 'error');
     }
   };
 
@@ -167,6 +244,23 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
             <Music2 className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeType === 'audio' ? 'text-slate-950' : 'text-slate-100'}`} />
             <span className="relative z-10 hidden sm:inline">Audio (Music)</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveType('books')}
+            className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+              activeType === 'books' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+            }`}
+          >
+            {activeType === 'books' && (
+              <motion.div
+                layoutId="profile-type-slider"
+                className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+              />
+            )}
+            <BookOpen className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeType === 'books' ? 'text-slate-950' : 'text-slate-100'}`} />
+            <span className="relative z-10 hidden sm:inline">Books</span>
+          </button>
         </div>
       </div>
 
@@ -190,29 +284,42 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
               )}
             </SettingsHeader>
             
-            <div className="space-y-4">
-              <div>
-                <label className={LABEL_CLASS}>Profile Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Strict 1080p"
-                  className={INPUT_CLASS}
-                  value={editingProfile ? editingProfile.name : newProfile.name}
-                  onChange={e => editingProfile ? setEditingProfile({...editingProfile, name: e.target.value}) : setNewProfile({...newProfile, name: e.target.value})}
-                />
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Profile Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Strict 1080p"
+                    className={INPUT_CLASS}
+                    value={editingProfile ? editingProfile.name : newProfile.name}
+                    onChange={e => editingProfile ? setEditingProfile({...editingProfile, name: e.target.value}) : setNewProfile({...newProfile, name: e.target.value})}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Cutoff Quality</label>
+                  <CustomSelect
+                    options={VIDEO_QUALITY_OPTIONS.map(q => ({ label: q, value: q }))}
+                    value={editingProfile ? editingProfile.cutoff : newProfile.cutoff}
+                    onChange={e => editingProfile ? setEditingProfile({...editingProfile, cutoff: e.target.value}) : setNewProfile({...newProfile, cutoff: e.target.value})}
+                  />
+                  <p className={HELPER_CLASS}>Once this quality is met, downloading stops.</p>
+                </div>
               </div>
-              
+
               <div>
                 <label className={LABEL_CLASS}>Allowed Qualities</label>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   {VIDEO_QUALITY_OPTIONS.map(q => {
                     const activeObj = editingProfile ? editingProfile : newProfile;
                     const isSelected = activeObj.qualities.includes(q);
                     return (
                       <button
+                        type="button"
                         key={q}
                         onClick={() => {
-                          const newQualities = isSelected 
+                          const newQualities = isSelected
                             ? activeObj.qualities.filter(i => i !== q)
                             : [...activeObj.qualities, q];
                           if (editingProfile) setEditingProfile({...editingProfile, qualities: newQualities});
@@ -224,31 +331,6 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
                       </button>
                     );
                   })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className={LABEL_CLASS}>Cutoff Quality</label>
-                  <CustomSelect 
-                    options={VIDEO_QUALITY_OPTIONS.map(q => ({ label: q, value: q }))}
-                    value={editingProfile ? editingProfile.cutoff : newProfile.cutoff} 
-                    onChange={e => editingProfile ? setEditingProfile({...editingProfile, cutoff: e.target.value}) : setNewProfile({...newProfile, cutoff: e.target.value})} 
-                  />
-                  <p className={HELPER_CLASS}>Once this quality is met, downloading stops.</p>
-                </div>
-
-                <div>
-                  <label className={LABEL_CLASS}>Upgrades Allowed</label>
-                  <ToggleRow
-                    checked={editingProfile ? editingProfile.upgrade_allowed : newProfile.upgrade_allowed}
-                    onChange={() => {
-                      if (editingProfile) setEditingProfile({...editingProfile, upgrade_allowed: !editingProfile.upgrade_allowed});
-                      else setNewProfile({...newProfile, upgrade_allowed: !newProfile.upgrade_allowed});
-                    }}
-                    title="Search for Upgrades"
-                    description="Grab a better version when one becomes available."
-                  />
                 </div>
               </div>
 
@@ -286,8 +368,18 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
                 </div>
               </div>
 
-              <div className="flex justify-end pt-2">
-                <Button 
+              <ToggleRow
+                checked={editingProfile ? editingProfile.upgrade_allowed : newProfile.upgrade_allowed}
+                onChange={() => {
+                  if (editingProfile) setEditingProfile({...editingProfile, upgrade_allowed: !editingProfile.upgrade_allowed});
+                  else setNewProfile({...newProfile, upgrade_allowed: !newProfile.upgrade_allowed});
+                }}
+                title="Search for Upgrades"
+                description="Automatically grab a better quality when one becomes available until cutoff is met."
+              />
+
+              <div className="flex justify-end pt-1">
+                <Button
                   variant="primary"
                   icon={editingProfile ? Save : Plus}
                   onClick={async () => {
@@ -302,10 +394,10 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
                       }
                     } else {
                       handleAddEntity('profiles', newProfile);
-                      setNewProfile({ name: '', qualities: ['720p', '1080p', '2160p'], cutoff: '1080p', upgrade_allowed: true });
+                      setNewProfile({ name: '', qualities: ['720p', '1080p', '2160p'], cutoff: '1080p', upgrade_allowed: true, media_type: 'both' });
                     }
-                  }} 
-                  disabled={!(editingProfile ? editingProfile.name : newProfile.name)}
+                  }}
+                  disabled={!(editingProfile ? editingProfile.name?.trim() : newProfile.name?.trim())}
                 >
                   {editingProfile ? 'Save Changes' : 'Add Profile'}
                 </Button>
@@ -313,63 +405,71 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
             </div>
           </SettingsSection>
 
-          <div className={ROW_LIST_CLASS}>
-            {profiles.length === 0 ? (
-              <div className={EMPTY_CLASS}>No profiles configured yet.</div>
-            ) : (
-              <div className="divide-y divide-[#1c2d46]/70">
-                {profiles.map(p => {
-                  const isDefault = settings?.defaultQualityProfileId === p.id;
-                  return (
-                    <div key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 hover:bg-[#101e31]/60 transition-colors">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
-                          {isDefault && <DefaultBadge />}
-                          <MediaTypeBadge mediaType={p.media_type} />
+          <SettingsSection>
+            <SettingsHeader
+              title="Configured Video Profiles"
+              icon={ListFilter}
+              description={profiles.length ? `${profiles.length} quality profile${profiles.length === 1 ? '' : 's'} configured.` : 'No video profiles configured yet.'}
+            />
+            <div className={ROW_LIST_CLASS}>
+              {profiles.length === 0 ? (
+                <div className={EMPTY_CLASS}>No profiles configured yet.</div>
+              ) : (
+                <div className="divide-y divide-[#1c2d46]/70">
+                  {profiles.map(p => {
+                    const isDefault = settings?.defaultQualityProfileId === p.id;
+                    const isEditing = editingProfile?.id === p.id;
+                    return (
+                      <div key={p.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors ${isEditing ? 'bg-cyan-500/5' : 'hover:bg-[#101e31]/60'}`}>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
+                            {isDefault && <DefaultBadge />}
+                            <MediaTypeBadge mediaType={p.media_type} />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {p.qualities.map(q => (
+                              <span key={q} className={TAG_CLASS}>{q}</span>
+                            ))}
+                          </div>
+                          <p className="text-xs text-slate-400 mt-2">
+                            Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
+                          </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                          {p.qualities.map(q => (
-                            <span key={q} className={TAG_CLASS}>{q}</span>
-                          ))}
+                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
+                          <Button
+                            size="sm"
+                            variant={isDefault ? 'primary' : 'secondary'}
+                            icon={Star}
+                            title={isDefault ? 'Remove as default' : 'Make this the default profile'}
+                            onClick={async () => {
+                              if (!setSettings) return;
+                              const newId = isDefault ? null : p.id;
+                              setSettings(prev => ({ ...prev, defaultQualityProfileId: newId }));
+                              try {
+                                await api.post('/settings', { ...settings, defaultQualityProfileId: newId });
+                                customAlert('Default profile updated!', 'success');
+                              } catch {
+                                customAlert('Failed to update default profile.', 'error');
+                              }
+                            }}
+                          >
+                            {isDefault ? 'Default' : 'Make Default'}
+                          </Button>
+                          <Button size="sm" variant="secondary" icon={Edit} onClick={() => setEditingProfile(p)}>
+                            Edit
+                          </Button>
+                          <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteEntity('profiles', p.id)}>
+                            Delete
+                          </Button>
                         </div>
-                        <p className="text-xs text-slate-400 mt-2">
-                          Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
-                        </p>
                       </div>
-                      <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
-                        <Button
-                          size="sm"
-                          variant={isDefault ? 'primary' : 'secondary'}
-                          icon={Star}
-                          title={isDefault ? 'Remove as default' : 'Make this the default profile'}
-                          onClick={async () => {
-                            if (!setSettings) return;
-                            const newId = isDefault ? null : p.id;
-                            setSettings(prev => ({ ...prev, defaultQualityProfileId: newId }));
-                            try {
-                              await api.post('/settings', { ...settings, defaultQualityProfileId: newId });
-                              customAlert('Default profile updated!', 'success');
-                            } catch {
-                              customAlert('Failed to update default profile.', 'error');
-                            }
-                          }}
-                        >
-                          {isDefault ? 'Default' : 'Make Default'}
-                        </Button>
-                        <Button size="sm" variant="secondary" icon={Edit} onClick={() => setEditingProfile(p)}>
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteEntity('profiles', p.id)}>
-                          Delete
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </SettingsSection>
         </>
       )}
 
@@ -389,50 +489,58 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
               )}
             </SettingsHeader>
 
-            <div className="space-y-4">
-              <div>
-                <label className={LABEL_CLASS}>Profile Name</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Lossless (FLAC)"
-                  className={INPUT_CLASS}
-                  value={editingAudioProfile ? editingAudioProfile.name : newAudioProfile.name}
-                  onChange={(e) => {
-                    if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, name: e.target.value });
-                    else setNewAudioProfile({ ...newAudioProfile, name: e.target.value });
-                  }}
-                />
-              </div>
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Profile Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Lossless (FLAC)"
+                    className={INPUT_CLASS}
+                    value={editingAudioProfile ? editingAudioProfile.name : newAudioProfile.name}
+                    onChange={(e) => {
+                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, name: e.target.value });
+                      else setNewAudioProfile({ ...newAudioProfile, name: e.target.value });
+                    }}
+                  />
+                </div>
 
-              <div>
-                <label className={LABEL_CLASS}>Preferred Format</label>
-                <CustomSelect
-                  options={AUDIO_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
-                  value={editingAudioProfile ? editingAudioProfile.preferred_format : newAudioProfile.preferred_format}
-                  onChange={(e) => {
-                    if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, preferred_format: e.target.value });
-                    else setNewAudioProfile({ ...newAudioProfile, preferred_format: e.target.value });
-                  }}
-                />
+                <div>
+                  <label className={LABEL_CLASS}>Preferred Format</label>
+                  <CustomSelect
+                    options={AUDIO_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
+                    value={editingAudioProfile ? editingAudioProfile.preferred_format : newAudioProfile.preferred_format}
+                    onChange={(e) => {
+                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, preferred_format: e.target.value });
+                      else setNewAudioProfile({ ...newAudioProfile, preferred_format: e.target.value });
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Cutoff Format</label>
+                  <CustomSelect
+                    options={AUDIO_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
+                    value={editingAudioProfile ? editingAudioProfile.cutoff_format : newAudioProfile.cutoff_format}
+                    onChange={(e) => {
+                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, cutoff_format: e.target.value });
+                      else setNewAudioProfile({ ...newAudioProfile, cutoff_format: e.target.value });
+                    }}
+                  />
+                </div>
               </div>
 
               <div>
                 <label className={LABEL_CLASS}>Accepted Formats</label>
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5">
                   {AUDIO_FORMAT_OPTIONS.map((fmt) => {
                     const activeObj = editingAudioProfile || newAudioProfile;
-                    let accepted;
-                    try {
-                      accepted = typeof activeObj.accepted_formats === 'string'
-                        ? JSON.parse(activeObj.accepted_formats)
-                        : activeObj.accepted_formats || [];
-                    } catch {
-                      accepted = activeObj.accepted_formats || [];
-                    }
+                    const accepted = parseAcceptedFormats(activeObj.accepted_formats);
                     const isSelected = accepted.includes(fmt);
 
                     return (
                       <button
+                        type="button"
                         key={fmt}
                         onClick={() => {
                           const newAccepted = isSelected
@@ -453,43 +561,25 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <label className={LABEL_CLASS}>Cutoff Format</label>
-                  <CustomSelect
-                    options={AUDIO_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
-                    value={editingAudioProfile ? editingAudioProfile.cutoff_format : newAudioProfile.cutoff_format}
-                    onChange={(e) => {
-                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, cutoff_format: e.target.value });
-                      else setNewAudioProfile({ ...newAudioProfile, cutoff_format: e.target.value });
-                    }}
-                  />
-                  <p className={HELPER_CLASS}>Once this format is met, upgrading stops.</p>
-                </div>
+              <ToggleRow
+                checked={editingAudioProfile ? editingAudioProfile.upgrade_allowed : newAudioProfile.upgrade_allowed}
+                onChange={() => {
+                  if (editingAudioProfile) {
+                    setEditingAudioProfile({ ...editingAudioProfile, upgrade_allowed: !editingAudioProfile.upgrade_allowed });
+                  } else {
+                    setNewAudioProfile({ ...newAudioProfile, upgrade_allowed: !newAudioProfile.upgrade_allowed });
+                  }
+                }}
+                title="Search for Upgrades"
+                description="Automatically grab a better audio format when one becomes available until cutoff is met."
+              />
 
-                <div>
-                  <label className={LABEL_CLASS}>Upgrades Allowed</label>
-                  <ToggleRow
-                    checked={editingAudioProfile ? editingAudioProfile.upgrade_allowed : newAudioProfile.upgrade_allowed}
-                    onChange={() => {
-                      if (editingAudioProfile) {
-                        setEditingAudioProfile({ ...editingAudioProfile, upgrade_allowed: !editingAudioProfile.upgrade_allowed });
-                      } else {
-                        setNewAudioProfile({ ...newAudioProfile, upgrade_allowed: !newAudioProfile.upgrade_allowed });
-                      }
-                    }}
-                    title="Search for Upgrades"
-                    description="Grab a better format when one becomes available."
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end pt-1">
                 <Button
                   variant="primary"
                   icon={editingAudioProfile ? Save : Plus}
                   onClick={handleSaveAudioProfile}
-                  disabled={!(editingAudioProfile ? editingAudioProfile.name : newAudioProfile.name)}
+                  disabled={!(editingAudioProfile ? editingAudioProfile.name?.trim() : newAudioProfile.name?.trim())}
                 >
                   {editingAudioProfile ? 'Save Changes' : 'Add Audio Profile'}
                 </Button>
@@ -497,76 +587,256 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
             </div>
           </SettingsSection>
 
-          <div className={ROW_LIST_CLASS}>
-            {audioProfiles.length === 0 ? (
-              <div className={EMPTY_CLASS}>No audio profiles configured yet.</div>
-            ) : (
-              <div className="divide-y divide-[#1c2d46]/70">
-                {audioProfiles.map((p) => {
-                  let accepted;
-                  try {
-                    accepted = typeof p.accepted_formats === 'string' ? JSON.parse(p.accepted_formats) : p.accepted_formats || [];
-                  } catch {
-                    accepted = p.accepted_formats || [];
-                  }
+          <SettingsSection>
+            <SettingsHeader
+              title="Configured Audio Profiles"
+              icon={ListFilter}
+              description={audioProfiles.length ? `${audioProfiles.length} audio profile${audioProfiles.length === 1 ? '' : 's'} configured.` : 'No audio profiles configured yet.'}
+            />
+            <div className={ROW_LIST_CLASS}>
+              {audioProfiles.length === 0 ? (
+                <div className={EMPTY_CLASS}>No audio profiles configured yet.</div>
+              ) : (
+                <div className="divide-y divide-[#1c2d46]/70">
+                  {audioProfiles.map((p) => {
+                    const accepted = parseAcceptedFormats(p.accepted_formats);
+                    const isEditing = editingAudioProfile?.id === p.id;
 
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 hover:bg-[#101e31]/60 transition-colors"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
-                          <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border bg-cyan-500/10 text-cyan-400 border-cyan-500/20 whitespace-nowrap">
-                            {p.preferred_format}
-                          </span>
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors ${isEditing ? 'bg-cyan-500/5' : 'hover:bg-[#101e31]/60'}`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
+                            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border bg-cyan-500/10 text-cyan-400 border-cyan-500/20 whitespace-nowrap">
+                              {p.preferred_format}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {accepted.map((fmt) => (
+                              <span key={fmt} className={TAG_CLASS}>{fmt}</span>
+                            ))}
+                          </div>
+                          <p className="text-xs text-slate-400 mt-2">
+                            Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff_format || p.preferred_format}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
+                          </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                          {accepted.map((fmt) => (
-                            <span key={fmt} className={TAG_CLASS}>{fmt}</span>
-                          ))}
+                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={Edit}
+                            title="Edit"
+                            onClick={() => {
+                              setEditingAudioProfile({
+                                id: p.id,
+                                name: p.name,
+                                preferred_format: p.preferred_format || 'FLAC',
+                                accepted_formats: accepted,
+                                min_bitrate: p.min_bitrate || 0,
+                                cutoff_format: p.cutoff_format || 'FLAC',
+                                upgrade_allowed: !!p.upgrade_allowed
+                              });
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteAudioProfile(p.id)}>
+                            Delete
+                          </Button>
                         </div>
-                        <p className="text-xs text-slate-400 mt-2">
-                          Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff_format || p.preferred_format}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
-                        </p>
                       </div>
-                      <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          icon={Edit}
-                          title="Edit"
-                          onClick={() => {
-                            let acc;
-                            try {
-                              acc = typeof p.accepted_formats === 'string' ? JSON.parse(p.accepted_formats) : p.accepted_formats || [];
-                            } catch {
-                              acc = p.accepted_formats || [];
-                            }
-                            setEditingAudioProfile({
-                              id: p.id,
-                              name: p.name,
-                              preferred_format: p.preferred_format || 'FLAC',
-                              accepted_formats: acc,
-                              min_bitrate: p.min_bitrate || 0,
-                              cutoff_format: p.cutoff_format || 'FLAC',
-                              upgrade_allowed: !!p.upgrade_allowed
-                            });
-                          }}
-                        >
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteAudioProfile(p.id)}>
-                          Delete
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </SettingsSection>
+        </>
+      )}
+
+      {/* ── BOOK PROFILES ──────────────────────────────────────────────────── */}
+      {activeType === 'books' && (
+        <>
+          <SettingsSection>
+            <SettingsHeader
+              title={editingBookProfile ? 'Edit Book Profile' : 'Add New Book Profile'}
+              icon={BookOpen}
+              description="Book quality profiles define preferred and accepted eBook and audiobook formats."
+            >
+              {editingBookProfile && (
+                <Button variant="secondary" size="sm" onClick={() => setEditingBookProfile(null)}>
+                  Cancel Edit
+                </Button>
+              )}
+            </SettingsHeader>
+
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className={LABEL_CLASS}>Profile Name</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. eBook (EPUB)"
+                    className={INPUT_CLASS}
+                    value={editingBookProfile ? editingBookProfile.name : newBookProfile.name}
+                    onChange={(e) => {
+                      if (editingBookProfile) setEditingBookProfile({ ...editingBookProfile, name: e.target.value });
+                      else setNewBookProfile({ ...newBookProfile, name: e.target.value });
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Preferred Format</label>
+                  <CustomSelect
+                    options={BOOK_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
+                    value={editingBookProfile ? editingBookProfile.preferred_format : newBookProfile.preferred_format}
+                    onChange={(e) => {
+                      if (editingBookProfile) setEditingBookProfile({ ...editingBookProfile, preferred_format: e.target.value });
+                      else setNewBookProfile({ ...newBookProfile, preferred_format: e.target.value });
+                    }}
+                  />
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>Cutoff Format</label>
+                  <CustomSelect
+                    options={BOOK_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
+                    value={editingBookProfile ? editingBookProfile.cutoff_format : newBookProfile.cutoff_format}
+                    onChange={(e) => {
+                      if (editingBookProfile) setEditingBookProfile({ ...editingBookProfile, cutoff_format: e.target.value });
+                      else setNewBookProfile({ ...newBookProfile, cutoff_format: e.target.value });
+                    }}
+                  />
+                </div>
               </div>
-            )}
-          </div>
+
+              <div>
+                <label className={LABEL_CLASS}>Accepted Formats</label>
+                <div className="flex flex-wrap gap-2.5">
+                  {BOOK_FORMAT_OPTIONS.map((fmt) => {
+                    const activeObj = editingBookProfile || newBookProfile;
+                    const accepted = parseAcceptedFormats(activeObj.accepted_formats);
+                    const isSelected = accepted.includes(fmt);
+
+                    return (
+                      <button
+                        type="button"
+                        key={fmt}
+                        onClick={() => {
+                          const newAccepted = isSelected
+                            ? accepted.filter((f) => f !== fmt)
+                            : [...accepted, fmt];
+                          if (editingBookProfile) {
+                            setEditingBookProfile({ ...editingBookProfile, accepted_formats: newAccepted });
+                          } else {
+                            setNewBookProfile({ ...newBookProfile, accepted_formats: newAccepted });
+                          }
+                        }}
+                        className={`${CHIP_BASE} ${isSelected ? CHIP_ON : CHIP_OFF}`}
+                      >
+                        {isSelected && <CheckCircle2 className="w-4 h-4" />} {fmt}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <ToggleRow
+                checked={editingBookProfile ? editingBookProfile.upgrade_allowed : newBookProfile.upgrade_allowed}
+                onChange={() => {
+                  if (editingBookProfile) {
+                    setEditingBookProfile({ ...editingBookProfile, upgrade_allowed: !editingBookProfile.upgrade_allowed });
+                  } else {
+                    setNewBookProfile({ ...newBookProfile, upgrade_allowed: !newBookProfile.upgrade_allowed });
+                  }
+                }}
+                title="Search for Upgrades"
+                description="Automatically grab a preferred book or audiobook format when available until cutoff is met."
+              />
+
+              <div className="flex justify-end pt-1">
+                <Button
+                  variant="primary"
+                  icon={editingBookProfile ? Save : Plus}
+                  onClick={handleSaveBookProfile}
+                  disabled={!(editingBookProfile ? editingBookProfile.name?.trim() : newBookProfile.name?.trim())}
+                >
+                  {editingBookProfile ? 'Save Changes' : 'Add Book Profile'}
+                </Button>
+              </div>
+            </div>
+          </SettingsSection>
+
+          <SettingsSection>
+            <SettingsHeader
+              title="Configured Book Profiles"
+              icon={ListFilter}
+              description={bookProfiles.length ? `${bookProfiles.length} book profile${bookProfiles.length === 1 ? '' : 's'} configured.` : 'No book profiles configured yet.'}
+            />
+            <div className={ROW_LIST_CLASS}>
+              {bookProfiles.length === 0 ? (
+                <div className={EMPTY_CLASS}>No book profiles configured yet.</div>
+              ) : (
+                <div className="divide-y divide-[#1c2d46]/70">
+                  {bookProfiles.map((p) => {
+                    const accepted = parseAcceptedFormats(p.accepted_formats);
+                    const isEditing = editingBookProfile?.id === p.id;
+
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors ${isEditing ? 'bg-cyan-500/5' : 'hover:bg-[#101e31]/60'}`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
+                            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 whitespace-nowrap">
+                              {p.preferred_format}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                            {accepted.map((fmt) => (
+                              <span key={fmt} className={TAG_CLASS}>{fmt}</span>
+                            ))}
+                          </div>
+                          <p className="text-xs text-slate-400 mt-2">
+                            Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff_format || p.preferred_format}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
+                          </p>
+                        </div>
+                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={Edit}
+                            title="Edit"
+                            onClick={() => {
+                              setEditingBookProfile({
+                                id: p.id,
+                                name: p.name,
+                                preferred_format: p.preferred_format || 'EPUB',
+                                accepted_formats: accepted,
+                                cutoff_format: p.cutoff_format || 'EPUB',
+                                upgrade_allowed: !!p.upgrade_allowed
+                              });
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteBookProfile(p.id)}>
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </SettingsSection>
         </>
       )}
     </div>

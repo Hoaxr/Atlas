@@ -119,6 +119,8 @@ export default function Settings() {
     musicArtistFolderFormat: '{Artist Name}',
     musicAlbumFolderFormat: '{Album Title} ({Year})',
     musicTrackFileFormat: '{TrackNumber:00} - {Track Title}',
+    bookAuthorFolderFormat: '{Author Name}',
+    bookFolderFormat: '{Book Title} ({Year})',
     writeMusicMetadata: 'true',
     musicMonitorNewReleases: 'true',
     separatorStyle: 'space',
@@ -380,6 +382,8 @@ export default function Settings() {
           musicArtistFolderFormat: res.data.data.musicArtistFolderFormat || '{Artist Name}',
           musicAlbumFolderFormat: res.data.data.musicAlbumFolderFormat || '{Album Title} ({Year})',
           musicTrackFileFormat: res.data.data.musicTrackFileFormat || '{TrackNumber:00} - {Track Title}',
+          bookAuthorFolderFormat: res.data.data.bookAuthorFolderFormat || '{Author Name}',
+          bookFolderFormat: res.data.data.bookFolderFormat || '{Book Title} ({Year})',
           writeMusicMetadata: String(res.data.data.writeMusicMetadata ?? true),
           musicMonitorNewReleases: String(res.data.data.musicMonitorNewReleases ?? true),
           removeCompletedDownloads: res.data.data.removeCompletedDownloads ?? false,
@@ -493,7 +497,9 @@ export default function Settings() {
         seriesFolderFormat: settings.seriesFolderFormat,
         musicArtistFolderFormat: settings.musicArtistFolderFormat,
         musicAlbumFolderFormat: settings.musicAlbumFolderFormat,
-        musicTrackFileFormat: settings.musicTrackFileFormat
+        musicTrackFileFormat: settings.musicTrackFileFormat,
+        bookAuthorFolderFormat: settings.bookAuthorFolderFormat,
+        bookFolderFormat: settings.bookFolderFormat
       });
       invalidateSettingsCache();
       customAlert('Naming settings saved!', 'success');

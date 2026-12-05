@@ -30,7 +30,7 @@ export default function SubtitlesTab({ settings, setSettings, keyStatuses }) {
   };
 
   return (
-    <div className="w-full space-y-8 animate-fade-in">
+    <div className="w-full space-y-6 animate-fade-in">
       <div>
         <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
           <Languages className="w-5 h-5 text-cyan-400 shrink-0" /> Subtitles & AI
@@ -46,7 +46,7 @@ export default function SubtitlesTab({ settings, setSettings, keyStatuses }) {
           title="Subtitle Providers"
           icon={Languages}
         />
-        <div className="glass-panel p-5 rounded-2xl border border-white/10 mb-5">
+        <div className="p-4 sm:p-5 bg-[#101e31] rounded-xl border border-[#1c2d46] mb-5">
           <SettingsLabel title="Search Languages" />
           <SettingsHelper text="Select which languages to search for when downloading subtitles." />
           <div className="mt-3">

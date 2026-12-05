@@ -1,4 +1,4 @@
-import { Plus, Trash2, Download } from 'lucide-react';
+import { Plus, Trash2, Download, Server } from 'lucide-react';
 import api from '../../lib/api';
 import { customAlert } from '../../utils/alerts';
 import CustomSelect from '../../components/shared/CustomSelect';
@@ -156,7 +156,7 @@ export default function ClientsTab({ clients, newClient, setNewClient, clientSta
             <SettingsLabel title="Password" />
             <PasswordInput placeholder="Password" className="w-full bg-[#0c1624] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-colors placeholder:text-slate-600" value={newClient.password} onChange={e => setNewClient({...newClient, password: e.target.value})} />
           </div>
-          <div className="flex items-end md:col-span-3">
+          <div className="flex justify-end md:col-span-3 pt-1">
             <Button
               variant="primary"
               onClick={() => {
@@ -179,43 +179,52 @@ export default function ClientsTab({ clients, newClient, setNewClient, clientSta
       </SettingsSection>
 
       {/* Existing Clients List */}
-      <div className="space-y-3">
+      <SettingsSection>
+        <SettingsHeader
+          title="Configured Clients"
+          icon={Server}
+          description={clients.length ? `${clients.length} download client${clients.length === 1 ? '' : 's'} configured.` : 'No download clients configured yet.'}
+        />
         {clients.length === 0 ? (
-          <div className="glass-panel rounded-2xl p-8 text-center border border-white/10">
-            <p className="text-xs text-slate-400 font-medium">No download clients configured yet.</p>
+          <div className="py-10 px-4 text-center rounded-xl border border-dashed border-[#1c2d46] bg-[#0c1624]/50 text-xs sm:text-sm text-slate-400">
+            No download clients configured yet. Add one above to dispatch downloads automatically.
           </div>
         ) : (
-          clients.map(c => (
-            <div key={c.id} className="flex justify-between items-center rounded-xl border border-[#1c2d46] bg-[#101e31] p-4 transition-colors hover:border-[#274063]">
-              <div className="flex items-center gap-3">
-                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{
-                  backgroundColor: clientStatuses[c.id] === 'live' ? '#34d399' : clientStatuses[c.id] === 'offline' ? '#f87171' : '#64748b'
-                }} />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-slate-200">{c.name}</p>
-                    <span className="text-[10px] font-semibold text-slate-400 bg-slate-800/80 px-2 py-0.5 rounded-md border border-slate-700/60 uppercase">{c.type}</span>
-                    {clientStatuses[c.id] === 'live' && (
-                      <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">Live</span>
-                    )}
-                    {clientStatuses[c.id] === 'offline' && (
-                      <span className="text-[10px] font-semibold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md border border-rose-500/20">Offline</span>
-                    )}
+          <div className="space-y-2.5">
+            {clients.map(c => (
+              <div key={c.id} className="flex justify-between items-center rounded-xl border border-[#1c2d46] bg-[#101e31] px-4 py-3.5 transition-colors hover:border-[#274063]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{
+                    backgroundColor: clientStatuses[c.id] === 'live' ? '#34d399' : clientStatuses[c.id] === 'offline' ? '#f87171' : '#64748b'
+                  }} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-sm font-semibold text-slate-200 truncate">{c.name}</p>
+                      <span className="text-[10px] font-semibold text-slate-300 bg-[#0c1624] px-2 py-0.5 rounded-md border border-[#1c2d46] uppercase">{c.type}</span>
+                      {clientStatuses[c.id] === 'live' && (
+                        <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">Live</span>
+                      )}
+                      {clientStatuses[c.id] === 'offline' && (
+                        <span className="text-[10px] font-semibold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-md border border-rose-500/20">Offline</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400 font-mono mt-0.5 truncate">{c.host}:{c.port}</p>
                   </div>
-                  <p className="text-xs text-slate-500 font-mono mt-0.5">{c.host}:{c.port}</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteEntity('clients', c.id)}
+                  className="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-rose-500/10 transition-colors shrink-0"
+                  title="Remove client"
+                  aria-label={`Remove ${c.name}`}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
-              <button 
-                onClick={() => handleDeleteEntity('clients', c.id)} 
-                className="text-slate-500 hover:text-rose-400 p-2 rounded-lg hover:bg-rose-500/10 transition-colors"
-                title="Remove client"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          ))
+            ))}
+          </div>
         )}
-      </div>
+      </SettingsSection>
     </div>
   );
 }

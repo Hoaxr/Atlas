@@ -1902,6 +1902,33 @@ const MIGRATIONS = [
       }
       try { db.exec('CREATE INDEX IF NOT EXISTS idx_shows_tvmaze_id ON shows(tvmaze_id);'); } catch { /* ignore */ }
     }
+  },
+  {
+    id: 63,
+    name: 'add_book_quality_profiles',
+    run: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS book_quality_profiles (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          preferred_format TEXT DEFAULT 'EPUB',
+          accepted_formats TEXT DEFAULT '["EPUB","AZW3","MOBI","PDF"]',
+          cutoff_format TEXT DEFAULT 'EPUB',
+          upgrade_allowed INTEGER DEFAULT 1
+        );
+      `);
+      const existing = db.prepare('SELECT id FROM book_quality_profiles LIMIT 1').get();
+      if (!existing) {
+        db.prepare(`
+          INSERT INTO book_quality_profiles (name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed)
+          VALUES (?, ?, ?, ?, ?)
+        `).run('eBook (EPUB Preferred)', 'EPUB', JSON.stringify(['EPUB', 'AZW3', 'MOBI', 'PDF']), 'EPUB', 1);
+        db.prepare(`
+          INSERT INTO book_quality_profiles (name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed)
+          VALUES (?, ?, ?, ?, ?)
+        `).run('Audiobook (M4B Preferred)', 'M4B', JSON.stringify(['M4B', 'MP3', 'FLAC']), 'M4B', 1);
+      }
+    }
   }
 ];
 

@@ -94,8 +94,10 @@ export default function UsersTab() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState('all');
 
   const [newUser, setNewUser] = useState({
     username: '',
@@ -139,14 +141,17 @@ export default function UsersTab() {
   }, [onEvent]);
 
   const filteredUsers = useMemo(() => {
-    if (!search.trim()) return users;
-    const q = search.toLowerCase();
-    return users.filter(u =>
-      u.username.toLowerCase().includes(q) ||
-      (u.email && u.email.toLowerCase().includes(q)) ||
-      (u.origin && u.origin.toLowerCase().includes(q))
-    );
-  }, [users, search]);
+    return users.filter(u => {
+      if (roleFilter !== 'all' && u.role !== roleFilter) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        u.username.toLowerCase().includes(q) ||
+        (u.email && u.email.toLowerCase().includes(q)) ||
+        (u.origin && u.origin.toLowerCase().includes(q))
+      );
+    });
+  }, [users, search, roleFilter]);
 
   const stats = useMemo(() => ({
     total: users.length,
@@ -189,6 +194,7 @@ export default function UsersTab() {
         username: '', password: '', email: '', role: 'user', autoCreateMedia: false,
         request_limit: '', can_request: true, can_download: true
       });
+      setCreateModalOpen(false);
       fetchUsers();
     } catch (err) {
       customAlert(err.response?.data?.message || 'Failed to create user');
@@ -277,6 +283,14 @@ export default function UsersTab() {
             ) : (
               <p className="text-xs italic text-slate-500">No email</p>
             )}
+            <div className="flex sm:hidden flex-wrap items-center gap-1.5 mt-1.5">
+              <span className={`${BADGE_CLASS} ${isAdmin ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'}`}>
+                {isAdmin ? 'Admin' : 'User'}
+              </span>
+              <span className={`${BADGE_CLASS} ${originStyle.bg} ${originStyle.text} ${originStyle.border}`}>
+                {originStyle.label}
+              </span>
+            </div>
           </div>
         </div>
 
@@ -357,6 +371,35 @@ export default function UsersTab() {
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
+            <Users className="w-5 h-5 text-cyan-400 shrink-0" /> Users & Access
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+            Manage Atlas accounts, request quotas, and connected media server access.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <Button
+            variant="secondary"
+            icon={Download}
+            loading={importing}
+            onClick={handleImportUsers}
+          >
+            {importing ? 'Importing...' : 'Import Users'}
+          </Button>
+          <Button
+            variant="primary"
+            icon={UserPlus}
+            onClick={() => setCreateModalOpen(true)}
+          >
+            Create User
+          </Button>
+        </div>
+      </div>
+
       {/* Stats Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <StatCard icon={Users} accent="cyan" value={stats.total} label="Total Users" />
@@ -365,15 +408,75 @@ export default function UsersTab() {
         <StatCard icon={Download} accent="amber" value={stats.imported} label="Imported" />
       </div>
 
-      {/* Create User Panel */}
+      {/* User List Panel */}
       <SettingsSection>
         <SettingsHeader
-          title="Create User"
-          icon={UserPlus}
-          description="Create new users with role-based access. Users can be provisioned in connected media servers automatically."
-        />
-        <form onSubmit={handleAddUser} className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          title="All Users"
+          icon={Users}
+          description={`Showing ${filteredUsers.length} of ${users.length} user${users.length !== 1 ? 's' : ''}`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
+            <div className="inline-flex items-center bg-[#0c1624] p-1 rounded-xl border border-[#1c2d46] shrink-0">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'admin', label: 'Admins' },
+                { key: 'user', label: 'Users' },
+              ].map(tab => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setRoleFilter(tab.key)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                    roleFilter === tab.key
+                      ? 'bg-cyan-500/15 text-cyan-300'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative w-full sm:w-56">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search users..."
+                className={`${INPUT_CLASS} pl-10`}
+              />
+            </div>
+          </div>
+        </SettingsHeader>
+
+        {/* Users list */}
+        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 overflow-hidden">
+          <UserListHeader />
+          {filteredUsers.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs sm:text-sm text-slate-400">
+              {search || roleFilter !== 'all' ? 'No users match your current filter.' : 'No users yet. Create one or import from your media servers.'}
+            </div>
+          ) : (
+            <div className="divide-y divide-[#1c2d46]/70">
+              {filteredUsers.map(user => (
+                <UserRow key={user.id} user={user} />
+              ))}
+            </div>
+          )}
+        </div>
+      </SettingsSection>
+
+      {/* Create User Modal */}
+      <ModalShell
+        open={createModalOpen}
+        onClose={() => setCreateModalOpen(false)}
+        size="lg"
+        icon={<UserPlus className="w-5 h-5 text-cyan-400" />}
+        title="Create User"
+      >
+        <form onSubmit={handleAddUser} className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <SettingsLabel title={<span className="flex items-center gap-1.5"><UserPlus className="w-3.5 h-3.5 text-cyan-400" /> Username</span>} required />
               <input
@@ -430,8 +533,7 @@ export default function UsersTab() {
             )}
           </div>
 
-          {/* Permission toggles */}
-          <div className={`grid grid-cols-1 gap-3 ${newUser.role === 'admin' ? '' : 'md:grid-cols-3'}`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {newUser.role !== 'admin' && (
               <>
                 <ToggleRow
@@ -448,15 +550,24 @@ export default function UsersTab() {
                 />
               </>
             )}
-            <ToggleRow
-              checked={newUser.autoCreateMedia}
-              onChange={() => setNewUser({...newUser, autoCreateMedia: !newUser.autoCreateMedia})}
-              title="Auto-create in Media Servers"
-              description="Automatically create/invite this user in Jellyfin, Emby, and/or Plex."
-            />
+            <div className={newUser.role !== 'admin' ? 'sm:col-span-2' : ''}>
+              <ToggleRow
+                checked={newUser.autoCreateMedia}
+                onChange={() => setNewUser({...newUser, autoCreateMedia: !newUser.autoCreateMedia})}
+                title="Auto-create in Media Servers"
+                description="Automatically create/invite this user in Jellyfin, Emby, and/or Plex."
+              />
+            </div>
           </div>
 
-          <div className="flex justify-end pt-2">
+          <div className="flex justify-end gap-2.5 pt-1">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setCreateModalOpen(false)}
+            >
+              Cancel
+            </Button>
             <Button
               type="submit"
               variant="primary"
@@ -468,55 +579,7 @@ export default function UsersTab() {
             </Button>
           </div>
         </form>
-      </SettingsSection>
-
-      {/* User List Panel */}
-      <SettingsSection>
-        <SettingsHeader
-          title="All Users"
-          icon={Users}
-          description={`${filteredUsers.length} of ${users.length} user${users.length !== 1 ? 's' : ''}`}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
-            {/* Search */}
-            <div className="relative w-full sm:w-56">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search users..."
-                className={`${INPUT_CLASS} pl-10`}
-              />
-            </div>
-            <Button
-              variant="secondary"
-              icon={Download}
-              loading={importing}
-              onClick={handleImportUsers}
-              className="shrink-0 w-fit"
-            >
-              {importing ? 'Importing...' : 'Import from Media Servers'}
-            </Button>
-          </div>
-        </SettingsHeader>
-
-        {/* Users list */}
-        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 overflow-hidden">
-          <UserListHeader />
-          {filteredUsers.length === 0 ? (
-            <div className="py-10 px-4 text-center text-xs sm:text-sm text-slate-400">
-              {search ? 'No users match your search.' : 'No users yet. Create one above or import from your media servers.'}
-            </div>
-          ) : (
-            <div className="divide-y divide-[#1c2d46]/70">
-              {filteredUsers.map(user => (
-                <UserRow key={user.id} user={user} />
-              ))}
-            </div>
-          )}
-        </div>
-      </SettingsSection>
+      </ModalShell>
 
       {/* Edit User Modal */}
       <ModalShell
