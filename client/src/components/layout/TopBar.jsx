@@ -392,29 +392,36 @@ export default function TopBar({ user, activity, updateUrl, alerts = [], onClear
         <div ref={searchContainerRef} className="flex-1 min-w-0 max-w-xl md:max-w-2xl sm:relative">
           <div className="flex items-center bg-white dark:bg-[#101e31] border border-slate-200 dark:border-[#1c2d46] focus-within:border-cyan-500/70 focus-within:ring-2 focus-within:ring-cyan-500/20 rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 transition-all shadow-sm group">
             <Search className="w-4 h-4 text-slate-400 dark:text-slate-300 group-focus-within:text-cyan-400 transition-colors shrink-0 mr-2 sm:mr-3" />
-            <input
-              ref={searchInputRef}
-              type="text"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setIsSearchOpen(true);
-                setActiveIndex(0);
-              }}
-              onFocus={() => {
-                setIsSearchOpen(true);
-                setIsSearchFocused(true);
-              }}
-              onBlur={() => {
-                setIsSearchFocused(false);
-              }}
-              onKeyDown={handleSearchKeyDown}
-              placeholder={isSearchFocused ? '' : 'Search movies, shows, music...'}
-              aria-label="Search movies, shows, music"
-              className="flex-1 min-w-0 bg-transparent border-0 outline-none text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:placeholder-transparent placeholder:focus:text-transparent font-normal"
-            />
+            <div className="relative flex-1 min-w-0 flex items-center">
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setIsSearchOpen(true);
+                  setActiveIndex(0);
+                }}
+                onFocus={() => {
+                  setIsSearchOpen(true);
+                  setIsSearchFocused(true);
+                }}
+                onBlur={() => {
+                  setIsSearchFocused(false);
+                }}
+                onKeyDown={handleSearchKeyDown}
+                aria-label="Search movies, shows, music"
+                className="w-full min-w-0 bg-transparent border-0 outline-none text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-normal"
+              />
+              {!searchQuery && !isSearchFocused && (
+                <span className="pointer-events-none select-none absolute inset-0 flex items-center text-xs sm:text-sm text-slate-400 truncate">
+                  <span className="sm:hidden">Search...</span>
+                  <span className="hidden sm:inline">Search movies, shows, music...</span>
+                </span>
+              )}
+            </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 ml-2">
+            <div className="flex items-center gap-1.5 shrink-0 sm:ml-2">
               {searchQuery && (
                 <button
                   type="button"
