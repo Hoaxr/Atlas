@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { 
   Search, Menu, SlidersHorizontal, Activity, Keyboard, Bell, AlertTriangle, 
   Heart, DownloadCloud, Eye, CheckCircle2, Inbox, CircleUser, ArrowUpCircle,
-  X, Loader2, Film, Tv, Plus, ChevronRight, User as UserIcon, Command,
+  X, Loader2, Film, Tv, Music, BookOpen, Plus, ChevronRight, User as UserIcon, Command,
   ChevronDown, ArrowRightLeft
 } from 'lucide-react';
 import api from '../../lib/api';
@@ -249,14 +249,21 @@ export default function TopBar({ user, activity, updateUrl, alerts = [], onClear
       if (item.tmdbId) {
         seenTmdbIds.add(Number(item.tmdbId));
       }
+      const kindMeta = {
+        movie: { label: 'Movie', icon: Film },
+        show: { label: 'TV Show', icon: Tv },
+        music: { label: 'Artist', icon: Music },
+        book: { label: 'Book', icon: BookOpen },
+      }[item.kind] || { label: 'Library', icon: Film };
+      const poster = item.posterUrl || (item.tmdbId ? posterUrl(item.kind === 'movie' ? 'movies' : 'shows', item.tmdbId, item.posterPath) : null);
       rows.push({
         type: 'library',
         id: `lib-${item.kind}-${item.id}`,
         title: item.title,
         year: item.year,
-        subtitle: [item.kind === 'movie' ? 'Movie' : 'TV Show', item.meta].filter(Boolean).join(' · '),
-        poster: item.tmdbId ? posterUrl(item.kind === 'movie' ? 'movies' : 'shows', item.tmdbId, item.posterPath) : null,
-        icon: item.kind === 'movie' ? Film : Tv,
+        subtitle: [kindMeta.label, item.meta].filter(Boolean).join(' · '),
+        poster,
+        icon: kindMeta.icon,
         badge: 'In library',
         run: () => {
           navigate(item.route);
@@ -410,13 +417,13 @@ export default function TopBar({ user, activity, updateUrl, alerts = [], onClear
                   setIsSearchFocused(false);
                 }}
                 onKeyDown={handleSearchKeyDown}
-                aria-label="Search movies, shows, music"
+                aria-label="Search movies, shows, music, books"
                 className="w-full min-w-0 bg-transparent border-0 outline-none text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-normal"
               />
               {!searchQuery && !isSearchFocused && (
                 <span className="pointer-events-none select-none absolute inset-0 flex items-center text-xs sm:text-sm text-slate-400 truncate">
                   <span className="sm:hidden">Search...</span>
-                  <span className="hidden sm:inline">Search movies, shows, music...</span>
+                  <span className="hidden sm:inline">Search movies, shows, music, books...</span>
                 </span>
               )}
             </div>

@@ -49,23 +49,49 @@ const fromShows = (shows) =>
     meta: [s.resolution, s.quality_profile_name].filter(Boolean).join(' · '),
   }));
 
+const fromMusicArtists = (artists) =>
+  (artists || []).filter(Boolean).map((a) => ({
+    kind: 'music',
+    route: `/music/artists/${a.id}`,
+    id: a.id,
+    tmdbId: null,
+    title: a.name || 'Untitled Artist',
+    year: null,
+    posterUrl: a.image_url || null,
+    genres: splitGenres(a.genres),
+    meta: a.album_count ? `${a.album_count} album${a.album_count === 1 ? '' : 's'}` : '',
+  }));
+
+const fromBooks = (books) =>
+  (books || []).filter(Boolean).map((b) => ({
+    kind: 'book',
+    route: `/books/${b.id}`,
+    id: b.id,
+    tmdbId: null,
+    title: b.title || 'Untitled Book',
+    year: b.release_year || null,
+    posterUrl: b.cover_url || null,
+    genres: splitGenres(b.genres),
+    meta: b.author_name || '',
+  }));
+
 const fetchLibrary = async () => {
-  const [moviesRes, showsRes] = await Promise.allSettled([
-    // badges=true skips the expensive subtitle scan on the server
-    api.get('/library/movies?badges=true'),
-    api.get('/library/shows'),
+  const [moviesRes, showsRes, musicRes, booksRes] = await Promise.allSettled([
+    cachedMovies ? Promise.resolve({ data: { status: 'success', data: cachedMovies } }) : api.get('/library/movies?badges=true'),
+    cachedShows ? Promise.resolve({ data: { status: 'success', data: cachedShows } }) : api.get('/library/shows'),
+    api.get('/library/music/artists'),
+    api.get('/library/books'),
   ]);
 
-  const movies =
-    moviesRes.status === 'fulfilled' && moviesRes.value.data?.status === 'success'
-      ? moviesRes.value.data.data
-      : [];
-  const shows =
-    showsRes.status === 'fulfilled' && showsRes.value.data?.status === 'success'
-      ? showsRes.value.data.data
-      : [];
+  const pick = (res) =>
+    res.status === 'fulfilled' && res.value.data?.status === 'success' ? res.value.data.data : [];
 
-  return [...fromMovies(movies), ...fromShows(shows)];
+  return [
+    ...fromMovies(pick(moviesRes)),
+    ...fromShows(pick(showsRes)),
+    ...fromMusicArtists(pick(musicRes)),
+    ...fromBooks(pick(booksRes)),
+  ];
 };
 
 /** Resolves to a flat array of searchable library entries. */
@@ -74,12 +100,7 @@ export const getLibraryIndex = () => {
   if (inflight) return inflight;
 
   inflight = (async () => {
-    // Live ESM bindings — reflects whatever Layout prefetched.
-    const items =
-      cachedMovies && cachedShows
-        ? [...fromMovies(cachedMovies), ...fromShows(cachedShows)]
-        : await fetchLibrary();
-
+    const items = await fetchLibrary();
     indexCache = items;
     inflight = null;
     return items;
