@@ -287,10 +287,11 @@ router.post('/:id/grab', async (req, res, next) => {
   try {
     const book = bookLibraryService.getBookById(req.params.id);
     if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
-    const { downloadUrl, title, protocol } = req.body;
-    if (!downloadUrl) return res.status(400).json({ status: 'error', message: 'downloadUrl is required' });
+    const { downloadUrl, magnetUrl, title, link, torrentUrl } = req.body;
+    const torrentUri = link || torrentUrl || downloadUrl || magnetUrl;
+    if (!torrentUri) return res.status(400).json({ status: 'error', message: 'Torrent link is required' });
 
-    await downloadClientService.addDownload(downloadUrl, title || book.title, protocol);
+    await downloadClientService.addTorrent(torrentUri, 'books');
     db.prepare("UPDATE books SET status = 'downloading', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(book.id);
     bookLibraryService.recomputeAuthorStatus(book.author_id);
     res.json({ status: 'success', message: `Grabbed "${title || book.title}"` });
