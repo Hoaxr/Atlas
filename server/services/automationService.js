@@ -27,8 +27,6 @@ const DEFAULT_SCHEDULES = {
   auto_delete_watched:    '0 5 * * *',  // Daily at 5 AM
   poster_cache_warmer:    '0 2 * * *',  // Daily at 2 AM
   orphaned_files:         '0 3 * * *',  // Daily at 3 AM
-  deep_metadata:          '0 4 * * 0',  // Weekly on Sunday at 4 AM
-  release_monitor:        '0 1 * * *',  // Daily at 1 AM
   music_search_cycle:     '0 * * * *',  // Hourly — search for missing albums
   music_metadata_refresh: '30 3 * * *', // Daily at 3:30 AM
   music_new_release_check:'0 1 * * *',  // Daily at 1 AM
@@ -994,152 +992,6 @@ const runOrphanedFileDetector = async () => {
   console.log(`[Automation] Orphaned File Detector complete. Found ${newOrphanCount} new orphans, resolved ${resolvedOrphanCount}.`);
 };
 
-const runDeepMetadataRefresh = async () => {
-  console.log('[Automation] Running Stale Metadata Refresh...');
-  
-  const cutoffDate = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 19);
-  
-  const movies = db.prepare(`
-    SELECT id, tmdb_id, title 
-    FROM movies 
-    WHERE status != 'unmonitored' AND added_at <= ? 
-      AND (last_refreshed_at IS NULL OR last_refreshed_at <= ?)
-  `).all(cutoffDate, cutoffDate);
-  
-  let moviesUpdated = 0;
-
-  await runWithConcurrency(movies, 3, async (movie) => {
-    try {
-      const tmdbData = await tmdbService.getMovieById(movie.tmdb_id);
-      if (tmdbData) {
-        db.prepare("UPDATE movies SET rating = ?, poster_path = ?, overview = ?, last_refreshed_at = datetime('now') WHERE id = ?")
-          .run(tmdbData.vote_average || 0, tmdbData.poster_path, tmdbData.overview, movie.id);
-        if (tmdbData.poster_path) {
-          imageService.ensurePoster('movies', movie.tmdb_id, tmdbData.poster_path).catch(() => {});
-        }
-        moviesUpdated++;
-      } else {
-        db.prepare("UPDATE movies SET last_refreshed_at = datetime('now') WHERE id = ?").run(movie.id);
-      }
-    } catch (err) {
-      console.error(`[Automation] Failed to deep refresh metadata for movie ${movie.title}: ${err.message}`);
-    }
-  });
-
-  const shows = db.prepare(`
-    SELECT id, tmdb_id, title, monitored 
-    FROM shows 
-    WHERE status != 'unmonitored' AND added_at <= ? 
-      AND (last_refreshed_at IS NULL OR last_refreshed_at <= ?)
-  `).all(cutoffDate, cutoffDate);
-  
-  let showsUpdated = 0;
-
-  await runWithConcurrency(shows, 3, async (show) => {
-    try {
-      const data = await tmdbService.getShowById(show.tmdb_id);
-      if (data) {
-        const network = data.networks?.map(n => n.name).join(', ') || '';
-        const originCountry = (data.origin_country || []).join(', ');
-        db.prepare("UPDATE shows SET rating = ?, poster_path = ?, overview = ?, tmdb_status = ?, network = ?, origin_country = ?, last_refreshed_at = datetime('now') WHERE id = ?")
-          .run(data.vote_average || 0, data.poster_path, data.overview, data.status || '', network, originCountry, show.id);
-        if (data.poster_path) {
-          imageService.ensurePoster('shows', show.tmdb_id, data.poster_path).catch(() => {});
-        }
-
-        const isShowMonitored = show.monitored === 1;
-        const initialStatus = isShowMonitored ? 'monitored' : 'unmonitored';
-        const initialMonitored = isShowMonitored ? 1 : 0;
-
-        const seasons = await tmdbService.getShowSeasons(show.tmdb_id);
-        const insertEp = db.prepare(`
-          INSERT INTO episodes (show_id, season_number, episode_number, title, overview, status, air_date, monitored, runtime)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(show_id, season_number, episode_number) DO UPDATE SET
-            title = excluded.title,
-            overview = excluded.overview,
-            air_date = excluded.air_date,
-            runtime = excluded.runtime
-        `);
-
-        const tmdbEpisodeKeys = new Set();
-        // Same reliability guard as runRefreshMetadata: never prune against a failed TMDB fetch.
-        let reliableFetch = seasons.length > 0;
-        for (const s of seasons) {
-          if (!reliableFetch) break;
-          if (s.season_number === 0) continue;
-          const episodes = await tmdbService.getSeasonEpisodes(show.tmdb_id, s.season_number);
-          if (episodes.length === 0) {
-            reliableFetch = false;
-            break;
-          }
-          for (const ep of episodes) {
-            const key = `${ep.season_number}|${ep.episode_number}`;
-            tmdbEpisodeKeys.add(key);
-            insertEp.run(show.id, ep.season_number, ep.episode_number, ep.name, ep.overview, initialStatus, ep.air_date, initialMonitored, ep.runtime || null);
-          }
-        }
-
-        if (!reliableFetch) {
-          console.warn(`[Automation] Skipping stale-episode cleanup for "${show.title}" — TMDB episode data incomplete or unavailable.`);
-        } else {
-          const allDbEpisodes = db.prepare(
-            'SELECT id, season_number, episode_number, status FROM episodes WHERE show_id = ?'
-          ).all(show.id);
-
-          db.transaction(() => {
-            const deleteStale = db.prepare('DELETE FROM episodes WHERE id = ?');
-            for (const ep of allDbEpisodes) {
-              const key = `${ep.season_number}|${ep.episode_number}`;
-              if (!tmdbEpisodeKeys.has(key) && ep.status !== 'downloaded') {
-                deleteStale.run(ep.id);
-              }
-            }
-          })();
-        }
-        await tvmazeService.syncShowEpisodes(show.id).catch(() => {});
-
-        showsUpdated++;
-      } else {
-        db.prepare("UPDATE shows SET last_refreshed_at = datetime('now') WHERE id = ?").run(show.id);
-      }
-    } catch (err) {
-      console.error(`[Automation] Failed to deep refresh metadata for show ${show.title}: ${err.message}`);
-    }
-  });
-
-  console.log(`[Automation] Stale Metadata Refresh complete. Refreshed ${moviesUpdated} movies and ${showsUpdated} shows.`);
-};
-
-const runReleaseMonitoring = async () => {
-  console.log('[Automation] Running Release Monitoring...');
-  
-  const moviesRes = db.prepare(`
-    UPDATE movies 
-    SET next_search_at = datetime('now'), search_state = 'PENDING'
-    WHERE (status IN ('monitored', 'missing'))
-      AND monitored = 1
-      AND release_date IS NOT NULL 
-      AND release_date <= date('now', 'localtime')
-      AND (last_searched_at IS NULL OR last_searched_at < datetime(release_date))
-  `).run();
-
-  const episodesRes = db.prepare(`
-    UPDATE episodes 
-    SET next_search_at = datetime('now'), search_state = 'PENDING'
-    WHERE (status IN ('monitored', 'missing'))
-      AND monitored = 1
-      AND EXISTS (SELECT 1 FROM shows s WHERE s.id = episodes.show_id AND s.monitored = 1)
-      AND (
-        (airstamp IS NOT NULL AND datetime(airstamp, '+30 minutes') <= datetime('now'))
-        OR (airstamp IS NULL AND air_date IS NOT NULL AND air_date <= ${getAiredCutoffSql()})
-      )
-      AND (last_searched_at IS NULL OR last_searched_at < COALESCE(datetime(airstamp), datetime(air_date)))
-  `).run();
-
-  console.log(`[Automation] Release Monitoring complete. Scheduled search for ${moviesRes.changes} movies and ${episodesRes.changes} episodes.`);
-};
-
 // ── Music: Search Cycle ───────────────────────────────────────────────────────
 
 const runMusicSearchCycle = async () => {
@@ -1268,8 +1120,6 @@ const init = () => {
     { id: 'auto_delete_watched',    name: 'Auto-Delete Watched',            desc: 'Automatically deletes media a configured number of days after watching.',                  fn: runAutoDeleteWatched },
     { id: 'poster_cache_warmer',    name: 'Poster Cache Warmer',            desc: 'Proactively downloads missing poster images for all media.',                                fn: runPosterCacheWarmer },
     { id: 'orphaned_files',         name: 'Orphaned File Detector',         desc: 'Scans library folders for unmanaged video files not tracked in the database.',              fn: runOrphanedFileDetector },
-    { id: 'deep_metadata',          name: 'Stale Metadata Refresh',         desc: 'Periodically checks and updates TMDB metadata for items added more than 30 days ago.',      fn: runDeepMetadataRefresh },
-    { id: 'release_monitor',        name: 'Release Monitoring',             desc: 'Triggers an immediate search for monitored media that has just passed its release date.',   fn: runReleaseMonitoring },
     { id: 'music_search_cycle',     name: 'Music Search Cycle',             desc: 'Searches for missing monitored albums and sends them to the download client.',              fn: runMusicSearchCycle },
     { id: 'music_metadata_refresh', name: 'Music Metadata Refresh',         desc: 'Refreshes artist and album metadata from MusicBrainz.',                                     fn: runMusicMetadataRefresh },
     { id: 'music_new_release_check',name: 'Music New Release Check',        desc: 'Checks for new album releases from monitored artists.',                                      fn: runMusicNewReleaseCheck },

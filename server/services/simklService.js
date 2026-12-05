@@ -696,26 +696,7 @@ const getUserStats = async (force = false) => {
 };
 
 const init = () => {
-  // Simkl is the leading source of watched state — sync every 6 hours so
-  // playback progress made elsewhere flows into the library automatically.
-  try {
-    const taskRegistry = require('./taskRegistry');
-    const { registerJob } = require('../utils/cronRegistry');
-    const cron = require('node-cron');
-
-    taskRegistry.registerTask(
-      'simkl_sync',
-      'Simkl Watched Sync',
-      'Imports watched movies and episode states from Simkl into the library.',
-      '0 */6 * * *',
-      syncWatched
-    );
-    const job = cron.schedule('0 */6 * * *', () => taskRegistry.executeTask('simkl_sync').catch(err => console.error('[SimklSync] Scheduled sync failed:', err.message)));
-    registerJob(job);
-    console.log('[SimklSync] Scheduler initialized (every 6 hours).');
-  } catch (err) {
-    console.error('[SimklSync] Failed to initialize scheduler:', err.message);
-  }
+  // Simkl watched sync is scheduled via automationService ('simkl_watched_sync').
 };
 
 module.exports = {
