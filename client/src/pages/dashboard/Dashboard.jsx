@@ -1,9 +1,9 @@
 import { useState, useEffect, useMemo, useRef, forwardRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import api from '../../lib/api';
-import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Check, Grid3x3 } from 'lucide-react';
+import { Activity, Film, Tv, Search, CheckCircle2, AlertCircle, Bookmark, LayoutGrid, List, Star, Zap, Eye, EyeOff, X, RotateCcw, Filter as FilterIcon, CheckSquare, Square, Columns, Plus, ArrowUpDown, Tag, Layers, CircleDot, Grid3x3 } from 'lucide-react';
 import { customAlert, customConfirm } from '../../utils/alerts';
 import { cachedMovies, cachedShows, setCachedMovies, setCachedShows, warmTopPosters } from '../../lib/libraryCache';
 import { parseResolution, parseCodec } from '../../lib/format';
@@ -873,8 +873,9 @@ export default function Dashboard() {
                   <div ref={columnsMenuRef} className="relative ml-0.5 flex items-center pr-0.5">
                     <div className="w-px h-4 bg-[#1c2d46] mx-1" />
                     <button
+                      type="button"
                       onClick={() => setColumnsMenuOpen(!columnsMenuOpen)}
-                      className={`p-1.5 rounded-lg transition-colors ${columnsMenuOpen ? 'bg-[#16273f] text-cyan-400 font-medium shadow-sm' : 'text-slate-100 hover:text-white'
+                      className={`p-1.5 rounded-lg transition-colors ${columnsMenuOpen ? 'bg-[#16273f] text-cyan-400 shadow-sm' : 'text-slate-300 hover:text-white hover:bg-[#16273f]/60'
                         }`}
                       title="Table Columns"
                       aria-label="Table Columns"
@@ -882,54 +883,85 @@ export default function Dashboard() {
                     >
                       <Columns className="w-4 h-4" />
                     </button>
-                    {columnsMenuOpen && (
-                      <div className="absolute right-0 top-full mt-1.5 w-48 bg-[#0e1a2b] border border-[#1c2d46] rounded-xl shadow-xl shadow-black/50 z-[60] py-1.5 overflow-hidden">
-                        <div className="px-3.5 py-1.5 border-b border-[#1c2d46] text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Columns</div>
-                        <div className="flex flex-col">
-                          {columnOrder.filter(col => {
-                            const def = COLUMN_DEFS[col];
-                            if (!def) return false;
-                            if (col === 'seasons' && viewMode !== 'shows') return false;
-                            if (col === 'episodes' && viewMode !== 'shows') return false;
-                            if (col === 'subtitles' && viewMode !== 'movies') return false;
-                            return true;
-                          }).map(col => {
-                            const isSelected = !!tableColumns[col];
-                            return (
-                              <label
-                                key={col}
-                                className={`w-full text-left px-3.5 py-2 text-sm flex items-center justify-between transition-colors cursor-pointer ${isSelected
-                                  ? 'bg-[#0d2b51]/60 text-white font-medium'
-                                  : 'text-slate-300 hover:bg-[#16273d] hover:text-white'
-                                  }`}
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  setTableColumns(prev => ({ ...prev, [col]: !prev[col] }));
-                                }}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <div
-                                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${isSelected
-                                      ? 'bg-[#0d2b51] border-[#1b4273]'
-                                      : 'bg-slate-900 border-slate-700/80'
+                    <AnimatePresence>
+                      {columnsMenuOpen && (() => {
+                        const availableCols = columnOrder.filter(col => {
+                          const def = COLUMN_DEFS[col];
+                          if (!def) return false;
+                          if (col === 'seasons' && viewMode !== 'shows') return false;
+                          if (col === 'episodes' && viewMode !== 'shows') return false;
+                          if (col === 'subtitles' && viewMode !== 'movies') return false;
+                          return true;
+                        });
+                        const enabledCount = availableCols.filter(col => !!tableColumns[col]).length;
+                        const isCustomized = enabledCount < availableCols.length || columnOrder.some((c, i) => DEFAULT_COLUMN_ORDER[i] !== c);
+                        return (
+                          <motion.div
+                            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                            transition={{ duration: 0.14 }}
+                            className="absolute right-0 top-full mt-2 w-56 bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] overflow-hidden"
+                          >
+                            <div className="px-3 py-2.5 border-b border-[#1c2d46] bg-[#101e31]/80 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Columns className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span className="text-xs font-semibold text-slate-100 tracking-wide">Columns</span>
+                                <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                                  {enabledCount}/{availableCols.length}
+                                </span>
+                              </div>
+                              {isCustomized && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTableColumns({ ...DEFAULT_TABLE_COLUMNS });
+                                    setColumnOrder([...DEFAULT_COLUMN_ORDER]);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-cyan-400 hover:text-cyan-300 transition-colors shrink-0"
+                                  title="Reset columns to default"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  <span>Reset</span>
+                                </button>
+                              )}
+                            </div>
+                            <div className="p-1.5 flex flex-col gap-0.5 max-h-[70vh] overflow-y-auto">
+                              {availableCols.map(col => {
+                                const def = COLUMN_DEFS[col];
+                                const isSelected = !!tableColumns[col];
+                                return (
+                                  <button
+                                    key={col}
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={isSelected}
+                                    onClick={() => setTableColumns(prev => ({ ...prev, [col]: !prev[col] }))}
+                                    className={`w-full px-2.5 py-1.5 rounded-lg text-sm flex items-center justify-between gap-3 transition-colors ${isSelected
+                                      ? 'text-slate-100 hover:bg-[#162740]'
+                                      : 'text-slate-400 hover:bg-[#162740]/60 hover:text-slate-200'
                                       }`}
                                   >
-                                    {isSelected && <Check className="w-3 h-3 text-[#e7ecf6]" />}
-                                  </div>
-                                  <span className="truncate capitalize">{col}</span>
-                                </div>
-                                <input
-                                  type="checkbox"
-                                  className="hidden"
-                                  checked={isSelected}
-                                  onChange={() => { }}
-                                />
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
+                                    <span className="truncate font-medium">{def.label}</span>
+                                    <span
+                                      className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors duration-150 ${isSelected
+                                        ? 'bg-gradient-to-r from-[#38a7f4] to-[#2291ea] shadow-sm shadow-cyan-500/20'
+                                        : 'bg-[#162740] border border-[#243856]'
+                                        }`}
+                                    >
+                                      <span
+                                        className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-sm transition-transform duration-150 ${isSelected ? 'translate-x-3.5' : 'translate-x-0.5'
+                                          }`}
+                                      />
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+                        );
+                      })()}
+                    </AnimatePresence>
                   </div>
                 )}
               </div>
