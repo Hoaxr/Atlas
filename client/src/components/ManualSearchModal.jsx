@@ -46,10 +46,10 @@ function FilterDropdown({
       <button
         type="button"
         onClick={() => setOpenDropdown(isOpen ? null : id)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+        className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
           isActive
             ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40 shadow-sm shadow-cyan-950/40'
-            : 'bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border-slate-800 hover:border-slate-700'
+            : 'bg-[#0c1626] hover:bg-[#12223a] text-slate-300 hover:text-white border-[#1c2d46] hover:border-slate-600'
         }`}
       >
         <span className="truncate max-w-[130px]">{displayLabel}</span>
@@ -437,15 +437,15 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
     <ModalShell open onClose={onClose} size="3xl" noHeader noPadding noFloatingClose>
       <div className="flex flex-col max-h-[88vh]">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-slate-800 shrink-0 bg-slate-900/90">
+        <div className="flex items-center justify-between px-4 py-3.5 sm:px-5 sm:py-4 border-b border-[#1c2d46] shrink-0 bg-[#0d1829]">
           <div className="flex items-center gap-3 min-w-0 pr-2">
-            <div className="p-2 rounded-lg bg-slate-800/80 border border-slate-700/60 shrink-0">
+            <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 shrink-0">
               {mediaIcon}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 id="manual-search-title" className="font-bold text-white text-base sm:text-lg">Manual Search</h2>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700/50">
+                <h2 id="manual-search-title" className="font-bold text-white text-base sm:text-lg tracking-tight">Manual Search</h2>
+                <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#101e31] text-cyan-300 border border-[#1c2d46]">
                   {mediaType === 'show' ? (showSeasons.length === 1 ? 'Season 1 Pack' : 'Season Packs') : mediaType}
                 </span>
               </div>
@@ -454,15 +454,15 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors shrink-0"
+            className="p-1.5 rounded-xl bg-[#101e31] hover:bg-[#16273f] border border-[#1c2d46] text-slate-400 hover:text-white transition-colors shrink-0"
             aria-label="Close"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Search Bar Row */}
-        <div className="px-4 py-3 bg-slate-900/70 border-b border-slate-800/80">
+        <div className="px-4 py-2.5 bg-[#0a1320] border-b border-[#1c2d46]/80">
           <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
@@ -471,7 +471,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Refine search query (e.g. alternate title, scene release group)..."
-                className="w-full pl-9 pr-8 py-2 bg-slate-950/70 border border-slate-700/80 rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 transition-colors font-medium"
+                className="w-full h-9 pl-9 pr-8 bg-[#080f1a] border border-[#1c2d46] rounded-xl text-xs sm:text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 transition-colors font-medium"
               />
               {searchQuery && (
                 <button
@@ -488,7 +488,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
             <button
               type="submit"
               disabled={loading || !searchQuery.trim()}
-              className="flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-cyan-600 hover:bg-cyan-500 active:scale-[0.98] text-white rounded-xl text-xs sm:text-sm font-medium transition-all shadow-sm shadow-cyan-950/50 disabled:opacity-50 shrink-0"
+              className="h-9 flex items-center gap-1.5 px-3.5 sm:px-4 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:brightness-110 active:scale-[0.98] text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm disabled:opacity-50 shrink-0"
             >
               {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
               <span className="hidden sm:inline">Search</span>
@@ -499,7 +499,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
                 type="button"
                 onClick={handleResetSearch}
                 disabled={loading}
-                className="flex items-center gap-1 px-2.5 sm:px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs sm:text-sm font-medium transition-colors shrink-0"
+                className="h-9 flex items-center gap-1 px-2.5 sm:px-3 bg-[#101e31] hover:bg-[#16273f] border border-[#1c2d46] text-slate-300 rounded-xl text-xs sm:text-sm font-medium transition-colors shrink-0"
                 title="Reset to original media title"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -511,97 +511,30 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
 
         {/* Filters & Sort Controls Bar */}
         {!loading && !error && results.length > 0 && (
-          <div className="px-3 sm:px-4 py-2 sm:py-2.5 bg-slate-950/60 border-b border-slate-800/60 space-y-2">
-            {/* Top Row: Quick live filter & Sort controls */}
-            <div className="flex items-center gap-2">
-              {/* In-memory quick filter */}
-              <div className="relative flex-1 min-w-0">
-                <Filter className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
-                <input
-                  type="text"
-                  value={filterText}
-                  onChange={(e) => setFilterText(e.target.value)}
-                  placeholder="Filter results..."
-                  className="w-full pl-8 pr-6 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
-                />
-                {filterText && (
-                  <button
-                    onClick={() => setFilterText('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
-                    title="Clear filter text"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-
-              {/* Sort controls (Custom in-DOM dropdown menu) */}
-              <div
-                className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-lg p-0.5 shrink-0 relative"
-                data-dropdown
-              >
+          <div className="px-3 sm:px-4 py-2 bg-[#09121f]/90 border-b border-[#1c2d46]/70 flex flex-wrap items-center gap-2">
+            {/* In-memory quick filter */}
+            <div className="relative flex-1 min-w-[160px]">
+              <Filter className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
+              <input
+                type="text"
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+                placeholder="Filter results..."
+                className="w-full h-8 pl-8 pr-6 bg-[#0c1626] border border-[#1c2d46] rounded-lg text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
+              />
+              {filterText && (
                 <button
-                  type="button"
-                  onClick={() => setOpenDropdown(openDropdown === 'sort' ? null : 'sort')}
-                  className="flex items-center gap-1.5 px-2 py-1 text-xs text-slate-300 hover:text-white rounded hover:bg-slate-800/60 transition-colors cursor-pointer"
-                  aria-label="Sort by"
+                  onClick={() => setFilterText('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                  title="Clear filter text"
                 >
-                  <span className="font-medium capitalize">
-                    {sortOptions.find((o) => o.id === sortBy)?.label || sortBy}
-                  </span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
-                      openDropdown === 'sort' ? 'rotate-180 text-cyan-400' : ''
-                    }`}
-                  />
+                  <X className="w-3 h-3" />
                 </button>
-
-                <div className="h-3.5 w-[1px] bg-slate-800 mx-0.5" />
-
-                <button
-                  type="button"
-                  onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                  className="p-1 text-slate-400 hover:text-slate-200 transition-colors rounded hover:bg-slate-800 cursor-pointer"
-                  title={sortOrder === 'desc' ? 'Descending (highest first)' : 'Ascending (lowest first)'}
-                  aria-label="Toggle sort order"
-                >
-                  {sortOrder === 'desc' ? (
-                    <ArrowDown className="w-3.5 h-3.5 text-cyan-400" />
-                  ) : (
-                    <ArrowUp className="w-3.5 h-3.5 text-cyan-400" />
-                  )}
-                </button>
-
-                {openDropdown === 'sort' && (
-                  <div className="absolute right-0 top-full mt-1.5 z-50 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl shadow-black/80 py-1 min-w-[130px] overflow-hidden">
-                    {sortOptions.map((opt) => {
-                      const isSelected = opt.id === sortBy;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            setSortBy(opt.id);
-                            setOpenDropdown(null);
-                          }}
-                          className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-cyan-500/15 text-cyan-300 font-semibold'
-                              : 'text-slate-300 hover:bg-slate-800/80 hover:text-white font-normal'
-                          }`}
-                        >
-                          <span>{opt.label}</span>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
 
-            {/* Bottom Row: Filters (Season dropdown, Quality dropdown, 0-seeders toggle, Indexer dropdown, Protocol dropdown) */}
-            <div className="flex flex-wrap items-center gap-1.5 py-0.5 text-xs text-slate-400">
+            {/* Filters + Sort */}
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
               {/* Season Filter Dropdown (when mediaType is 'show' and multiple seasons available) */}
               {mediaType === 'show' && showSeasons.length > 1 && (
                 <FilterDropdown
@@ -713,11 +646,75 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
                     setHideZeroSeeders(true);
                     setFilterText('');
                   }}
-                  className="text-xs text-slate-500 hover:text-cyan-400 transition-colors ml-auto underline cursor-pointer"
+                  className="text-xs text-slate-400 hover:text-cyan-400 transition-colors underline cursor-pointer px-1"
                 >
                   Reset filters
                 </button>
               )}
+
+              {/* Sort controls */}
+              <div
+                className="h-8 flex items-center gap-0.5 bg-[#0c1626] border border-[#1c2d46] rounded-lg p-0.5 shrink-0 relative"
+                data-dropdown
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenDropdown(openDropdown === 'sort' ? null : 'sort')}
+                  className="flex items-center gap-1.5 px-2 py-1 text-xs text-slate-300 hover:text-white rounded hover:bg-[#12223a] transition-colors cursor-pointer"
+                  aria-label="Sort by"
+                >
+                  <span className="font-medium capitalize">
+                    {sortOptions.find((o) => o.id === sortBy)?.label || sortBy}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
+                      openDropdown === 'sort' ? 'rotate-180 text-cyan-400' : ''
+                    }`}
+                  />
+                </button>
+
+                <div className="h-3.5 w-[1px] bg-[#1c2d46] mx-0.5" />
+
+                <button
+                  type="button"
+                  onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
+                  className="p-1 text-slate-400 hover:text-slate-200 transition-colors rounded hover:bg-[#12223a] cursor-pointer"
+                  title={sortOrder === 'desc' ? 'Descending (highest first)' : 'Ascending (lowest first)'}
+                  aria-label="Toggle sort order"
+                >
+                  {sortOrder === 'desc' ? (
+                    <ArrowDown className="w-3.5 h-3.5 text-cyan-400" />
+                  ) : (
+                    <ArrowUp className="w-3.5 h-3.5 text-cyan-400" />
+                  )}
+                </button>
+
+                {openDropdown === 'sort' && (
+                  <div className="absolute right-0 top-full mt-1.5 z-50 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl shadow-black/80 py-1 min-w-[130px] overflow-hidden">
+                    {sortOptions.map((opt) => {
+                      const isSelected = opt.id === sortBy;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setSortBy(opt.id);
+                            setOpenDropdown(null);
+                          }}
+                          className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-cyan-500/15 text-cyan-300 font-semibold'
+                              : 'text-slate-300 hover:bg-slate-800/80 hover:text-white font-normal'
+                          }`}
+                        >
+                          <span>{opt.label}</span>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -801,12 +798,12 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
                 return (
                   <div
                     key={r.guid || r.link || `${r.title}-${idx}`}
-                    className="p-3 sm:p-3.5 rounded-xl border border-slate-800/80 bg-slate-900/60 hover:border-slate-700 hover:bg-slate-900/90 transition-all space-y-2 group"
+                    className="p-3 sm:p-3.5 rounded-xl border border-[#1c2d46] bg-[#0d1829]/85 hover:border-cyan-500/40 hover:bg-[#12223a]/90 transition-all space-y-2 group shadow-sm"
                   >
                     {/* Top Row: Release Title & Desktop Actions */}
-                    <div className="flex items-start justify-between gap-2.5 min-w-0">
+                    <div className="flex items-start justify-between gap-3 min-w-0">
                       <p
-                        className="text-xs sm:text-sm font-semibold text-slate-200 leading-snug break-words flex-1 min-w-0"
+                        className="text-xs sm:text-sm font-semibold text-slate-100 leading-snug break-words flex-1 min-w-0"
                         title={r.title}
                       >
                         {r.title}
@@ -819,30 +816,30 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
                             href={r.infoUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+                            className="h-8 w-8 flex items-center justify-center rounded-lg bg-[#101e31] border border-[#1c2d46] text-slate-400 hover:text-slate-100 hover:border-slate-600 transition-colors"
                             title="Open tracker release details"
                           >
-                            <ExternalLink className="w-4 h-4" />
+                            <ExternalLink className="w-3.5 h-3.5" />
                           </a>
                         )}
 
                         <button
                           onClick={() => handleCopyLink(r.link, r.guid || idx)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors"
+                          className="h-8 w-8 flex items-center justify-center rounded-lg bg-[#101e31] border border-[#1c2d46] text-slate-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-colors"
                           title="Copy magnet link"
                           aria-label="Copy magnet link"
                         >
                           {copiedId === (r.guid || idx) ? (
-                            <Check className="w-4 h-4 text-emerald-400" />
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
                           ) : (
-                            <Magnet className="w-4 h-4 text-cyan-400/80 hover:text-cyan-300" />
+                            <Magnet className="w-3.5 h-3.5 text-cyan-400/80 hover:text-cyan-300" />
                           )}
                         </button>
 
                         <button
                           onClick={() => handleGrab(r, idx)}
                           disabled={grabbing !== null}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 active:scale-[0.98] text-white font-medium text-xs transition-all shadow-sm shadow-cyan-950/40 disabled:opacity-50"
+                          className="h-8 flex items-center gap-1.5 px-3.5 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:brightness-110 active:scale-[0.98] text-slate-950 font-bold text-xs transition-all shadow-sm disabled:opacity-50"
                         >
                           {isGrabbed ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -952,14 +949,14 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
 
                         {/* Size */}
                         {r.size > 0 && (
-                          <span className="flex items-center gap-1 text-slate-200 font-semibold shrink-0">
+                          <span className="flex items-center gap-1 text-slate-200 font-mono font-semibold shrink-0">
                             {formatSize(r.size)}
                           </span>
                         )}
 
                         {/* Peers (Seeders / Leechers) */}
                         {!r.isUsenet && (
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex items-center gap-2 shrink-0 bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded-md">
                             <span className="flex items-center gap-0.5 text-emerald-400 font-semibold" title="Seeders">
                               <ArrowUp className="w-3 h-3" />
                               {r.seeders ?? '?'}
@@ -1023,7 +1020,7 @@ export default function ManualSearchModal({ mediaId, mediaType, season, title, s
                         <button
                           onClick={() => handleGrab(r, idx)}
                           disabled={grabbing !== null}
-                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white font-medium text-xs transition-all shadow-sm shadow-cyan-950/40 disabled:opacity-50"
+                          className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:brightness-110 active:scale-95 text-slate-950 font-bold text-xs transition-all shadow-sm disabled:opacity-50"
                         >
                           {isGrabbed ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
