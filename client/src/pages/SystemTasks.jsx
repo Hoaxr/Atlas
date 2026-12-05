@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import api from '../lib/api';
 import { motion } from 'framer-motion';
 import {
   Play, Clock, CheckCircle2, AlertCircle, Activity, Loader2, Timer,
-  ListTodo, RefreshCw, MessageSquare, Trash2, Sparkles, ShieldCheck
+  ListTodo, RefreshCw, MessageSquare, Trash2, Sparkles, ShieldCheck, Search, X
 } from 'lucide-react';
 import StickyBar from '../components/shared/StickyBar';
 import LoadingState from '../components/shared/LoadingState';
@@ -52,6 +52,43 @@ const getTaskIcon = (id, name) => {
   return ListTodo;
 };
 
+const TASK_CATEGORIES = [
+  { id: 'all', label: 'All' },
+  { id: 'automation', label: 'Downloads & Search' },
+  { id: 'subtitles', label: 'Subtitles & AI' },
+  { id: 'library', label: 'Library & Sync' },
+  { id: 'music', label: 'Music' },
+  { id: 'system', label: 'System & Maintenance' },
+];
+
+const getTaskCategory = (id) => {
+  const s = (id || '').toLowerCase();
+  if (s.startsWith('music_')) return 'music';
+  if (s.includes('subtitle') || s.includes('ai_translator')) return 'subtitles';
+  if (s === 'search_cycle' || s === 'media_mover') return 'automation';
+  if (s.includes('metadata') || s.includes('simkl') || s.includes('poster') || s.includes('missing_files') || s.includes('orphaned')) return 'library';
+  return 'system';
+};
+
+const formatCronLabel = (cron) => {
+  if (!cron) return 'Manual';
+  const parts = String(cron).trim().split(/\s+/);
+  if (parts.length !== 5) return cron;
+  const [min, hour, dom, mon, dow] = parts;
+  if (dom === '*' && mon === '*') {
+    if (min.startsWith('*/') && hour === '*' && dow === '*') return `Every ${min.slice(2)}m`;
+    if (min === '0' && hour === '*' && dow === '*') return 'Hourly';
+    if (min === '0' && hour.startsWith('*/') && dow === '*') return `Every ${hour.slice(2)}h`;
+    if (/^\d+$/.test(min) && /^\d+$/.test(hour)) {
+      const time = `${hour.padStart(2, '0')}:${min.padStart(2, '0')}`;
+      if (dow === '*') return `Daily · ${time}`;
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      if (/^[0-6]$/.test(dow)) return `${days[Number(dow)]} · ${time}`;
+    }
+  }
+  return cron;
+};
+
 export default function SystemTasks() {
   const { headerRef, stickyVisible } = useStickyBar();
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('atlas_tasks_tab') || 'tasks');
@@ -60,6 +97,8 @@ export default function SystemTasks() {
   const [loading, setLoading] = useState(true);
   const [runningTaskId, setRunningTaskId] = useState(null);
   const [recentlyRan, setRecentlyRan] = useState({});
+  const [taskSearch, setTaskSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const prevLastRunRef = useRef({});
   const prevLogTopIdRef = useRef(null);
   const prevLogLenRef = useRef(0);
@@ -154,7 +193,49 @@ export default function SystemTasks() {
     };
   }, [fetchTasks, fetchLogs]);
 
-  const isRunning = (task) => task.status === 'running' || recentlyRan[task.id];
+  const isRunning = useCallback((task) => task.status === 'running' || recentlyRan[task.id], [recentlyRan]);
+
+  const categoryCounts = useMemo(() => {
+    const counts = { all: tasks.length, automation: 0, subtitles: 0, library: 0, music: 0, system: 0 };
+    for (const t of tasks) {
+      const cat = getTaskCategory(t.id);
+      counts[cat] = (counts[cat] || 0) + 1;
+    }
+    return counts;
+  }, [tasks]);
+
+  const groupedTasks = useMemo(() => {
+    const q = taskSearch.trim().toLowerCase();
+    const filtered = tasks.filter((t) => {
+      if (selectedCategory !== 'all' && getTaskCategory(t.id) !== selectedCategory) return false;
+      if (!q) return true;
+      return (t.name || '').toLowerCase().includes(q)
+        || (t.description || '').toLowerCase().includes(q)
+        || (t.id || '').toLowerCase().includes(q);
+    });
+
+    const sortTasks = (list) => [...list].sort((a, b) => {
+      const aRun = isRunning(a) ? 0 : (a.status === 'error' ? 1 : 2);
+      const bRun = isRunning(b) ? 0 : (b.status === 'error' ? 1 : 2);
+      if (aRun !== bRun) return aRun - bRun;
+      const aNext = a.nextRun ? Date.parse(a.nextRun) : Number.MAX_SAFE_INTEGER;
+      const bNext = b.nextRun ? Date.parse(b.nextRun) : Number.MAX_SAFE_INTEGER;
+      return aNext - bNext;
+    });
+
+    if (selectedCategory !== 'all') {
+      return [{ id: selectedCategory, label: TASK_CATEGORIES.find(c => c.id === selectedCategory)?.label || '', items: sortTasks(filtered) }];
+    }
+
+    return TASK_CATEGORIES
+      .filter((c) => c.id !== 'all')
+      .map((c) => ({
+        id: c.id,
+        label: c.label,
+        items: sortTasks(filtered.filter((t) => getTaskCategory(t.id) === c.id)),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [tasks, taskSearch, selectedCategory, isRunning]);
 
   const formatTime = (dateString) => {
     if (!dateString) return 'Never';
@@ -264,120 +345,166 @@ export default function SystemTasks() {
       {loading ? (
         <LoadingState className="min-h-[40vh] py-16" />
       ) : activeTab === 'tasks' ? (
-        <div className="space-y-3 sm:space-y-3.5">
-          {tasks.map(task => {
-            const Icon = getTaskIcon(task.id, task.name);
-            const running = isRunning(task);
-            return (
-              <div
-                key={task.id}
-                className="glass-panel rounded-2xl p-4 sm:p-5 border border-white/10 hover:border-slate-700/80 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 group relative overflow-hidden"
-              >
-                {/* Left accent bar for status */}
-                <div className={`absolute top-0 left-0 w-1 sm:w-1.5 h-full transition-colors ${
-                  running ? 'bg-cyan-400 animate-pulse' :
-                  task.status === 'error' ? 'bg-rose-500' :
-                  'bg-emerald-500/80'
-                }`} />
-
-                {/* Left + Middle Content */}
-                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 flex-1 min-w-0 pl-1.5 sm:pl-2">
-                  {/* Icon squircle */}
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#101e31] border border-[#1c2d46] flex items-center justify-center shrink-0 shadow-inner group-hover:border-cyan-500/30 transition-colors">
-                    <Icon className={`w-5 h-5 transition-colors ${
-                      running ? 'text-cyan-400 animate-spin' :
-                      task.status === 'error' ? 'text-rose-400' :
-                      'text-cyan-400'
-                    }`} />
-                  </div>
-
-                  {/* Text details */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm sm:text-base font-bold font-display text-slate-100 group-hover:text-white transition-colors">
-                        {task.name}
-                      </h3>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 bg-[#101e31] border border-[#1c2d46] px-2 py-0.5 rounded-lg">
-                        <Clock className="w-3 h-3 text-cyan-400/80 shrink-0" />
-                        <span className="font-mono">{task.cronExpression}</span>
-                      </span>
-                    </div>
-
-                    <p className="text-xs sm:text-sm text-slate-400 mt-1 line-clamp-1 leading-relaxed">
-                      {task.description}
-                    </p>
-
-                    {/* Metadata chips */}
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-2 text-xs text-slate-500">
-                      <span className="inline-flex items-center gap-1.5" title={task.lastRun ? new Date(task.lastRun).toLocaleString() : ''}>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400/80 shrink-0" />
-                        <span>Last: <strong className="text-slate-300 font-semibold">{formatTime(task.lastRun)}</strong></span>
-                      </span>
-
-                      {task.lastRunDuration && (
-                        <span className="inline-flex items-center gap-1.5">
-                          <Timer className="w-3.5 h-3.5 text-violet-400/80 shrink-0" />
-                          <span>Duration: <strong className="text-slate-300 font-semibold">{formatDuration(task.lastRunDuration)}</strong></span>
-                        </span>
-                      )}
-
-                      <span className="inline-flex items-center gap-1.5" title={task.nextRun ? new Date(task.nextRun).toLocaleString() : ''}>
-                        <Activity className="w-3.5 h-3.5 text-cyan-400/80 shrink-0" />
-                        <span>Next: <strong className="text-slate-300 font-semibold">{formatNextRun(task.nextRun)}</strong></span>
-                      </span>
-
-                      {task.lastMessage && !running && (
-                        <span className={`truncate max-w-[200px] sm:max-w-[260px] text-[11px] px-2 py-0.5 rounded-md ${
-                          task.status === 'error' ? 'text-rose-400 bg-rose-500/10' : 'text-slate-400 bg-slate-800/60'
-                        }`} title={task.lastMessage}>
-                          {task.lastMessage}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Actions & Status */}
-                <div className="flex items-center justify-end gap-3 shrink-0 self-end sm:self-center pl-1.5 sm:pl-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-white/5 w-full sm:w-auto">
-                  {running ? (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-3 py-1.5 rounded-full whitespace-nowrap">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      {task.status === 'running' ? 'Running' : 'Just Ran'}
-                    </span>
-                  ) : task.status === 'error' ? (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-full whitespace-nowrap">
-                      <AlertCircle className="w-3.5 h-3.5" />
-                      Error
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-full whitespace-nowrap">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Idle
-                    </span>
-                  )}
-
+        <div className="space-y-5">
+          {/* Smart Filter & Category Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {TASK_CATEGORIES.filter((c) => c.id === 'all' || (categoryCounts[c.id] || 0) > 0).map((cat) => {
+                const active = selectedCategory === cat.id;
+                return (
                   <button
+                    key={cat.id}
                     type="button"
-                    onClick={() => handleRunTask(task.id)}
-                    disabled={running || runningTaskId === task.id}
-                    className="flex items-center gap-2 bg-[#101e31] hover:bg-[#162740] text-slate-100 hover:text-white border border-[#1c2d46] hover:border-cyan-500/40 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all shadow-sm active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                    onClick={() => setSelectedCategory(cat.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                      active
+                        ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40 shadow-sm'
+                        : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
+                    }`}
                   >
-                    {runningTaskId === task.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
-                    ) : (
-                      <Play className="w-3.5 h-3.5 text-cyan-400 fill-cyan-400/20" />
-                    )}
-                    Run Now
+                    {cat.label}
+                    <span className={`ml-1.5 text-[10px] font-mono ${active ? 'text-cyan-300/90' : 'text-slate-500'}`}>
+                      {categoryCounts[cat.id] || 0}
+                    </span>
                   </button>
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
 
-          {tasks.length === 0 && (
-            <div className="glass-panel rounded-2xl p-12 text-center border border-white/10">
-              <ListTodo className="w-10 h-10 mx-auto text-slate-600 mb-3" />
-              <p className="text-slate-400 font-medium">No tasks registered yet.</p>
+            <div className="relative w-full sm:w-64 shrink-0">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-500 pointer-events-none" />
+              <input
+                type="text"
+                value={taskSearch}
+                onChange={(e) => setTaskSearch(e.target.value)}
+                placeholder="Filter tasks..."
+                className="w-full h-9 pl-8 pr-7 bg-[#0c1626] border border-[#1c2d46] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
+              />
+              {taskSearch && (
+                <button
+                  type="button"
+                  onClick={() => setTaskSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {groupedTasks.map((group) => (
+            <div key={group.id} className="space-y-2.5">
+              {selectedCategory === 'all' && (
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                    {group.label}
+                  </h2>
+                  <span className="text-[11px] font-mono text-slate-500">{group.items.length}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {group.items.map(task => {
+                  const Icon = getTaskIcon(task.id, task.name);
+                  const running = isRunning(task);
+                  return (
+                    <div
+                      key={task.id}
+                      className="glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 hover:border-slate-700/80 transition-all flex flex-col justify-between gap-3 group relative overflow-hidden"
+                    >
+                      {/* Left accent bar */}
+                      <div className={`absolute top-0 left-0 w-1 h-full transition-colors ${
+                        running ? 'bg-cyan-400 animate-pulse' :
+                        task.status === 'error' ? 'bg-rose-500' :
+                        'bg-emerald-500/75'
+                      }`} />
+
+                      {/* Top row */}
+                      <div className="flex items-start gap-3 pl-1.5 min-w-0">
+                        <div className="w-10 h-10 rounded-xl bg-[#101e31] border border-[#1c2d46] flex items-center justify-center shrink-0 group-hover:border-cyan-500/30 transition-colors">
+                          <Icon className={`w-4 h-4 transition-colors ${
+                            running ? 'text-cyan-400 animate-spin' :
+                            task.status === 'error' ? 'text-rose-400' :
+                            'text-cyan-400'
+                          }`} />
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold font-display text-slate-100 group-hover:text-white truncate">
+                              {task.name}
+                            </h3>
+                            <span
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-300/90 bg-[#101e31] border border-[#1c2d46] px-2 py-0.5 rounded-md shrink-0"
+                              title={`Cron: ${task.cronExpression}`}
+                            >
+                              <Clock className="w-2.5 h-2.5 text-cyan-400/80 shrink-0" />
+                              {formatCronLabel(task.cronExpression)}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-400 mt-0.5 line-clamp-1" title={task.description}>
+                            {task.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Bottom row: timing + status + Run */}
+                      <div className="flex items-center justify-between gap-2 pl-1.5 pt-2 border-t border-white/5 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-400 min-w-0">
+                          <span title={task.lastRun ? new Date(task.lastRun).toLocaleString() : ''}>
+                            Last: <strong className="text-slate-200 font-semibold">{formatTime(task.lastRun)}</strong>
+                          </span>
+                          <span title={task.nextRun ? new Date(task.nextRun).toLocaleString() : ''}>
+                            Next: <strong className="text-slate-200 font-semibold">{formatNextRun(task.nextRun)}</strong>
+                          </span>
+                          {task.lastRunDuration !== null && task.lastRunDuration !== undefined && (
+                            <span className="inline-flex items-center gap-1 text-slate-400">
+                              <Timer className="w-3 h-3 text-violet-400/80" />
+                              {formatDuration(task.lastRunDuration)}
+                            </span>
+                          )}
+                          {task.status === 'error' && task.lastMessage && (
+                            <span className="text-rose-400 truncate max-w-[160px]" title={task.lastMessage}>
+                              {task.lastMessage}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {running && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                              {task.status === 'running' ? 'Running' : 'Done'}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleRunTask(task.id)}
+                            disabled={running || runningTaskId === task.id}
+                            className="flex items-center gap-1.5 bg-[#101e31] hover:bg-[#162740] text-slate-100 hover:text-white border border-[#1c2d46] hover:border-cyan-500/40 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                          >
+                            {runningTaskId === task.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin text-cyan-400" />
+                            ) : (
+                              <Play className="w-3 h-3 text-cyan-400 fill-cyan-400/20" />
+                            )}
+                            Run
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {(tasks.length === 0 || groupedTasks.length === 0) && (
+            <div className="glass-panel rounded-2xl p-10 text-center border border-white/10">
+              <ListTodo className="w-9 h-9 mx-auto text-slate-600 mb-2" />
+              <p className="text-sm text-slate-400 font-medium">
+                {tasks.length === 0 ? 'No tasks registered yet.' : 'No tasks match your filter.'}
+              </p>
             </div>
           )}
         </div>
