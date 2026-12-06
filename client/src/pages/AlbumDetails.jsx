@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
-  ArrowLeft, Disc, Search, Play, Trash2, Bookmark, BookmarkMinus,
-  CheckCircle2, AlertCircle, Calendar, FileAudio,
-  Folder, Loader2, RefreshCw
+  ArrowLeft, Disc, Search, Play, Pause, Trash2, Bookmark, BookmarkMinus,
+  CheckCircle2, AlertCircle, FileAudio,
+  Folder, Loader2, RefreshCw, ExternalLink, Zap
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -161,219 +162,266 @@ export default function AlbumDetails() {
         try { return JSON.parse(album.genres || '[]'); } catch { return []; }
       })();
 
+  const isCurrentAlbumPlaying = currentTrack?.album_id === album.id && isPlaying;
+  const totalSizeBytes = source.reduce((acc, t) => acc + (Number(t.file_size) || 0), 0);
+
   return (
-    <div className="flex-1 flex flex-col h-full overflow-y-auto bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 custom-scrollbar">
+    <div className="max-w-7xl mx-auto pb-20 space-y-6 sm:space-y-8">
       {/* ── Top Nav Bar ────────────────────────────────────────────────────── */}
-      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200/60 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-4">
         <button
           onClick={() => {
             if (album.artist_id) navigate(`/music/artists/${album.artist_id}`);
             else navigate('/music?tab=albums');
           }}
-          className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-slate-400 hover:text-slate-100 transition-colors min-w-0"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-slate-800 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-colors"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" />
-          <span className="truncate max-w-[140px] sm:max-w-none">{album.artist_name ? `Back to ${album.artist_name}` : 'Back to Albums'}</span>
+          <span className="truncate max-w-[180px] sm:max-w-none">{album.artist_name ? `Back to ${album.artist_name}` : 'Back to Albums'}</span>
         </button>
-
-        {/* Top Action Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <button
-            onClick={handleToggleMonitor}
-            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-              album.monitored
-                ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/25'
-                : 'bg-slate-800 text-slate-400 border border-white/5 hover:text-slate-200'
-            }`}
-          >
-            {album.monitored ? <Bookmark className="w-3.5 h-3.5 fill-cyan-400" /> : <BookmarkMinus className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{album.monitored ? 'Monitored' : 'Unmonitored'}</span>
-          </button>
-
-          <button
-            onClick={handleAutoSearch}
-            disabled={searching}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-50"
-            title="Auto-search release via indexers"
-          >
-            <Search className={`w-3.5 h-3.5 ${searching ? 'animate-spin text-cyan-400' : ''}`} />
-            <span className="hidden sm:inline">Auto Search</span>
-          </button>
-
-          {downloadedTracks > 0 && (
-            <button
-              onClick={() => playAlbum(album, album.tracks)}
-              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center gap-1.5 shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-all hover:scale-105 active:scale-95"
-            >
-              <Play className="w-3.5 h-3.5 fill-slate-950" />
-              <span className="hidden sm:inline">Play Album</span>
-            </button>
-          )}
-
-          <button
-            onClick={() => setManualSearchOpen(true)}
-            className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-all font-bold"
-            title="Interactive Search"
-          >
-            <Search className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Interactive Search</span>
-          </button>
-
-          <button
-            onClick={async () => {
-              if (refreshingCover) return;
-              setRefreshingCover(true);
-              try {
-                await api.post(`/library/music/albums/${album.id}/refresh-cover`);
-                setCoverBust(Date.now());
-                toast.success('Album artwork refreshed');
-              } catch {
-                toast.error('Failed to refresh artwork');
-              } finally {
-                setRefreshingCover(false);
-              }
-            }}
-            disabled={refreshingCover}
-            className="p-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/5 transition-colors disabled:opacity-50"
-            title="Refresh Artwork"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshingCover ? 'animate-spin text-cyan-400' : ''}`} />
-          </button>
-
-          <button
-            onClick={() => setDeleteModalOpen(true)}
-            className="p-2 rounded-xl text-xs font-semibold bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
-            title="Delete Album"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
       </div>
 
-      {/* ── Album Hero Header ──────────────────────────────────────────────── */}
-      <div className="relative px-4 sm:px-6 py-6 sm:py-8 border-b border-slate-200/60 dark:border-white/5 overflow-hidden bg-gradient-to-b from-cyan-950/25 via-slate-900/40 to-slate-950">
-        <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-5 sm:gap-6 max-w-6xl">
-          {/* Cover Art */}
-          <div className="w-36 h-36 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+      {/* ── Hero Banner Card (Matches MovieDetails) ────────────────────────── */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="relative overflow-hidden rounded-2xl bg-slate-900/60 border border-slate-800/80 p-4 sm:p-6 md:p-8 shadow-2xl"
+      >
+        {/* Ambient blurred backdrop */}
+        {coverUrl && (
+          <div className="absolute inset-0 pointer-events-none overflow-hidden">
             <img
               src={coverUrl}
               alt=""
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2306b6d4" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>';
-              }}
-              className="w-full h-full object-cover"
+              className="w-full h-full object-cover opacity-20 blur-3xl scale-110"
             />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-slate-950/40" />
           </div>
+        )}
 
-          {/* Album Information */}
-          <div className="flex-1 text-center md:text-left">
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-slate-800/80 text-cyan-300 border border-cyan-500/20">
-                {album.album_type || 'Album'}
-              </span>
-
-              {isComplete ? (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Downloaded
-                </span>
-              ) : isPartial ? (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5" /> Partial ({downloadedTracks}/{totalTracks})
-                </span>
-              ) : (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30 flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5" /> Missing
-                </span>
-              )}
-
-              {(album.disc_count > 1 || Object.keys(discGroups).length > 1) && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5 shadow-sm">
-                  <Disc className="w-3.5 h-3.5" />
-                  {album.disc_count || Object.keys(discGroups).length} Discs
-                </span>
-              )}
-
-              {(downloadedTracks > 0 || album.status === 'downloaded') && album.file_format && (
-                <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-white/10">
-                  {album.file_format}
-                  {album.file_bitdepth ? ` ${album.file_bitdepth}-bit` : ''}
-                  {album.file_samplerate ? ` ${Math.round(album.file_samplerate / 1000)}kHz` : ''}
-                </span>
+        <div className="relative z-10 flex flex-col md:flex-row gap-5 sm:gap-8">
+          {/* Left Column: Square Artwork + Stats & Search */}
+          <div className="w-[150px] sm:w-[200px] md:w-[220px] shrink-0 space-y-3 mx-auto md:mx-0">
+            <div className="aspect-square rounded-xl overflow-hidden bg-slate-900 border border-white/10 shadow-2xl ring-1 ring-white/10 relative">
+              <img
+                src={coverUrl}
+                alt={album.title}
+                onError={(e) => {
+                  e.target.onerror = null;
+                  e.target.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%2306b6d4" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>';
+                }}
+                className="w-full h-full object-cover"
+              />
+              {album.mbid && (
+                <a
+                  href={`https://musicbrainz.org/release-group/${album.mbid}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-slate-950/80 backdrop-blur-md border border-white/10 text-[10px] font-bold text-slate-300 hover:text-cyan-400 flex items-center gap-1 transition-colors"
+                >
+                  <ExternalLink className="w-3 h-3" /> MusicBrainz
+                </a>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black font-display tracking-tight text-white mb-1">
-              {album.title}
-            </h1>
-
-            {album.artist_name && (
-              <p className="text-base text-slate-400 mb-3">
-                by{' '}
-                <Link
-                  to={`/music/artists/${album.artist_id}`}
-                  className="font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
-                >
-                  {album.artist_name}
-                </Link>
-              </p>
-            )}
-
-            {/* Metadata tags */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs text-slate-400 mb-4">
-              {album.year && (
-                <div className="flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                  <span>{album.year}</span>
+            {/* Stats & Search Card */}
+            <div className="rounded-xl bg-slate-950/60 border border-slate-800/80 p-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="py-1 px-1.5 rounded-lg bg-slate-900/80">
+                  <p className="text-xs sm:text-sm font-bold text-white tabular-nums">
+                    {downloadedTracks}/{totalTracks || downloadedTracks}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tracks</p>
                 </div>
-              )}
-              {album.label && (
-                <>
-                  <div className="w-1 h-1 rounded-full bg-slate-700" />
-                  <span>Label: {album.label}</span>
-                </>
-              )}
-              {genres.length > 0 && (
-                <>
-                  <div className="w-1 h-1 rounded-full bg-slate-700" />
-                  <div className="flex items-center gap-1">
-                    {genres.slice(0, 3).map((g) => (
-                      <span key={g} className="px-1.5 py-0.5 rounded bg-slate-800/80 text-[10px] text-slate-300">
-                        {g}
+                <div className="py-1 px-1.5 rounded-lg bg-slate-900/80">
+                  <p className={`text-xs sm:text-sm font-bold ${
+                    isComplete ? 'text-emerald-400' : isPartial ? 'text-amber-400' : 'text-rose-400'
+                  }`}>
+                    {isComplete ? 'Downloaded' : isPartial ? 'Partial' : 'Missing'}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Status</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  onClick={handleAutoSearch}
+                  disabled={searching}
+                  className="py-2 px-2 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:from-[#47b2fc] hover:to-[#2e9ef4] text-slate-950 text-[11px] font-bold flex items-center justify-center gap-1 transition-all disabled:opacity-50"
+                  title="Auto-search release via indexers"
+                >
+                  {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+                  Auto
+                </button>
+                <button
+                  onClick={() => setManualSearchOpen(true)}
+                  className="py-2 px-2 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold border border-slate-700/80 flex items-center justify-center gap-1 transition-colors"
+                  title="Interactive Search"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  Manual
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Title, Metadata, Actions */}
+          <div className="flex-1 min-w-0 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <button
+                    onClick={handleToggleMonitor}
+                    className={`p-1.5 rounded-lg border transition-colors shrink-0 ${
+                      album.monitored
+                        ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/25'
+                        : 'bg-slate-800/80 text-slate-400 border-slate-700 hover:text-slate-200'
+                    }`}
+                    title={album.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
+                  >
+                    {album.monitored ? <Bookmark className="w-4 h-4 fill-cyan-400" /> : <BookmarkMinus className="w-4 h-4" />}
+                  </button>
+                  <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight break-words">
+                    {album.title}
+                  </h1>
+                </div>
+
+                {/* Metadata row */}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-slate-400">
+                  {album.artist_name && (
+                    <Link
+                      to={`/music/artists/${album.artist_id}`}
+                      className="font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
+                    >
+                      {album.artist_name}
+                    </Link>
+                  )}
+                  {album.year && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span className="tabular-nums">{album.year}</span>
+                    </>
+                  )}
+                  <span className="text-slate-600">•</span>
+                  <span className="uppercase text-xs font-bold px-2 py-0.5 rounded bg-slate-800/80 text-slate-200 border border-white/10">
+                    {album.album_type || 'Album'}
+                  </span>
+                  {(album.disc_count > 1 || Object.keys(discGroups).length > 1) && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span>{album.disc_count || Object.keys(discGroups).length} Discs</span>
+                    </>
+                  )}
+                  {(downloadedTracks > 0 || album.status === 'downloaded') && album.file_format && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span className="font-mono text-xs font-bold text-slate-200">
+                        {album.file_format}
+                        {album.file_bitdepth ? ` ${album.file_bitdepth}-bit` : ''}
+                        {album.file_samplerate ? ` ${Math.round(album.file_samplerate / 1000)}kHz` : ''}
                       </span>
-                    ))}
-                  </div>
-                </>
-              )}
+                    </>
+                  )}
+                  {totalSizeBytes > 0 && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span className="tabular-nums">{formatSize(totalSizeBytes)}</span>
+                    </>
+                  )}
+                  {album.label && (
+                    <>
+                      <span className="text-slate-600">•</span>
+                      <span>{album.label}</span>
+                    </>
+                  )}
+                </div>
+
+                {genres.length > 0 && (
+                  <p className="text-xs text-slate-500">{genres.slice(0, 5).join(' • ')}</p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={async () => {
+                    if (refreshingCover) return;
+                    setRefreshingCover(true);
+                    try {
+                      await api.post(`/library/music/albums/${album.id}/refresh-cover`);
+                      setCoverBust(Date.now());
+                      toast.success('Album artwork refreshed');
+                    } catch {
+                      toast.error('Failed to refresh artwork');
+                    } finally {
+                      setRefreshingCover(false);
+                    }
+                  }}
+                  disabled={refreshingCover}
+                  className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/80 transition-colors disabled:opacity-50"
+                  title="Refresh Artwork"
+                >
+                  <RefreshCw className={`w-4 h-4 ${refreshingCover ? 'animate-spin text-cyan-400' : ''}`} />
+                </button>
+                <button
+                  onClick={() => setDeleteModalOpen(true)}
+                  className="p-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                  title="Delete Album"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Folder path */}
             {album.folder_path && (
-              <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono pt-2 border-t border-white/5 truncate max-w-2xl">
-                <Folder className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+              <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono truncate max-w-2xl">
+                <Folder className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 <span className="truncate">{album.folder_path}</span>
+              </div>
+            )}
+
+            {/* Primary Play CTA */}
+            {downloadedTracks > 0 && (
+              <div className="pt-1">
+                <button
+                  onClick={() => {
+                    if (isCurrentAlbumPlaying) {
+                      togglePlay();
+                    } else {
+                      playAlbum(album, album.tracks);
+                    }
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:from-[#47b2fc] hover:to-[#2e9ef4] text-slate-950 text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-[0_0_20px_rgba(34,145,234,0.3)] transition-all active:scale-[0.98]"
+                >
+                  {isCurrentAlbumPlaying ? (
+                    <Pause className="w-4 h-4 fill-slate-950" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-slate-950 ml-0.5" />
+                  )}
+                  {isCurrentAlbumPlaying ? 'Pause Album' : 'Play Album'}
+                </button>
               </div>
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      {/* ── Track Listing Section ───────────────────────────────────────────── */}
-      <div className="p-3 sm:p-6 pb-24 sm:pb-8 flex-1 flex flex-col max-w-6xl w-full mx-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
+      {/* ── Track Listing Card ──────────────────────────────────────────────── */}
+      <div className="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden shadow-xl shadow-black/50">
+        <div className="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
+          <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
             <Disc className="w-4 h-4 text-cyan-400" />
             Tracklist ({totalTracks} tracks)
           </h2>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-slate-400 tabular-nums">
             {downloadedTracks} of {totalTracks} downloaded
           </span>
         </div>
 
         {/* Tracks List (grouped by disc) */}
-        <div className="space-y-6">
+        <div className="p-3 sm:p-5 space-y-6">
           {Object.keys(discGroups).length === 0 ? (
-            <div className="text-center py-16 bg-slate-900/30 border border-white/5 rounded-2xl text-slate-500">
+            <div className="text-center py-12 text-slate-500">
               <FileAudio className="w-10 h-10 mx-auto mb-2 opacity-30 text-cyan-400" />
               <p className="text-sm font-semibold text-slate-400">No track listing available</p>
               <p className="text-xs mt-1">Tracks will be populated during download or manual search.</p>
@@ -393,7 +441,7 @@ export default function AlbumDetails() {
                   </div>
                 )}
 
-                <div className="bg-slate-900/60 border border-white/5 rounded-2xl overflow-hidden shadow-xl backdrop-blur-sm">
+                <div className="bg-slate-950/40 border border-white/5 rounded-xl overflow-hidden">
                   <div className="overflow-x-auto">
                   <table className="w-full text-left">
                     <thead className="bg-slate-900/95 text-slate-400 border-b border-white/5 uppercase tracking-wider font-bold text-xs">
