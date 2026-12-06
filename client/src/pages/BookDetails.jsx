@@ -477,8 +477,8 @@ export default function BookDetails() {
                       {isAudioActive && isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                       {isAudioActive && isPlaying
                         ? 'Pause Audiobook'
-                        : audioPct > 0
-                          ? `Continue Listening (${audioPct}%)`
+                        : (audioPct > 0 || (audiobookProgress?.position_seconds || 0) > 0)
+                          ? `Continue Listening (${audioPct > 0 ? `${audioPct}%` : formatAudioTime(audiobookProgress.position_seconds)})`
                           : 'Listen'}
                     </button>
                   )}
@@ -500,6 +500,7 @@ export default function BookDetails() {
             {book.files.map((f) => {
               const fileProg = progressByFileId[f.id];
               const filePct = Math.round(fileProg?.progress_percent || 0);
+              const hasFileStarted = filePct > 0 || (fileProg?.position_seconds || 0) > 0;
               return (
                 <div key={f.id} className="px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-slate-800/40">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -509,7 +510,7 @@ export default function BookDetails() {
                       <p className="text-xs text-slate-400">
                         {f.format} · {formatSize(f.file_size)}
                         {f.bitrate ? ` · ${f.bitrate} kbps` : ''}
-                        {filePct > 0 && (
+                        {hasFileStarted && (
                           <span className="text-cyan-400 font-semibold">
                             {' · '}
                             {filePct}%
@@ -521,11 +522,11 @@ export default function BookDetails() {
                           </span>
                         )}
                       </p>
-                      {filePct > 0 && (
+                      {hasFileStarted && (
                         <div className="w-full max-w-xs h-1 rounded-full bg-slate-800 overflow-hidden mt-1.5">
                           <div
                             className={`h-full rounded-full ${f.media_kind === 'audiobook' ? 'bg-indigo-400' : 'bg-emerald-400'}`}
-                            style={{ width: `${Math.min(100, filePct)}%` }}
+                            style={{ width: `${Math.min(100, Math.max(filePct, fileProg?.progress_percent || 0, 1))}%` }}
                           />
                         </div>
                       )}
@@ -556,7 +557,7 @@ export default function BookDetails() {
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-semibold"
                         >
                           {isThisPlaying && isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                          {isThisPlaying && isPlaying ? 'Pause' : filePct > 0 ? 'Continue' : 'Play'}
+                          {isThisPlaying && isPlaying ? 'Pause' : hasFileStarted ? 'Continue' : 'Play'}
                         </button>
                       );
                     })()}
