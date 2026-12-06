@@ -654,7 +654,7 @@ export default function Downloads() {
         </div>
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-900 font-bold rounded-xl transition-colors flex items-center gap-2 shadow-sm whitespace-nowrap"
+          className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl transition-colors flex items-center gap-2 shadow-sm whitespace-nowrap"
         >
           <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Torrent</span>
         </button>
@@ -671,7 +671,7 @@ export default function Downloads() {
       {/* 4 Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Active Downloads */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700 flex items-center gap-3">
+        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700/80 flex items-center gap-3">
           <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
             <Download className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
@@ -687,7 +687,7 @@ export default function Downloads() {
         </div>
 
         {/* Completed */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700 flex items-center gap-3">
+        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700/80 flex items-center gap-3">
           <div className="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
             <Check className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
@@ -703,7 +703,7 @@ export default function Downloads() {
         </div>
 
         {/* Queued */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700 flex items-center gap-3">
+        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700/80 flex items-center gap-3">
           <div className="p-2.5 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 shrink-0">
             <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
@@ -719,8 +719,8 @@ export default function Downloads() {
         </div>
 
         {/* Total Traffic */}
-        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700 flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-sky-500/10 text-sky-400 border border-sky-500/20 shrink-0">
+        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 p-3 sm:p-3.5 shadow-sm transition-colors hover:border-slate-700/80 flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
             <Activity className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div className="min-w-0 flex-1">
@@ -838,6 +838,7 @@ export default function Downloads() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
             label="Sort: Progress"
+            defaultValue="progress"
             hideAll
             className="shrink-0"
           >
@@ -953,7 +954,7 @@ export default function Downloads() {
       )}
 
       {initialLoading ? (
-        <LoadingState text="Loading downloads..." className="min-h-[260px] py-12 rounded-2xl border border-slate-800 bg-slate-900/40 shadow-sm" />
+        <LoadingState text="Loading downloads..." className="min-h-[260px] py-12 rounded-2xl border border-[#1c2d46] bg-[#0c1626]/90 shadow-sm" />
       ) : sortedDownloads.length > 0 ? (
         <div className={viewMode === 'grid' ? "grid grid-cols-1 xl:grid-cols-2 gap-2.5" : "space-y-2"}>
           {sortedDownloads.map(t => {
@@ -1211,7 +1212,7 @@ export default function Downloads() {
           })}
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 sm:p-12 text-center backdrop-blur-sm">
+        <div className="rounded-2xl border border-[#1c2d46] bg-[#0c1626]/90 p-8 sm:p-12 text-center backdrop-blur-sm">
           <EmptyState
             icon="downloads"
             title={downloads.length === 0 ? 'No Downloads in Queue' : `No ${activeTab} Downloads`}
@@ -1296,7 +1297,7 @@ export default function Downloads() {
                 <button
                   onClick={handleAddTorrent}
                   disabled={addLoading}
-                  className="px-5 py-2.5 text-sm font-bold text-slate-900 bg-cyan-500 hover:bg-cyan-400 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-5 py-2.5 text-sm font-bold text-slate-950 bg-cyan-500 hover:bg-cyan-400 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {addLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                   Add Download
