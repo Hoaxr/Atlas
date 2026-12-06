@@ -39,6 +39,7 @@ export default function ArtistDetails() {
   const [deleteFiles, setDeleteFiles] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [manualSearchAlbum, setManualSearchAlbum] = useState(null);
+  const [isBioExpanded, setIsBioExpanded] = useState(false);
 
   const fetchArtist = useCallback(async () => {
     try {
@@ -537,9 +538,19 @@ export default function ArtistDetails() {
               </div>
 
               {(artist.overview || artist.bio) && (
-                <p className="text-slate-300 text-sm leading-relaxed mt-2 mb-4 max-w-2xl">
-                  {artist.overview || artist.bio}
-                </p>
+                <div className="mt-2 mb-4 max-w-2xl">
+                  <p className={`text-slate-300 text-sm leading-relaxed ${!isBioExpanded ? 'line-clamp-3' : ''}`}>
+                    {artist.overview || artist.bio}
+                  </p>
+                  {(artist.overview || artist.bio).length > 180 && (
+                    <button
+                      onClick={() => setIsBioExpanded(!isBioExpanded)}
+                      className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 mt-1 inline-flex items-center gap-1 transition-colors"
+                    >
+                      {isBioExpanded ? 'Show less' : 'Show more'}
+                    </button>
+                  )}
+                </div>
               )}
 
               {/* Quick Play Artist Action */}

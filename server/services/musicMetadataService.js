@@ -181,12 +181,17 @@ const getArtistById = async (mbid) => {
     inc: 'release-groups+genres+ratings+aliases',
   });
 
+  let overview = data.annotation || '';
+  if (!overview) {
+    overview = (await getArtistBio(data.id, data.name)) || '';
+  }
+
   const result = {
     mbid: data.id,
     name: data.name,
     sortName: data['sort-name'],
     disambiguation: data.disambiguation || '',
-    overview: data.annotation || '',
+    overview,
     country: data.country || '',
     type: data.type || '',
     genres: (data.genres || []).map(g => g.name),
@@ -386,6 +391,56 @@ const getArtistImageUrl = async (mbid, artistName) => {
   return url;
 };
 
+// ── Artist Biography (TheAudioDB -> Wikipedia Summary Fallback) ───────────────
+const getArtistBio = async (mbid, artistName) => {
+  const cacheKey = `artistbio:${mbid || artistName || ''}`;
+  const entry = cache.get(cacheKey);
+  if (entry && Date.now() - entry.ts < CACHE_TTL) {
+    return entry.data === NO_IMAGE ? '' : entry.data;
+  }
+
+  let bio = '';
+
+  // 1. TheAudioDB by MusicBrainz artist id
+  if (mbid) {
+    try {
+      const apiKey = getSetting('theAudioDbApiKey') || '2';
+      const res = await axios.get(`${THEAUDIODB_BASE}/api/v1/json/${apiKey}/artist-mb.php`, {
+        params: { i: mbid },
+        timeout: 6000,
+      });
+      const a = res.data?.artists?.[0];
+      if (a?.strBiographyEN && a.strBiographyEN.trim()) {
+        bio = a.strBiographyEN.trim();
+      }
+    } catch { /* fall through */ }
+  }
+
+  // 2. Wikipedia REST summary fallback (keyless)
+  if (!bio && artistName) {
+    try {
+      const res = await axios.get(
+        `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(artistName.trim().replace(/\s+/g, '_'))}`,
+        {
+          headers: { 'User-Agent': 'Atlas/1.0 (https://github.com/Hoaxr/Atlas)' },
+          timeout: 5000,
+        }
+      );
+      if (res.data?.type === 'standard' && res.data?.extract) {
+        const text = res.data.extract.trim();
+        const desc = (res.data.description || '').toLowerCase();
+        const combined = `${desc} ${text.toLowerCase()}`;
+        if (/\b(musician|rapper|singer|songwriter|band|music|album|albums|recording artist|record producer|dj|vocalist|hip hop|rock|pop|metal|jazz|composer)\b/.test(combined)) {
+          bio = text;
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
+  setCached(cacheKey, bio || NO_IMAGE);
+  return bio;
+};
+
 // ── Fallback External Album Cover Search (iTunes / Deezer) ───────────────────
 const searchExternalAlbumCover = async (artistName, albumTitle) => {
   if (!artistName || !albumTitle) return null;
@@ -510,6 +565,7 @@ module.exports = {
   findBestArtistMatch,
   searchArtist,
   getArtistById,
+  getArtistBio,
   searchAlbum,
   getAlbumById,
   getReleaseGroupTracks,

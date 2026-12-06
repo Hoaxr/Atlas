@@ -472,6 +472,17 @@ router.get('/artists/:id', async (req, res, next) => {
       }
     }
 
+    // Backfill artist biography if missing
+    if (!artist.overview && (artist.mbid || artist.name)) {
+      try {
+        const bio = await musicMetadataService.getArtistBio(artist.mbid, artist.name);
+        if (bio) {
+          db.prepare('UPDATE music_artists SET overview = ? WHERE id = ?').run(bio, artist.id);
+          artist.overview = bio;
+        }
+      } catch { /* ignore */ }
+    }
+
     // Make sure the artist folder exists on disk
     const ensuredFolder = musicLibraryService.ensureArtistFolder(artist);
     if (ensuredFolder) artist.folder_path = ensuredFolder;
