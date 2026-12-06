@@ -14,6 +14,24 @@ const formatAudioTime = (secs) => {
   if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
   return `${m}:${String(rem).padStart(2, '0')}`;
 };
+
+const formatBookOverview = (raw) => {
+  if (!raw || typeof raw !== 'string') return [];
+  const cleaned = raw
+    .replace(/\r\n/g, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/(\*|_)(.*?)\1/g, '$2')
+    .replace(/^[-=*]{3,}$/gm, '')
+    .trim();
+  return cleaned
+    .split(/\n{2,}/)
+    .map((p) => p.replace(/\n+/g, ' ').trim())
+    .filter(Boolean);
+};
 import { bookCoverUrl, bookFileStreamUrl } from '../lib/posterUrl';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import ManualSearchModal from '../components/ManualSearchModal';
@@ -319,10 +337,12 @@ export default function BookDetails() {
 
               {/* Overview */}
               {book.overview ? (
-                <div className="mt-2 mb-4 max-w-2xl">
-                  <p className={`text-slate-300 text-sm leading-relaxed ${!isOverviewExpanded ? 'line-clamp-3 sm:line-clamp-none' : ''}`}>
-                    {book.overview}
-                  </p>
+                <div className="mt-2 mb-4">
+                  <div className={`space-y-2.5 text-slate-300 text-sm sm:text-[15px] leading-relaxed ${!isOverviewExpanded ? 'line-clamp-4 sm:line-clamp-none' : ''}`}>
+                    {formatBookOverview(book.overview).map((para, idx) => (
+                      <p key={idx} className="!mb-0">{para}</p>
+                    ))}
+                  </div>
                   {book.overview.length > 160 && (
                     <button
                       onClick={() => setIsOverviewExpanded(!isOverviewExpanded)}
