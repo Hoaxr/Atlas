@@ -12,9 +12,9 @@ const searchErrorMessage = (err) => {
   return err.response?.data?.message || 'Search failed. Please try again.';
 };
 
-export default function AddArtistModal({ open, onClose, onAdded }) {
-  const [searchType, setSearchType] = useState('artist'); // 'artist' | 'album'
-  const [query, setQuery] = useState('');
+export default function AddArtistModal({ open, onClose, onAdded, initialSearchType = 'artist', initialQuery = '' }) {
+  const [searchType, setSearchType] = useState(initialSearchType); // 'artist' | 'album'
+  const [query, setQuery] = useState(initialQuery);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState([]);
   const [selectedItem, setSelectedItem] = useState(null);
@@ -31,8 +31,11 @@ export default function AddArtistModal({ open, onClose, onAdded }) {
       return;
     }
 
+    setSearchType(initialSearchType || 'artist');
+    setQuery(initialQuery || '');
+    setSelectedItem(null);
     setTimeout(() => inputRef.current?.focus(), 50);
-  }, [open]);
+  }, [open, initialSearchType, initialQuery]);
 
   // Debounced search on query or searchType change
   useEffect(() => {

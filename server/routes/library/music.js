@@ -483,9 +483,9 @@ router.get('/artists', (req, res, next) => {
 
 router.post('/artists', async (req, res, next) => {
   try {
-    const { mbid, rootFolderPath, qualityProfileId } = req.body;
+    const { mbid, rootFolderPath, qualityProfileId, syncAlbums = false } = req.body;
     if (!mbid) return res.status(400).json({ status: 'error', message: 'mbid is required' });
-    const artist = await musicLibraryService.addArtist(mbid, rootFolderPath, qualityProfileId);
+    const artist = await musicLibraryService.addArtist(mbid, rootFolderPath, qualityProfileId, { syncAlbums: Boolean(syncAlbums) });
 
     // Kick off artist photo + cover art downloads (non-blocking)
     setImmediate(async () => {
@@ -515,20 +515,8 @@ router.post('/artists', async (req, res, next) => {
 
 router.get('/artists/:id', async (req, res, next) => {
   try {
-    let artist = musicLibraryService.getArtistById(parseInt(req.params.id));
+    const artist = musicLibraryService.getArtistById(parseInt(req.params.id));
     if (!artist) return res.status(404).json({ status: 'error', message: 'Artist not found' });
-
-    // If monitored artist currently has 0 albums, automatically refresh from MusicBrainz
-    // so discography immediately populates without manual intervention
-    if (artist.monitored && (!artist.albums || artist.albums.length === 0)) {
-      try {
-        await musicLibraryService.refreshArtist(artist.id);
-        const refreshed = musicLibraryService.getArtistById(artist.id);
-        if (refreshed) artist = refreshed;
-      } catch (err) {
-        console.warn(`[Music] Auto-refresh on artist view failed for ${artist.name}:`, err.message);
-      }
-    }
 
     // Backfill artist biography if missing
     if (!artist.overview && (artist.mbid || artist.name)) {
@@ -659,7 +647,7 @@ router.post('/albums', async (req, res, next) => {
     }
 
     if (!artist && aMbid) {
-      artist = await musicLibraryService.addArtist(aMbid, rootFolderPath, qualityProfileId);
+      artist = await musicLibraryService.addArtist(aMbid, rootFolderPath, qualityProfileId, { syncAlbums: false });
     }
 
     album = db.prepare('SELECT * FROM music_albums WHERE mbid = ?').get(mbid);

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ArrowLeft, Mic2, Disc, RefreshCw, Search, Trash2, Bookmark, BookmarkMinus,
+  ArrowLeft, Mic2, Disc, RefreshCw, Search, Plus, Trash2, Bookmark, BookmarkMinus,
   CheckCircle2, AlertCircle, Loader2, ExternalLink, FileAudio,
   Play, Pause, ChevronLeft, ChevronRight, SlidersHorizontal, Zap
 } from 'lucide-react';
@@ -13,6 +13,7 @@ import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import ModalShell from '../components/shared/ModalShell';
 import ManualSearchModal from '../components/ManualSearchModal';
+import AddArtistModal from '../components/music/AddArtistModal';
 import AlbumCard from '../components/music/AlbumCard';
 
 export default function ArtistDetails() {
@@ -39,6 +40,7 @@ export default function ArtistDetails() {
   const [deleteFiles, setDeleteFiles] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [manualSearchAlbum, setManualSearchAlbum] = useState(null);
+  const [addAlbumOpen, setAddAlbumOpen] = useState(false);
   const [isBioExpanded, setIsBioExpanded] = useState(false);
 
   const fetchArtist = useCallback(async () => {
@@ -626,8 +628,17 @@ export default function ArtistDetails() {
             )}
           </div>
 
-          {/* Carousel Scroll Navigation Arrows */}
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setAddAlbumOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              Add Album
+            </button>
+
+            {/* Carousel Scroll Navigation Arrows */}
+            <div className="hidden sm:flex items-center gap-2">
             <button
               onClick={() => handleScroll('left')}
               className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/5 transition-colors"
@@ -642,14 +653,22 @@ export default function ArtistDetails() {
             >
               <ChevronRight className="w-4 h-4" />
             </button>
+            </div>
           </div>
         </div>
 
         {/* Horizontally Scrollable Row */}
         {filteredAlbums.length === 0 ? (
-          <div className="text-center py-10 text-slate-500 bg-slate-900/30 border border-white/5 rounded-2xl">
-            <Disc className="w-8 h-8 mx-auto mb-2 opacity-30 text-cyan-400" />
-            <p className="text-sm font-semibold text-slate-400">No releases in this category</p>
+          <div className="text-center py-10 text-slate-500 bg-slate-900/30 border border-white/5 rounded-2xl space-y-3">
+            <Disc className="w-8 h-8 mx-auto opacity-30 text-cyan-400" />
+            <p className="text-sm font-semibold text-slate-400">No albums added yet</p>
+            <button
+              onClick={() => setAddAlbumOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+              Add Album
+            </button>
           </div>
         ) : (
           <div
@@ -992,6 +1011,17 @@ export default function ArtistDetails() {
           }}
         />
       )}
+
+      <AddArtistModal
+        open={addAlbumOpen}
+        onClose={() => setAddAlbumOpen(false)}
+        initialSearchType="album"
+        initialQuery={artist?.name || ''}
+        onAdded={() => {
+          setAddAlbumOpen(false);
+          fetchArtist();
+        }}
+      />
     </div>
   );
 }

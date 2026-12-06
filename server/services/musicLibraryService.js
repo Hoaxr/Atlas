@@ -111,7 +111,7 @@ const ensureAllArtistFolders = () => {
 
 // ── Artist CRUD ───────────────────────────────────────────────────────────────
 
-const addArtist = async (mbid, rootFolderPath = null, qualityProfileId = null) => {
+const addArtist = async (mbid, rootFolderPath = null, qualityProfileId = null, { syncAlbums = false } = {}) => {
   const existing = db.prepare('SELECT id FROM music_artists WHERE mbid = ?').get(mbid);
   if (existing) throw new Error('Artist already in library');
 
@@ -155,11 +155,13 @@ const addArtist = async (mbid, rootFolderPath = null, qualityProfileId = null) =
 
   const newArtist = db.prepare('SELECT * FROM music_artists WHERE id = ?').get(result.lastInsertRowid);
 
-  // Sync albums from MusicBrainz
-  try {
-    await syncArtistAlbums(newArtist.id, artist.releaseGroups || []);
-  } catch (err) {
-    console.error(`[Music] Failed to sync albums for artist ${artist.name}:`, err.message);
+  // Only sync full discography when explicitly requested
+  if (syncAlbums) {
+    try {
+      await syncArtistAlbums(newArtist.id, artist.releaseGroups || []);
+    } catch (err) {
+      console.error(`[Music] Failed to sync albums for artist ${artist.name}:`, err.message);
+    }
   }
 
   eventBus.emit({ type: 'MUSIC_ARTIST_ADDED', artistId: newArtist.id, name: artist.name });
