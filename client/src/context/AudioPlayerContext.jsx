@@ -33,6 +33,7 @@ export function AudioPlayerProvider({ children }) {
   const activeTrackRef = useRef({ id: null, streamUrl: null });
   const activeTrackObjRef = useRef(null);
   const lastAudioProgressSavedAtRef = useRef(0);
+  const pendingStartPosRef = useRef(0);
   const blobCacheRef = useRef(new Map());
 
   const persistBookAudioProgress = useCallback((track, audioEl, force = false, markComplete = false) => {
@@ -124,7 +125,12 @@ export function AudioPlayerProvider({ children }) {
     audio.volume = isMutedRef.current ? 0 : volumeRef.current;
 
     const handleTimeUpdate = () => {
-      setProgress(audio.currentTime || 0);
+      const cur = audio.currentTime || 0;
+      if (pendingStartPosRef.current > 2 && cur < 2) return;
+      if (pendingStartPosRef.current > 0 && Math.abs(cur - pendingStartPosRef.current) <= 5) {
+        pendingStartPosRef.current = 0;
+      }
+      setProgress(cur);
       persistBookAudioProgress(activeTrackObjRef.current, audio, false);
     };
     const handleLoadedMetadata = () => {
@@ -197,25 +203,33 @@ export function AudioPlayerProvider({ children }) {
     setQueueIndex(index);
     setCurrentTrack(track);
     const initialPos = Number(track.startPosition) || 0;
+    pendingStartPosRef.current = initialPos > 0 ? initialPos : 0;
     setProgress(initialPos);
     setDuration(track.duration || 0);
     activeTrackRef.current = { id: track.id, streamUrl };
     activeTrackObjRef.current = track;
 
     const cachedBlobUrl = blobCacheRef.current.get(track.id)?.url;
-    if (!cachedBlobUrl) {
+    if (!cachedBlobUrl && !track.book_id) {
       preloadTrackBlob(track.id, streamUrl);
     }
 
     // Create a fresh Audio element per track so browser seekable/demuxer state never carries over
     const audio = createFreshAudio();
-    audio.src = cachedBlobUrl || streamUrl;
+    const baseSrc = cachedBlobUrl || streamUrl;
+    audio.src = initialPos > 1 ? `${baseSrc}#t=${Math.floor(initialPos)}` : baseSrc;
     if (initialPos > 0) {
       const applyStartPos = () => {
         const dur = (audio.duration && isFinite(audio.duration)) ? audio.duration : initialPos;
         const target = Math.max(0, Math.min(initialPos, dur));
-        audio.currentTime = target;
+        if (Math.abs(audio.currentTime - target) > 2) {
+          audio.currentTime = target;
+        }
         setProgress(target);
+        pendingStartPosRef.current = 0;
+        if (audio.paused) {
+          audio.play().catch(() => {});
+        }
       };
       audio.addEventListener('loadedmetadata', applyStartPos, { once: true });
     }
