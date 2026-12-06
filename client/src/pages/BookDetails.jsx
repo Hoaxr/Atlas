@@ -138,18 +138,25 @@ export default function BookDetails() {
 
   return (
     <div className="relative min-h-screen pb-24 sm:pb-12">
-      {/* Atmospheric blurred cover backdrop (matches MovieDetails) */}
-      <div className="fixed inset-0 z-0 pointer-events-none bg-slate-950">
-        {coverSrc && (
+      {/* Atmospheric cover backdrop (matches MovieDetails) */}
+      {coverSrc ? (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1.2 }}
+          className="fixed inset-0 z-0 pointer-events-none"
+        >
           <img
             src={coverSrc}
             alt=""
             onError={(e) => { e.currentTarget.style.display = 'none'; }}
-            className="w-full h-full object-cover blur-3xl scale-110 opacity-25"
+            className="w-full h-full object-cover blur-xl scale-105"
           />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-slate-950/80 to-slate-950" />
-      </div>
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/70 to-slate-950/95" />
+        </motion.div>
+      ) : (
+        <div className="fixed inset-0 z-0 pointer-events-none bg-slate-950" />
+      )}
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
