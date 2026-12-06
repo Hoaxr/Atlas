@@ -147,9 +147,13 @@ const enrichTorrents = (torrents) => {
 
   let knownArtists = [];
   let knownAlbums = [];
+  let knownBooks = [];
+  let knownBookAuthors = [];
   try {
     knownArtists = db.prepare('SELECT name FROM music_artists').all().map(a => a.name.toLowerCase()).filter(Boolean);
     knownAlbums = db.prepare('SELECT title FROM music_albums').all().map(a => a.title.toLowerCase()).filter(t => t && t.length > 4);
+    knownBooks = db.prepare('SELECT title FROM books').all().map(b => b.title.toLowerCase()).filter(t => t && t.length > 3);
+    knownBookAuthors = db.prepare('SELECT name FROM book_authors').all().map(a => a.name.toLowerCase()).filter(n => n && n.length > 3);
   } catch { /* proceed */ }
 
   return torrents.map(t => {
@@ -158,7 +162,7 @@ const enrichTorrents = (torrents) => {
     const tags = (Array.isArray(t.tags) ? t.tags.join(' ') : (t.tags || '')).toLowerCase();
     const savePath = (t.save_path || t.downloadDir || '').toLowerCase();
 
-    if (cat === 'books' || cat === 'book' || cat === 'ebook' || cat === 'audiobook' || tags.includes('book') || savePath.includes('/book')) {
+    if (cat === 'books' || cat === 'book' || cat === 'ebook' || cat === 'ebooks' || cat === 'audiobook' || cat === 'audiobooks' || tags.includes('book') || savePath.includes('/book')) {
       mediaType = 'books';
     } else if (cat === 'music' || cat === 'audio' || tags.includes('music') || savePath.includes('/music')) {
       mediaType = 'music';
@@ -168,7 +172,9 @@ const enrichTorrents = (torrents) => {
       mediaType = 'movie';
     } else {
       const lowerName = (t.name || '').toLowerCase();
-      if (knownArtists.some(art => lowerName.includes(art)) || knownAlbums.some(alb => lowerName.includes(alb))) {
+      if (knownBooks.some(b => lowerName.includes(b)) || knownBookAuthors.some(a => lowerName.includes(a))) {
+        mediaType = 'books';
+      } else if (knownArtists.some(art => lowerName.includes(art)) || knownAlbums.some(alb => lowerName.includes(alb))) {
         mediaType = 'music';
       }
     }

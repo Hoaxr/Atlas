@@ -115,10 +115,9 @@ const parseReleaseInfo = (rawName, torrent = {}) => {
     (Array.isArray(torrent.tags) && torrent.tags.some(t => String(t).toLowerCase().includes('book'))) ||
     (torrent.save_path || torrent.downloadDir || '').toLowerCase().includes('/book');
 
-  const isBook = !isClientVideo && !hasVideoClues && (
-    isClientBook ||
+  const isBook = isClientBook || (!isClientVideo && !hasVideoClues && (
     /\b(epub|pdf|mobi|azw3|cbz|cbr|m4b|audiobook|audio\s*book)\b/i.test(safeRawName)
-  );
+  ));
 
   if (isBook) {
     let bookFormat = null;
