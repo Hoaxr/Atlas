@@ -58,11 +58,12 @@ const sanitizeChapterHtml = (rawHtml, chapterDir, assetUrlMap) => {
   return doc.body ? doc.body.innerHTML : rawHtml;
 };
 
-export default function BookReaderModal({ open, onClose, book, file }) {
+export default function BookReaderModal({ open, onClose, book, file, initialProgress, onProgressSaved }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [chapters, setChapters] = useState([]);
   const [chapterIndex, setChapterIndex] = useState(0);
+  const [scrollPercent, setScrollPercent] = useState(0);
   const [chapterHtml, setChapterHtml] = useState('');
   const [tocOpen, setTocOpen] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('atlas_reader_theme') || 'dark');
@@ -71,9 +72,51 @@ export default function BookReaderModal({ open, onClose, book, file }) {
   const zipRef = useRef(null);
   const assetUrlsRef = useRef(new Map());
   const contentRef = useRef(null);
+  const pendingScrollPercentRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const latestStateRef = useRef({ chapterIndex: 0, scrollPercent: 0, totalChapters: 0 });
 
   const isPdf = (file?.format || '').toUpperCase() === 'PDF' || /\.pdf$/i.test(file?.file_path || '');
   const streamUrl = file ? bookFileStreamUrl(file.id, false) : '';
+
+  const persistProgress = useCallback(async (chIdx, scrollPct, totalCh) => {
+    if (!book?.id || !file?.id || totalCh <= 0) return;
+    const clampedScroll = Math.min(1, Math.max(0, scrollPct || 0));
+    const overall = Math.min(100, Math.round(((chIdx + clampedScroll) / totalCh) * 1000) / 10);
+    localStorage.setItem(`atlas_book_reader_${file.id}`, JSON.stringify({ chapter_index: chIdx, scroll_percent: clampedScroll }));
+    try {
+      const res = await api.put(`/library/books/${book.id}/progress`, {
+        file_id: file.id,
+        media_kind: 'ebook',
+        chapter_index: chIdx,
+        total_chapters: totalCh,
+        scroll_percent: clampedScroll,
+        progress_percent: overall,
+      });
+      if (res.data?.data && onProgressSaved) {
+        onProgressSaved(res.data.data);
+      }
+    } catch { /* ignore */ }
+  }, [book?.id, file?.id, onProgressSaved]);
+
+  const scheduleSaveProgress = useCallback((chIdx, scrollPct, totalCh) => {
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      persistProgress(chIdx, scrollPct, totalCh);
+    }, 1200);
+  }, [persistProgress]);
+
+  const handleClose = useCallback(() => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const { chapterIndex: chIdx, scrollPercent: scPct, totalChapters: tot } = latestStateRef.current;
+    if (!isPdf && tot > 0) {
+      persistProgress(chIdx, scPct, tot);
+    }
+    onClose();
+  }, [isPdf, persistProgress, onClose]);
 
   const cleanupAssets = useCallback(() => {
     for (const url of assetUrlsRef.current.values()) {
@@ -178,8 +221,28 @@ export default function BookReaderModal({ open, onClose, book, file }) {
         if (spineChapters.length === 0) throw new Error('No readable chapters found in EPUB');
         if (cancelled) return;
 
-        const savedIdx = Number(localStorage.getItem(`atlas_book_reader_${file.id}`)) || 0;
+        let savedIdx = 0;
+        let savedScroll = 0;
+        if (initialProgress && Number(initialProgress.file_id) === Number(file.id)) {
+          savedIdx = Number(initialProgress.chapter_index) || 0;
+          savedScroll = Number(initialProgress.scroll_percent) || 0;
+        } else {
+          try {
+            const raw = localStorage.getItem(`atlas_book_reader_${file.id}`);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (typeof parsed === 'number') savedIdx = parsed;
+              else if (parsed && typeof parsed === 'object') {
+                savedIdx = Number(parsed.chapter_index) || 0;
+                savedScroll = Number(parsed.scroll_percent) || 0;
+              }
+            }
+          } catch { /* ignore */ }
+        }
         const initialIdx = Math.min(Math.max(0, savedIdx), spineChapters.length - 1);
+        pendingScrollPercentRef.current = savedScroll > 0 ? savedScroll : null;
+        setScrollPercent(savedScroll);
+        latestStateRef.current = { chapterIndex: initialIdx, scrollPercent: savedScroll, totalChapters: spineChapters.length };
         setChapters(spineChapters);
         setChapterIndex(initialIdx);
       } catch (err) {
@@ -193,9 +256,10 @@ export default function BookReaderModal({ open, onClose, book, file }) {
 
     return () => {
       cancelled = true;
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       cleanupAssets();
     };
-  }, [open, file, isPdf, cleanupAssets]);
+  }, [open, file, isPdf, cleanupAssets, initialProgress]);
 
   useEffect(() => {
     if (!open || isPdf || chapters.length === 0 || !zipRef.current) return;
@@ -210,23 +274,37 @@ export default function BookReaderModal({ open, onClose, book, file }) {
       if (cancelled) return;
       const chapterDir = current.href.includes('/') ? current.href.slice(0, current.href.lastIndexOf('/')) : '';
       setChapterHtml(sanitizeChapterHtml(html, chapterDir, assetUrlsRef.current));
-      localStorage.setItem(`atlas_book_reader_${file.id}`, String(chapterIndex));
-      if (contentRef.current) contentRef.current.scrollTop = 0;
+      const restoreScroll = pendingScrollPercentRef.current;
+      pendingScrollPercentRef.current = null;
+      const nextScroll = restoreScroll !== null ? restoreScroll : 0;
+      setScrollPercent(nextScroll);
+      latestStateRef.current = { chapterIndex, scrollPercent: nextScroll, totalChapters: chapters.length };
+      persistProgress(chapterIndex, nextScroll, chapters.length);
+
+      window.setTimeout(() => {
+        if (!contentRef.current) return;
+        if (restoreScroll !== null && restoreScroll > 0) {
+          const maxScroll = Math.max(0, contentRef.current.scrollHeight - contentRef.current.clientHeight);
+          contentRef.current.scrollTop = restoreScroll * maxScroll;
+        } else {
+          contentRef.current.scrollTop = 0;
+        }
+      }, 60);
     })();
 
     return () => { cancelled = true; };
-  }, [open, isPdf, chapters, chapterIndex, file?.id]);
+  }, [open, isPdf, chapters, chapterIndex, file?.id, persistProgress]);
 
   useEffect(() => {
     if (!open) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') handleClose();
       else if (!isPdf && e.key === 'ArrowRight' && chapterIndex < chapters.length - 1) setChapterIndex((i) => i + 1);
       else if (!isPdf && e.key === 'ArrowLeft' && chapterIndex > 0) setChapterIndex((i) => i - 1);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose, isPdf, chapterIndex, chapters.length]);
+  }, [open, handleClose, isPdf, chapterIndex, chapters.length]);
 
   if (!open || !file) return null;
 
@@ -310,7 +388,7 @@ export default function BookReaderModal({ open, onClose, book, file }) {
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="p-2 rounded-lg bg-[#101e31] hover:bg-[#162740] border border-[#1c2d46] text-slate-300 hover:text-white transition-colors"
             title="Close reader (Esc)"
           >
@@ -369,7 +447,18 @@ export default function BookReaderModal({ open, onClose, book, file }) {
             </a>
           </div>
         ) : (
-          <div ref={contentRef} className={`flex-1 overflow-y-auto px-5 sm:px-10 py-8 ${activeTheme.bg} ${activeTheme.text} transition-colors`}>
+          <div
+            ref={contentRef}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+              const pct = maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 0;
+              setScrollPercent(pct);
+              latestStateRef.current = { chapterIndex, scrollPercent: pct, totalChapters: chapters.length };
+              scheduleSaveProgress(chapterIndex, pct, chapters.length);
+            }}
+            className={`flex-1 overflow-y-auto px-5 sm:px-10 py-8 ${activeTheme.bg} ${activeTheme.text} transition-colors`}
+          >
             <article
               style={{ fontSize: `${fontSize}px`, lineHeight: 1.75 }}
               className="max-w-3xl mx-auto space-y-4 [&_img]:max-w-full [&_img]:h-auto [&_img]:mx-auto [&_img]:rounded-lg [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4 [&_h2]:text-xl [&_h2]:font-bold [&_h2]:mt-6 [&_h2]:mb-3 [&_p]:mb-4"
@@ -393,6 +482,7 @@ export default function BookReaderModal({ open, onClose, book, file }) {
 
           <span className="text-xs text-slate-400 font-medium truncate px-3">
             {chapters[chapterIndex]?.title} ({chapterIndex + 1} / {chapters.length})
+            {chapters.length > 0 && ` · ${Math.min(100, Math.round(((chapterIndex + scrollPercent) / chapters.length) * 100))}%`}
           </span>
 
           <button

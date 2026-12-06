@@ -164,7 +164,117 @@ const getAuthorById = (id) => {
   return { ...author, books };
 };
 
-const getBooks = () => {
+const getBookProgress = (bookId, userId = 0) => {
+  const uid = Number(userId) || 0;
+  const rows = db.prepare(`
+    SELECT * FROM book_progress
+    WHERE book_id = ? AND user_id = ?
+    ORDER BY updated_at DESC
+  `).all(bookId, uid);
+
+  const files = db.prepare('SELECT id, media_kind, part_number, duration FROM book_files WHERE book_id = ? ORDER BY part_number ASC, id ASC').all(bookId);
+  const progressByFileId = new Map(rows.map((r) => [r.file_id, r]));
+
+  const latestEbook = rows.find((r) => r.media_kind === 'ebook') || null;
+  const audiobookFiles = files.filter((f) => f.media_kind === 'audiobook');
+  const latestAudio = rows.find((r) => r.media_kind === 'audiobook') || null;
+
+  let audiobookSummary = null;
+  if (latestAudio && audiobookFiles.length > 0) {
+    const activeIdx = Math.max(0, audiobookFiles.findIndex((f) => f.id === latestAudio.file_id));
+    let totalDuration = 0;
+    let completedDuration = 0;
+    let allHaveDuration = true;
+
+    for (let i = 0; i < audiobookFiles.length; i++) {
+      const af = audiobookFiles[i];
+      const prog = progressByFileId.get(af.id);
+      const dur = Number(prog?.duration_seconds || af.duration || 0);
+      if (dur <= 0) {
+        allHaveDuration = false;
+      }
+      totalDuration += dur;
+      if (prog) {
+        completedDuration += Math.min(dur > 0 ? dur : prog.position_seconds, prog.position_seconds || 0);
+      } else if (i < activeIdx && dur > 0) {
+        completedDuration += dur;
+      }
+    }
+
+    let overallAudioPercent = Number(latestAudio.progress_percent || 0);
+    if (audiobookFiles.length > 1) {
+      if (allHaveDuration && totalDuration > 0) {
+        overallAudioPercent = Math.min(100, Math.round((completedDuration / totalDuration) * 1000) / 10);
+      } else {
+        const currentFileFrac = Math.min(1, Math.max(0, (latestAudio.progress_percent || 0) / 100));
+        overallAudioPercent = Math.min(100, Math.round(((activeIdx + currentFileFrac) / audiobookFiles.length) * 1000) / 10);
+      }
+    }
+
+    audiobookSummary = {
+      ...latestAudio,
+      part_index: activeIdx + 1,
+      total_parts: audiobookFiles.length,
+      total_duration_seconds: totalDuration > 0 ? totalDuration : latestAudio.duration_seconds,
+      completed_duration_seconds: completedDuration,
+      overall_percent: overallAudioPercent,
+    };
+  }
+
+  const ebookPercent = latestEbook ? Number(latestEbook.progress_percent || 0) : 0;
+  const audioPercent = audiobookSummary ? Number(audiobookSummary.overall_percent || 0) : 0;
+  const overallPercent = Math.max(ebookPercent, audioPercent);
+
+  return {
+    files: rows,
+    ebook: latestEbook,
+    audiobook: audiobookSummary,
+    overall_percent: overallPercent,
+  };
+};
+
+const upsertBookProgress = (bookId, userId = 0, payload = {}) => {
+  const uid = Number(userId) || 0;
+  const fileId = Number(payload.file_id);
+  if (!fileId) throw new Error('file_id is required');
+
+  const file = db.prepare('SELECT id, media_kind, duration FROM book_files WHERE id = ? AND book_id = ?').get(fileId, bookId);
+  if (!file) throw new Error('Book file not found');
+
+  const mediaKind = payload.media_kind || file.media_kind || 'ebook';
+  const chapterIndex = Math.max(0, Number(payload.chapter_index) || 0);
+  const totalChapters = Math.max(0, Number(payload.total_chapters) || 0);
+  const scrollPercent = Math.min(1, Math.max(0, Number(payload.scroll_percent) || 0));
+  const positionSeconds = Math.max(0, Number(payload.position_seconds) || 0);
+  const durationSeconds = Math.max(0, Number(payload.duration_seconds) || 0);
+  const progressPercent = Math.min(100, Math.max(0, Number(payload.progress_percent) || 0));
+
+  db.prepare(`
+    INSERT INTO book_progress (
+      user_id, book_id, file_id, media_kind,
+      chapter_index, total_chapters, scroll_percent,
+      position_seconds, duration_seconds, progress_percent, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(user_id, book_id, file_id) DO UPDATE SET
+      media_kind = excluded.media_kind,
+      chapter_index = excluded.chapter_index,
+      total_chapters = excluded.total_chapters,
+      scroll_percent = excluded.scroll_percent,
+      position_seconds = excluded.position_seconds,
+      duration_seconds = CASE WHEN excluded.duration_seconds > 0 THEN excluded.duration_seconds ELSE book_progress.duration_seconds END,
+      progress_percent = excluded.progress_percent,
+      updated_at = CURRENT_TIMESTAMP
+  `).run(uid, bookId, fileId, mediaKind, chapterIndex, totalChapters, scrollPercent, positionSeconds, durationSeconds, progressPercent);
+
+  if (mediaKind === 'audiobook' && durationSeconds > 0 && (!file.duration || file.duration <= 0)) {
+    db.prepare('UPDATE book_files SET duration = ? WHERE id = ?').run(Math.round(durationSeconds), fileId);
+  }
+
+  return getBookProgress(bookId, uid);
+};
+
+const getBooks = (userId = 0) => {
+  const uid = Number(userId) || 0;
   return db.prepare(`
     SELECT
       b.*,
@@ -172,14 +282,15 @@ const getBooks = () => {
       a.olid as author_olid,
       (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
       (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
-      (SELECT bf.media_kind FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' LIMIT 1) as downloaded_kind
+      (SELECT bf.media_kind FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' LIMIT 1) as downloaded_kind,
+      (SELECT COALESCE(MAX(bp.progress_percent), 0) FROM book_progress bp WHERE bp.book_id = b.id AND bp.user_id = ?) as progress_percent
     FROM books b
     JOIN book_authors a ON a.id = b.author_id
     ORDER BY b.added_at DESC
-  `).all();
+  `).all(uid);
 };
 
-const getBookById = (id) => {
+const getBookById = (id, userId = 0) => {
   const book = db.prepare(`
     SELECT b.*, a.name as author_name, a.olid as author_olid
     FROM books b
@@ -188,7 +299,8 @@ const getBookById = (id) => {
   `).get(id);
   if (!book) return null;
   const files = db.prepare('SELECT * FROM book_files WHERE book_id = ? ORDER BY part_number ASC, id ASC').all(id);
-  return { ...book, files };
+  const progress = getBookProgress(id, userId);
+  return { ...book, files, progress };
 };
 
 const getFiles = () => {
@@ -378,6 +490,8 @@ module.exports = {
   getAuthorById,
   getBooks,
   getBookById,
+  getBookProgress,
+  upsertBookProgress,
   getFiles,
   addAuthor,
   addBook,

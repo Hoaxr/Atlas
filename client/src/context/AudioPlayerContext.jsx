@@ -31,7 +31,36 @@ export function AudioPlayerProvider({ children }) {
   const nextTrackRef = useRef(null);
   const cleanupAudioRef = useRef(null);
   const activeTrackRef = useRef({ id: null, streamUrl: null });
+  const activeTrackObjRef = useRef(null);
+  const lastAudioProgressSavedAtRef = useRef(0);
   const blobCacheRef = useRef(new Map());
+
+  const persistBookAudioProgress = useCallback((track, audioEl, force = false, markComplete = false) => {
+    if (!track?.book_id || !track?.book_file_id || !audioEl) return;
+    const now = Date.now();
+    if (!force && now - lastAudioProgressSavedAtRef.current < 5000) return;
+
+    const dur = (audioEl.duration && isFinite(audioEl.duration)) ? audioEl.duration : (track.duration || 0);
+    const pos = markComplete && dur > 0 ? dur : (audioEl.currentTime || 0);
+    if (!force && pos <= 0) return;
+
+    lastAudioProgressSavedAtRef.current = now;
+    const pct = dur > 0 ? Math.min(100, Math.round((pos / dur) * 1000) / 10) : 0;
+
+    api.put(`/library/books/${track.book_id}/progress`, {
+      file_id: track.book_file_id,
+      media_kind: 'audiobook',
+      position_seconds: pos,
+      duration_seconds: dur,
+      progress_percent: pct,
+    }).then((res) => {
+      if (res.data?.data) {
+        window.dispatchEvent(new CustomEvent('atlas:book-progress-updated', {
+          detail: { bookId: track.book_id, progress: res.data.data },
+        }));
+      }
+    }).catch(() => {});
+  }, []);
 
   const preloadTrackBlob = useCallback((trackId, streamUrl) => {
     if (!trackId || !streamUrl) return Promise.resolve(null);
@@ -96,6 +125,7 @@ export function AudioPlayerProvider({ children }) {
 
     const handleTimeUpdate = () => {
       setProgress(audio.currentTime || 0);
+      persistBookAudioProgress(activeTrackObjRef.current, audio, false);
     };
     const handleLoadedMetadata = () => {
       if (audio.duration && !isNaN(audio.duration) && isFinite(audio.duration)) {
@@ -108,8 +138,12 @@ export function AudioPlayerProvider({ children }) {
       }
     };
     const handlePlay = () => setIsPlaying(true);
-    const handlePause = () => setIsPlaying(false);
+    const handlePause = () => {
+      setIsPlaying(false);
+      persistBookAudioProgress(activeTrackObjRef.current, audio, true);
+    };
     const handleEnded = () => {
+      persistBookAudioProgress(activeTrackObjRef.current, audio, true, true);
       nextTrackRef.current?.();
     };
 
@@ -131,7 +165,7 @@ export function AudioPlayerProvider({ children }) {
 
     audioRef.current = audio;
     return audio;
-  }, [disposeCurrentAudio]);
+  }, [disposeCurrentAudio, persistBookAudioProgress]);
 
   useEffect(() => {
     const cache = blobCacheRef.current;
@@ -155,12 +189,18 @@ export function AudioPlayerProvider({ children }) {
       return;
     }
 
+    if (activeTrackObjRef.current && audioRef.current) {
+      persistBookAudioProgress(activeTrackObjRef.current, audioRef.current, true);
+    }
+
     setQueue(trackList);
     setQueueIndex(index);
     setCurrentTrack(track);
-    setProgress(0);
+    const initialPos = Number(track.startPosition) || 0;
+    setProgress(initialPos);
     setDuration(track.duration || 0);
     activeTrackRef.current = { id: track.id, streamUrl };
+    activeTrackObjRef.current = track;
 
     const cachedBlobUrl = blobCacheRef.current.get(track.id)?.url;
     if (!cachedBlobUrl) {
@@ -170,6 +210,15 @@ export function AudioPlayerProvider({ children }) {
     // Create a fresh Audio element per track so browser seekable/demuxer state never carries over
     const audio = createFreshAudio();
     audio.src = cachedBlobUrl || streamUrl;
+    if (initialPos > 0) {
+      const applyStartPos = () => {
+        const dur = (audio.duration && isFinite(audio.duration)) ? audio.duration : initialPos;
+        const target = Math.max(0, Math.min(initialPos, dur));
+        audio.currentTime = target;
+        setProgress(target);
+      };
+      audio.addEventListener('loadedmetadata', applyStartPos, { once: true });
+    }
     audio.play().catch((err) => {
       console.warn('[AudioPlayer] Autoplay prevented or stream error:', err);
     });
@@ -186,7 +235,7 @@ export function AudioPlayerProvider({ children }) {
         });
       } catch { /* ignore */ }
     }
-  }, [queue, createFreshAudio, preloadTrackBlob]);
+  }, [queue, createFreshAudio, preloadTrackBlob, persistBookAudioProgress]);
 
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
@@ -399,6 +448,10 @@ export function AudioPlayerProvider({ children }) {
   }, []);
 
   const clearQueue = useCallback(() => {
+    if (activeTrackObjRef.current && audioRef.current) {
+      persistBookAudioProgress(activeTrackObjRef.current, audioRef.current, true);
+    }
+    activeTrackObjRef.current = null;
     disposeCurrentAudio();
     setCurrentTrack(null);
     setQueue([]);
@@ -406,7 +459,7 @@ export function AudioPlayerProvider({ children }) {
     setIsPlaying(false);
     setProgress(0);
     setDuration(0);
-  }, [disposeCurrentAudio]);
+  }, [disposeCurrentAudio, persistBookAudioProgress]);
 
   const removeFromQueue = useCallback((idx) => {
     if (idx === queueIndex) {

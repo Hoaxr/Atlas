@@ -1929,6 +1929,32 @@ const MIGRATIONS = [
         `).run('Audiobook (M4B Preferred)', 'M4B', JSON.stringify(['M4B', 'MP3', 'FLAC']), 'M4B', 1);
       }
     }
+  },
+  {
+    id: 64,
+    name: 'add_book_progress',
+    run: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS book_progress (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL DEFAULT 0,
+          book_id INTEGER NOT NULL,
+          file_id INTEGER NOT NULL,
+          media_kind TEXT NOT NULL DEFAULT 'ebook',
+          chapter_index INTEGER DEFAULT 0,
+          total_chapters INTEGER DEFAULT 0,
+          scroll_percent REAL DEFAULT 0,
+          position_seconds REAL DEFAULT 0,
+          duration_seconds REAL DEFAULT 0,
+          progress_percent REAL DEFAULT 0,
+          updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(user_id, book_id, file_id),
+          FOREIGN KEY (book_id) REFERENCES books(id) ON DELETE CASCADE,
+          FOREIGN KEY (file_id) REFERENCES book_files(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_book_progress_user_book ON book_progress(user_id, book_id);
+      `);
+    }
   }
 ];
 

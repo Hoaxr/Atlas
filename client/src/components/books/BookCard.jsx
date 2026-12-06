@@ -144,6 +144,15 @@ export default function BookCard({
             </button>
           </div>
         )}
+
+        {Number(book.progress_percent) > 0 && (
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-950/70 z-20 pointer-events-none">
+            <div
+              className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400"
+              style={{ width: `${Math.min(100, Math.max(0, Number(book.progress_percent)))}%` }}
+            />
+          </div>
+        )}
       </div>
 
       <div className="px-2.5 py-2 sm:px-3 sm:py-2.5 w-full flex-1 flex flex-col justify-between relative z-20 bg-gradient-to-b from-slate-800/95 to-slate-900/95 border-t border-white/10 group-hover:border-cyan-500/30 transition-colors">

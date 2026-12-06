@@ -198,7 +198,7 @@ router.post('/bulk', (req, res, next) => {
 
 router.get('/', (req, res, next) => {
   try {
-    res.json({ status: 'success', data: bookLibraryService.getBooks() });
+    res.json({ status: 'success', data: bookLibraryService.getBooks(req.user?.id || 0) });
   } catch (err) {
     next(err);
   }
@@ -215,10 +215,31 @@ router.post('/', async (req, res, next) => {
 
 router.get('/:id', (req, res, next) => {
   try {
-    const book = bookLibraryService.getBookById(req.params.id);
+    const book = bookLibraryService.getBookById(req.params.id, req.user?.id || 0);
     if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
     res.json({ status: 'success', data: book });
   } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id/progress', (req, res, next) => {
+  try {
+    const progress = bookLibraryService.getBookProgress(req.params.id, req.user?.id || 0);
+    res.json({ status: 'success', data: progress });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/:id/progress', (req, res, next) => {
+  try {
+    const progress = bookLibraryService.upsertBookProgress(Number(req.params.id), req.user?.id || 0, req.body);
+    res.json({ status: 'success', data: progress });
+  } catch (err) {
+    if (err.message === 'file_id is required' || err.message === 'Book file not found') {
+      return res.status(400).json({ status: 'error', message: err.message });
+    }
     next(err);
   }
 });
