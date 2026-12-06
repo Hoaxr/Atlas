@@ -1,6 +1,21 @@
-import { useState, useRef, useEffect, memo } from 'react';
+import { useState, useRef, useEffect, memo, Fragment } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, Check, ChevronUp } from 'lucide-react';
+
+const extractSelectOptions = (children, options = []) => {
+  const childArray = Array.isArray(children) ? children : [children];
+  childArray.forEach((child) => {
+    if (!child) return;
+    if (Array.isArray(child)) {
+      extractSelectOptions(child, options);
+    } else if (child.type === Fragment && child.props?.children) {
+      extractSelectOptions(child.props.children, options);
+    } else if (child.props?.value !== undefined) {
+      options.push({ value: child.props.value, label: child.props.children });
+    }
+  });
+  return options;
+};
 
 export const SortIcon = memo(function SortIcon({ field, sort }) {
   if (!sort || !sort.startsWith(field)) return null;
@@ -83,12 +98,7 @@ export const FilterSelect = memo(function FilterSelect({
   if (!hideAll) {
     options.push({ value: 'all', label });
   }
-  const childArray = Array.isArray(children) ? children : [children];
-  childArray.forEach(child => {
-    if (child?.props?.value !== undefined) {
-      options.push({ value: child.props.value, label: child.props.children });
-    }
-  });
+  extractSelectOptions(children, options);
 
   const selected = options.find(o => String(o.value) === String(value)) || options[0] || { value: 'all', label };
 
@@ -236,13 +246,7 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
     };
   }, [isOpen, dropdownAlign]);
 
-  const options = [];
-  const childArray = Array.isArray(children) ? children : [children];
-  childArray.forEach(child => {
-    if (child?.props?.value !== undefined) {
-      options.push({ value: child.props.value, label: child.props.children });
-    }
-  });
+  const options = extractSelectOptions(children);
 
   const selectedCount = values.length;
   const isMultiActive = isOpen || selectedCount > 0;
