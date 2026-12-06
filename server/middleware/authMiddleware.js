@@ -29,8 +29,9 @@ const getUserSession = (userId) => {
 };
 
 const invalidateUserCache = (userId) => {
-  if (userId) {
-    _userCache.delete(userId);
+  if (userId !== undefined && userId !== null) {
+    _userCache.delete(Number(userId));
+    _userCache.delete(String(userId));
   } else {
     _userCache.clear();
   }

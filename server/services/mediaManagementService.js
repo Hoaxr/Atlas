@@ -581,9 +581,11 @@ const resetDownloadsNotInClient = async (torrentList) => {
 
   db.transaction(() => {
     for (const album of downloadingAlbums) {
+      const albumNorm = (album.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const artistNorm = (album.artist_name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
       const isStillInQueue = list.some(t => {
-        const name = (t.name || '').toLowerCase();
-        return name.includes(album.title.toLowerCase()) && name.includes(album.artist_name.toLowerCase());
+        const name = (t.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+        return albumNorm && artistNorm && name.includes(albumNorm) && name.includes(artistNorm);
       });
       if (!isStillInQueue) {
         if (album.folder_path && fs.existsSync(album.folder_path)) {
@@ -595,6 +597,30 @@ const resetDownloadsNotInClient = async (torrentList) => {
       }
     }
   })();
+
+  // Reset downloading books that are no longer in the download client
+  try {
+    const bookLibraryService = require('./bookLibraryService');
+    const downloadingBooks = db.prepare("SELECT id, author_id, title FROM books WHERE status = 'downloading'").all();
+    const affectedAuthors = new Set();
+    for (const bk of downloadingBooks) {
+      const titleNorm = (bk.title || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const isStillInQueue = list.some(t => {
+        const name = (t.name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+        return titleNorm && name.includes(titleNorm);
+      });
+      if (!isStillInQueue) {
+        const hasFiles = db.prepare("SELECT COUNT(*) as c FROM book_files WHERE book_id = ? AND status = 'downloaded'").get(bk.id)?.c > 0;
+        db.prepare("UPDATE books SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(hasFiles ? 'downloaded' : 'missing', bk.id);
+        affectedAuthors.add(bk.author_id);
+      }
+    }
+    for (const authorId of affectedAuthors) {
+      bookLibraryService.recomputeAuthorStatus(authorId);
+    }
+  } catch (bkErr) {
+    console.warn('[MediaManagement] Failed resetting downloading books:', bkErr.message);
+  }
 
   // Recalculate status for music artists that were marked as downloading or monitored
   const candidateArtists = db.prepare("SELECT id, monitored FROM music_artists WHERE status IN ('downloading', 'monitored')").all();
@@ -732,6 +758,12 @@ const runMediaManagement = async () => {
                     importedAnything = true;
                     torrentHandled = true;
                     console.log(`[MediaManagement] Book import: ${resBook.importedCount} file(s) for "${matchedBook.title}" from "${torrent.name}"`);
+                    const removeSetting = db.prepare('SELECT value FROM settings WHERE key = ?').get('removeCompletedDownloads');
+                    const deleteFilesSetting = db.prepare('SELECT value FROM settings WHERE key = ?').get('deleteTorrentFiles');
+                    if (removeSetting && removeSetting.value === 'true' && torrent.hash) {
+                      const deleteFiles = deleteFilesSetting && deleteFilesSetting.value === 'true';
+                      await downloadClientService.deleteTorrent(torrent.hash, deleteFiles).catch(() => {});
+                    }
                   }
                 }
               }

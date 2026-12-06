@@ -81,7 +81,7 @@ const runSearchCycle = async () => {
       LEFT JOIN quality_profiles qp ON m.quality_profile_id = qp.id
       WHERE (m.status IN ('monitored', 'missing') OR (m.status = 'downloaded' AND qp.upgrade_allowed = 1))
         AND m.monitored = 1
-        AND (m.next_search_at IS NULL OR m.next_search_at <= datetime('now'))
+        AND (m.next_search_at IS NULL OR datetime(m.next_search_at) <= datetime('now'))
         AND (m.release_date IS NULL OR date(m.release_date) <= date('now', 'localtime') OR (m.year IS NOT NULL AND m.year <= CAST(strftime('%Y', 'now') AS INTEGER)))
     `).all();
     
@@ -194,7 +194,7 @@ const runSearchCycle = async () => {
       WHERE (e.status IN ('monitored', 'missing') OR (e.status = 'downloaded' AND qp.upgrade_allowed = 1))
         AND e.monitored = 1
         AND s.monitored = 1
-        AND (e.next_search_at IS NULL OR e.next_search_at <= datetime('now'))
+        AND (e.next_search_at IS NULL OR datetime(e.next_search_at) <= datetime('now'))
         AND (
           (e.airstamp IS NOT NULL AND datetime(e.airstamp, '+30 minutes') <= datetime('now'))
           OR (e.airstamp IS NULL AND s.tvmaze_id IS NOT NULL AND e.air_date IS NOT NULL AND date(e.air_date) <= ${getAiredCutoffSql()})
@@ -225,9 +225,12 @@ const runSearchCycle = async () => {
     monitoredEpisodes = monitoredEpisodes.slice(0, 50);
 
     let episodeFailures = 0;
+    const seasonPacksInFlight = new Set();
     const processEpisode = async (ep) => {
       const epLabel = `${ep.show_title} S${String(ep.season_number).padStart(2,'0')}E${String(ep.episode_number).padStart(2,'0')}`;
       if (ep.scene_name && activeTitles.has(ep.scene_name.toLowerCase().trim())) return;
+      const freshEp = db.prepare('SELECT status FROM episodes WHERE id = ?').get(ep.id);
+      if (freshEp?.status === 'downloading') return;
 
       try {
         const showRow = db.prepare("SELECT folder_path, network, origin_country, tvmaze_id FROM shows WHERE id = ?").get(ep.show_id);
@@ -346,19 +349,23 @@ const runSearchCycle = async () => {
         } else {
           // Fallback: If no individual episode release was found, check if a season pack is available
           let seasonPackDownloaded = false;
-          try {
-            const seasonPacks = await indexerService.searchSeasonPack(ep.show_title, ep.season_number, profile, currentQuality, false, ep.show_tmdb_id);
-            if (seasonPacks && seasonPacks.length > 0) {
-              const bestPack = seasonPacks[0];
-              await downloadClientService.addTorrent(bestPack.link, 'tv');
-              // Mark all monitored missing episodes in this season as downloading
-              db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?), search_state = 'COMPLETED', retry_count = 0, last_success_at = datetime('now'), next_search_at = NULL WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing')")
-                .run(bestPack.title, ep.show_id, ep.season_number);
-              eventBus.info('Season pack download started', { title: `${ep.show_title} S${String(ep.season_number).padStart(2, '0')}`, type: 'episode', release: bestPack.title });
-              seasonPackDownloaded = true;
+          const packKey = `${ep.show_id}:${ep.season_number}`;
+          if (!seasonPacksInFlight.has(packKey)) {
+            seasonPacksInFlight.add(packKey);
+            try {
+              const seasonPacks = await indexerService.searchSeasonPack(ep.show_title, ep.season_number, profile, currentQuality, false, ep.show_tmdb_id);
+              if (seasonPacks && seasonPacks.length > 0) {
+                const bestPack = seasonPacks[0];
+                await downloadClientService.addTorrent(bestPack.link, 'tv');
+                // Mark all monitored missing episodes in this season as downloading
+                db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?), search_state = 'COMPLETED', retry_count = 0, last_success_at = datetime('now'), next_search_at = NULL WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing')")
+                  .run(bestPack.title, ep.show_id, ep.season_number);
+                eventBus.info('Season pack download started', { title: `${ep.show_title} S${String(ep.season_number).padStart(2, '0')}`, type: 'episode', release: bestPack.title });
+                seasonPackDownloaded = true;
+              }
+            } catch (spErr) {
+              console.warn(`[Automation] Season pack fallback search failed for ${epLabel}:`, spErr.message);
             }
-          } catch (spErr) {
-            console.warn(`[Automation] Season pack fallback search failed for ${epLabel}:`, spErr.message);
           }
 
           if (!seasonPackDownloaded) {

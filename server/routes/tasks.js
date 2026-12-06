@@ -23,6 +23,10 @@ router.get('/', (req, res) => {
 router.post('/:id/run', async (req, res) => {
   try {
     const taskId = req.params.id;
+    const exists = taskRegistry.getAllTasks().some((t) => t.id === taskId);
+    if (!exists) {
+      return res.status(404).json({ status: 'error', message: `Task "${taskId}" not found` });
+    }
     // We run it asynchronously and immediately respond
     Promise.resolve(taskRegistry.executeTask(taskId)).catch(err => {
       console.error(`[Tasks] Unhandled error during manual task run (${taskId}):`, err.message);
