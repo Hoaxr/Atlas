@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -40,6 +40,7 @@ import BookReaderModal from '../components/books/BookReaderModal';
 export default function BookDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -72,6 +73,41 @@ export default function BookDetails() {
     window.addEventListener('atlas:book-progress-updated', onProgressUpdated);
     return () => window.removeEventListener('atlas:book-progress-updated', onProgressUpdated);
   }, [id]);
+
+  useEffect(() => {
+    if (!book) return;
+    const action = searchParams.get('action');
+    if (!action) return;
+    if (action === 'read') {
+      const readable = (book.files || []).filter((f) => ['EPUB', 'PDF'].includes((f.format || '').toUpperCase()));
+      const target = (book.progress?.ebook?.file_id && readable.find((f) => f.id === book.progress.ebook.file_id)) || readable[0];
+      if (target) setReaderFile(target);
+      setSearchParams({}, { replace: true });
+    } else if (action === 'play') {
+      const audio = (book.files || []).filter((f) => f.media_kind === 'audiobook');
+      if (audio.length > 0) {
+        const progById = Object.fromEntries((book.progress?.files || []).map((p) => [p.file_id, p]));
+        const queue = audio.map((af) => ({
+          id: `book-file-${af.id}`,
+          book_file_id: af.id,
+          title: audio.length > 1 ? af.file_path?.split('/').pop() : book.title,
+          artist_name: book.author_name || 'Unknown Author',
+          album_title: book.title,
+          book_id: book.id,
+          author_id: book.author_id,
+          coverUrl: bookCoverUrl(book.id),
+          streamUrl: bookFileStreamUrl(af.id, false),
+          format: af.format,
+          duration: af.duration || 0,
+          startPosition: progById[af.id]?.position_seconds || 0,
+        }));
+        const resumeId = book.progress?.audiobook?.file_id;
+        const startIdx = resumeId ? Math.max(0, queue.findIndex((t) => t.book_file_id === resumeId)) : 0;
+        playTrack(queue[startIdx], queue);
+      }
+      setSearchParams({}, { replace: true });
+    }
+  }, [book, searchParams, setSearchParams, playTrack]);
 
   const handleToggleMonitor = async () => {
     if (!book) return;

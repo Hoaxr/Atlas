@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Search, AlertCircle, CheckCircle2, CheckSquare, Square, Headphones } from 'lucide-react';
+import { BookOpen, Search, AlertCircle, CheckCircle2, CheckSquare, Square, Headphones, Play } from 'lucide-react';
 import { bookCoverUrl } from '../../lib/posterUrl';
 import { getPosterCardScale } from '../../lib/posterSize';
 
@@ -150,21 +150,51 @@ export default function BookCard({
           </div>
         )}
 
-        {onManualSearch && (
+        {(hasEbook || hasAudiobook || (onManualSearch && !(hasEbook && hasAudiobook))) && (
           <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-30 pointer-events-none">
-            <div className="p-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl pointer-events-auto">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onManualSearch(book);
-                }}
-                style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
-                className="rounded-full bg-white/10 hover:bg-cyan-500 text-slate-100 hover:text-slate-950 flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95"
-                title="Search releases"
-              >
-                <Search style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
-              </button>
+            <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl pointer-events-auto">
+              {hasEbook && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/books/${book.id}?action=read`);
+                  }}
+                  style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
+                  className="rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shadow-md transition-all duration-150 hover:scale-105 active:scale-95"
+                  title={`Read ${book.title}`}
+                >
+                  <BookOpen style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
+                </button>
+              )}
+              {hasAudiobook && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate(`/books/${book.id}?action=play`);
+                  }}
+                  style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
+                  className="rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-md transition-all duration-150 hover:scale-105 active:scale-95"
+                  title={`Listen to ${book.title}`}
+                >
+                  <Play style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} className="fill-slate-950 ml-0.5" />
+                </button>
+              )}
+              {onManualSearch && !(hasEbook && hasAudiobook) && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onManualSearch(book);
+                  }}
+                  style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
+                  className="rounded-full bg-white/10 hover:bg-white/20 text-slate-100 hover:text-white flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95"
+                  title="Search releases"
+                >
+                  <Search style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
+                </button>
+              )}
             </div>
           </div>
         )}
