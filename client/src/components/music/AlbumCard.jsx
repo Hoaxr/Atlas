@@ -168,39 +168,42 @@ export default function AlbumCard({
           </div>
         )}
 
-        {/* Hover Overlay with Action Buttons */}
+        {/* Hover Overlay with Action Dock */}
         <div
-          style={{ gap: `${cardScale.dockGap}px` }}
-          className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center z-30"
+          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-30 pointer-events-none"
         >
-          {isDownloaded && (
-            <button
-              type="button"
-              onClick={handlePlayClick}
-              style={{ width: `${cardScale.dockBtnSize}px`, height: `${cardScale.dockBtnSize}px` }}
-              className={`rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-transform duration-200 hover:scale-110 active:scale-95 ${
-                isCurrentAlbumPlaying ? 'ring-4 ring-cyan-300/60' : ''
-              }`}
-              title={isCurrentAlbumPlaying ? 'Pause Album' : `Play ${album.title}`}
-            >
-              {isCurrentAlbumPlaying ? (
-                <Pause style={{ width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` }} className="fill-slate-950" />
-              ) : (
-                <Play style={{ width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` }} className="fill-slate-950 ml-0.5" />
+          {(isDownloaded || onManualSearch) && (
+            <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl pointer-events-auto">
+              {isDownloaded && (
+                <button
+                  type="button"
+                  onClick={handlePlayClick}
+                  style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
+                  className={`rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-md transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                    isCurrentAlbumPlaying ? 'ring-2 ring-cyan-300/70' : ''
+                  }`}
+                  title={isCurrentAlbumPlaying ? 'Pause Album' : `Play ${album.title}`}
+                >
+                  {isCurrentAlbumPlaying ? (
+                    <Pause style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} className="fill-slate-950" />
+                  ) : (
+                    <Play style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} className="fill-slate-950 ml-0.5" />
+                  )}
+                </button>
               )}
-            </button>
-          )}
 
-          {onManualSearch && (
-            <button
-              type="button"
-              onClick={handleSearchClick}
-              style={{ width: `${Math.max(24, Math.round(cardScale.dockBtnSize * 0.85))}px`, height: `${Math.max(24, Math.round(cardScale.dockBtnSize * 0.85))}px` }}
-              className="rounded-full bg-slate-900/90 hover:bg-white text-slate-200 hover:text-slate-950 border border-white/20 flex items-center justify-center shadow-lg transition-transform duration-200 hover:scale-110 active:scale-95"
-              title="Search releases for this album"
-            >
-              <Search style={{ width: `${Math.max(11, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(11, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
-            </button>
+              {onManualSearch && (
+                <button
+                  type="button"
+                  onClick={handleSearchClick}
+                  style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
+                  className="rounded-full bg-white/10 hover:bg-white/20 text-slate-100 hover:text-white flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95"
+                  title="Search releases for this album"
+                >
+                  <Search style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
+                </button>
+              )}
+            </div>
           )}
         </div>
 

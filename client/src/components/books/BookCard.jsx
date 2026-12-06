@@ -129,19 +129,21 @@ export default function BookCard({
         )}
 
         {onManualSearch && (
-          <div className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center z-30 pointer-events-none">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onManualSearch(book);
-              }}
-              style={{ width: `${cardScale.dockBtnSize}px`, height: `${cardScale.dockBtnSize}px` }}
-              className="rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center shadow-lg pointer-events-auto transition-transform hover:scale-110"
-              title="Search releases"
-            >
-              <Search style={{ width: `${cardScale.dockIconSize}px`, height: `${cardScale.dockIconSize}px` }} />
-            </button>
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-30 pointer-events-none">
+            <div className="p-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl pointer-events-auto">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onManualSearch(book);
+                }}
+                style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
+                className="rounded-full bg-white/10 hover:bg-cyan-500 text-slate-100 hover:text-slate-950 flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95"
+                title="Search releases"
+              >
+                <Search style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
+              </button>
+            </div>
           </div>
         )}
 
