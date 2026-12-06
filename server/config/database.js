@@ -1955,6 +1955,22 @@ const MIGRATIONS = [
         CREATE INDEX IF NOT EXISTS idx_book_progress_user_book ON book_progress(user_id, book_id);
       `);
     }
+  },
+  {
+    id: 65,
+    name: 'prune_non_downloaded_music_albums',
+    run: (db) => {
+      db.exec(`
+        DELETE FROM music_albums
+        WHERE status NOT IN ('downloaded', 'downloading', 'partial')
+          AND (folder_path IS NULL OR folder_path = '')
+          AND NOT EXISTS (
+            SELECT 1 FROM music_tracks mt
+            WHERE mt.album_id = music_albums.id
+              AND (mt.status = 'downloaded' OR (mt.file_path IS NOT NULL AND mt.file_path != ''))
+          );
+      `);
+    }
   }
 ];
 

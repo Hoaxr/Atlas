@@ -48,7 +48,7 @@ export default function Music() {
   const [loading, setLoading] = useState(() => !cachedMusic);
 
   // Filters
-  const [statusFilter, setStatusFilter] = useState('downloaded'); // all, downloaded, missing, monitored
+  const [statusFilter, setStatusFilter] = useState('all'); // all, downloaded, missing, monitored
   const [typeFilter, setTypeFilter] = useState('all'); // all, album, single_ep, compilation
   const [formatFilter, setFormatFilter] = useState('all'); // all, flac, mp3
   const [sortKey, setSortKey] = useState('added_desc');
@@ -414,7 +414,7 @@ export default function Music() {
           {/* Animated Sub-tabs */}
           <div className="relative flex items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
             {[
-              { key: 'albums', label: 'Albums', icon: Disc, count: albums.filter((a) => a.status === 'downloaded' || Number(a.downloaded_tracks) > 0).length },
+              { key: 'albums', label: 'Albums', icon: Disc, count: albums.length },
               { key: 'artists', label: 'Artists', icon: Mic2, count: artists.length },
               { key: 'tracks', label: 'Tracks', icon: FileAudio, count: tracks.length },
             ].map(({ key, label, icon: Icon, count }) => {
