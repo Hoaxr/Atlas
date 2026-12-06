@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
-import { Toaster, ToastBar, useToasterStore, toast } from 'react-hot-toast';
+import { Toaster, ToastBar, useToaster, useToasterStore, toast } from 'react-hot-toast';
 import { ThemeProvider } from './lib/ThemeContext';
 import { AudioPlayerProvider, useAudioPlayer } from './context/AudioPlayerContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
@@ -44,14 +44,19 @@ function PageFallback() {
  * (e.g. rapidly adding artists) don't stack into a wall of cards. Persistent
  * toasts (duration: Infinity, used by confirm dialogs) are never dismissed.
  */
-function ToastLimiter({ limit = 3 }) {
-  const { toasts } = useToasterStore();
+function ToastLimiter({ limit = 3, endPause }) {
+  const { toasts, pausedAt } = useToasterStore();
   useEffect(() => {
-    toasts
-      .filter((t) => t.visible && t.duration !== Infinity)
-      .filter((_, i) => i >= limit)
-      .forEach((t) => toast.dismiss(t.id));
-  }, [toasts, limit]);
+    const visibleTransient = toasts.filter((t) => t.visible && t.duration !== Infinity);
+    const overflow = visibleTransient.filter((_, i) => i >= limit);
+    overflow.forEach((t) => toast.dismiss(t.id));
+
+    // Clicking or dismissing a hovered toast removes its pointer-events before
+    // onMouseLeave can fire on <Toaster>, leaving react-hot-toast paused forever.
+    if (pausedAt && (visibleTransient.length === 0 || overflow.length > 0)) {
+      endPause();
+    }
+  }, [toasts, pausedAt, limit, endPause]);
   return null;
 }
 
@@ -69,8 +74,11 @@ function ScrollToTop() {
 
 function AppToaster() {
   const { currentTrack } = useAudioPlayer();
+  const { handlers } = useToaster();
 
   return (
+    <>
+    <ToastLimiter limit={3} endPause={handlers.endPause} />
     <Toaster
       position="bottom-right"
       gutter={10}
@@ -132,7 +140,10 @@ function AppToaster() {
     >
       {(t) => (
         <div
-          onClick={() => toast.dismiss(t.id)}
+          onClick={() => {
+            toast.dismiss(t.id);
+            handlers.endPause();
+          }}
           className="cursor-pointer transition-transform active:scale-95 select-none"
           title="Click to dismiss"
         >
@@ -140,6 +151,7 @@ function AppToaster() {
         </div>
       )}
     </Toaster>
+    </>
   );
 }
 
@@ -155,7 +167,6 @@ function App() {
         <ThemeProvider>
           <AudioPlayerProvider>
           <AppToaster />
-          <ToastLimiter limit={3} />
           <BrowserRouter>
             <ScrollToTop />
             <Routes>
