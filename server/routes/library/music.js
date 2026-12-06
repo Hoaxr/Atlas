@@ -306,6 +306,64 @@ router.get('/albums/:idOrMbid/cover', async (req, res) => {
   serveImage(res, filePath);
 });
 
+router.post('/albums/:id/refresh-cover', async (req, res, next) => {
+  try {
+    const album = db.prepare('SELECT * FROM music_albums WHERE id = ?').get(parseInt(req.params.id, 10));
+    if (!album) return res.status(404).json({ status: 'error', message: 'Album not found' });
+
+    const cacheKey = album.mbid || `album_${album.id}`;
+    const cachedPath = imageService.albumCoverPath(cacheKey);
+    if (fs.existsSync(cachedPath)) {
+      try { fs.unlinkSync(cachedPath); } catch { /* ignore */ }
+    }
+
+    if (album.folder_path && fs.existsSync(album.folder_path)) {
+      for (const name of ['cover.jpg', 'cover.jpeg', 'cover.png']) {
+        const p = path.join(album.folder_path, name);
+        if (fs.existsSync(p)) {
+          try { fs.unlinkSync(p); } catch { /* ignore */ }
+        }
+      }
+    }
+
+    let resolvedPath = null;
+    const localCover = imageService.findAlbumFolderCover(album.folder_path);
+    if (localCover) {
+      resolvedPath = localCover;
+    } else {
+      const tracks = db.prepare('SELECT file_path FROM music_tracks WHERE album_id = ? AND file_path IS NOT NULL LIMIT 5').all(album.id);
+      for (const trk of tracks) {
+        const extracted = await imageService.extractEmbeddedCover(trk.file_path, cachedPath);
+        if (extracted) {
+          resolvedPath = extracted;
+          break;
+        }
+      }
+      if (!resolvedPath) {
+        let coverUrl = album.mbid ? await musicMetadataService.getAlbumCoverUrl(album.mbid) : null;
+        if (!coverUrl) {
+          const artist = db.prepare('SELECT name FROM music_artists WHERE id = ?').get(album.artist_id);
+          if (artist?.name && album.title) {
+            coverUrl = await musicMetadataService.searchExternalAlbumCover(artist.name, album.title);
+          }
+        }
+        if (coverUrl) {
+          resolvedPath = await imageService.ensureAlbumCover(cacheKey, coverUrl);
+          db.prepare('UPDATE music_albums SET cover_path = ? WHERE id = ?').run(coverUrl, album.id);
+        }
+      }
+    }
+
+    if (album.folder_path && resolvedPath && fs.existsSync(resolvedPath)) {
+      imageService.saveCoverToAlbumFolder(album.folder_path, resolvedPath);
+    }
+
+    res.json({ status: 'success', data: { found: Boolean(resolvedPath && fs.existsSync(resolvedPath)) } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Stats ──────────────────────────────────────────────────────────────────────
 router.get('/stats', (req, res, next) => {
   try {

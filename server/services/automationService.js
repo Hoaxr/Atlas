@@ -31,6 +31,8 @@ const DEFAULT_SCHEDULES = {
   music_metadata_refresh: '30 3 * * *', // Daily at 3:30 AM
   music_new_release_check:'0 1 * * *',  // Daily at 1 AM
   music_library_scan:     '0 */6 * * *',// Every 6 hours — scan music root folders
+  book_search_cycle:      '15 * * * *', // Hourly — search for missing monitored books
+  book_library_scan:      '0 */6 * * *',// Every 6 hours — scan book root folders
 };
 
 const getSchedule = (taskId) => {
@@ -1118,6 +1120,54 @@ const runMusicLibraryScan = async () => {
   return await musicScannerService.scanMusicLibrary();
 };
 
+// ── Books: Search & Library Scan ──────────────────────────────────────────────
+
+const runBookSearchCycle = async () => {
+  const { getSetting } = require('../utils/settings');
+  const prowlarrUrl = getSetting('prowlarrUrl');
+  const prowlarrApiKey = getSetting('prowlarrApiKey');
+  if (!prowlarrUrl || !prowlarrApiKey) {
+    return { skipped: true, message: 'Skipped: Prowlarr not configured' };
+  }
+
+  const missingBooks = db.prepare(`
+    SELECT b.*, a.name as author_name
+    FROM books b
+    JOIN book_authors a ON a.id = b.author_id
+    WHERE b.monitored = 1
+      AND b.status = 'missing'
+    ORDER BY b.added_at DESC
+    LIMIT 10
+  `).all();
+
+  if (missingBooks.length === 0) return 'skipped';
+
+  let grabbed = 0;
+  for (const book of missingBooks) {
+    try {
+      const results = await indexerService.searchBooks(book.author_name, book.title, book.book_type || 'ebook', false);
+      if (results && results.length > 0) {
+        const best = results[0];
+        if (best?.link) {
+          await downloadClientService.addTorrent(best.link, 'books');
+          db.prepare("UPDATE books SET status = 'downloading', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(book.id);
+          require('./bookLibraryService').recomputeAuthorStatus(book.author_id);
+          eventBus.info('Book download started', { title: book.title, author: book.author_name, release: best.title });
+          grabbed++;
+        }
+      }
+    } catch (err) {
+      console.warn(`[BookSearch] Search failed for "${book.title}":`, err.message);
+    }
+  }
+  return `Book search complete: ${grabbed} release(s) grabbed from ${missingBooks.length} missing book(s)`;
+};
+
+const runBookLibraryScan = async () => {
+  console.log('[Automation] Running book library scan...');
+  return await require('./bookImportService').scanBookLibrary();
+};
+
 const init = () => {
   const tasks = [
     { id: 'search_cycle',           name: 'Missing Movies & Shows Search',  desc: 'Searches for missing monitored movies and episodes and sends them to the download client.', fn: runSearchCycle },
@@ -1132,6 +1182,8 @@ const init = () => {
     { id: 'music_metadata_refresh', name: 'Music Metadata Refresh',         desc: 'Refreshes artist and album metadata from MusicBrainz.',                                     fn: runMusicMetadataRefresh },
     { id: 'music_new_release_check',name: 'Music New Release Check',        desc: 'Checks for new album releases from monitored artists.',                                      fn: runMusicNewReleaseCheck },
     { id: 'music_library_scan',     name: 'Music Library Scan',             desc: 'Scans configured music library folders, imports new audio tracks, and updates tags.',       fn: runMusicLibraryScan },
+    { id: 'book_search_cycle',      name: 'Book Search Cycle',              desc: 'Searches for missing monitored eBooks and audiobooks and sends them to the download client.', fn: runBookSearchCycle },
+    { id: 'book_library_scan',      name: 'Book Library Scan',              desc: 'Scans configured book library folders and imports pre-existing eBooks and audiobooks.',      fn: runBookLibraryScan },
   ];
 
   for (const task of tasks) {

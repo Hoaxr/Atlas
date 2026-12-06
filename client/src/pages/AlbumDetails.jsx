@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft, Disc, Search, Play, Trash2, Bookmark, BookmarkMinus,
   CheckCircle2, AlertCircle, Calendar, FileAudio,
-  Folder, Loader2
+  Folder, Loader2, RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -20,6 +20,8 @@ export default function AlbumDetails() {
   const [album, setAlbum] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
+  const [refreshingCover, setRefreshingCover] = useState(false);
+  const [coverBust, setCoverBust] = useState(0);
   const [fullTracklist, setFullTracklist] = useState(null);
   const { playTrack, playAlbum, currentTrack, isPlaying, togglePlay } = useAudioPlayer();
 
@@ -145,7 +147,8 @@ export default function AlbumDetails() {
     );
   }
 
-  const coverUrl = album.cover_url || albumCoverUrl(album);
+  const baseCoverUrl = album.cover_url || albumCoverUrl(album);
+  const coverUrl = baseCoverUrl && coverBust ? `${baseCoverUrl}${baseCoverUrl.includes('?') ? '&' : '?'}v=${coverBust}` : baseCoverUrl;
   const source = fullTracklist || album.tracks || [];
   const totalTracks = source.length || album.expected_track_count || album.track_count || 0;
   const downloadedTracks = source.filter((t) => !t.missing && (t.status === 'downloaded' || t.file_path)).length;
@@ -214,6 +217,27 @@ export default function AlbumDetails() {
           >
             <Search className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Interactive Search</span>
+          </button>
+
+          <button
+            onClick={async () => {
+              if (refreshingCover) return;
+              setRefreshingCover(true);
+              try {
+                await api.post(`/library/music/albums/${album.id}/refresh-cover`);
+                setCoverBust(Date.now());
+                toast.success('Album artwork refreshed');
+              } catch {
+                toast.error('Failed to refresh artwork');
+              } finally {
+                setRefreshingCover(false);
+              }
+            }}
+            disabled={refreshingCover}
+            className="p-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/5 transition-colors disabled:opacity-50"
+            title="Refresh Artwork"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshingCover ? 'animate-spin text-cyan-400' : ''}`} />
           </button>
 
           <button

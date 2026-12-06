@@ -156,14 +156,32 @@ const getAuthorById = (id, userId = 0) => {
     SELECT
       b.*,
       a.name as author_name,
-      (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
-      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
-      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'ebook') as has_ebook,
-      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'audiobook') as has_audiobook,
-      (SELECT GROUP_CONCAT(DISTINCT bf.format) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_formats,
-      (SELECT COALESCE(MAX(bp.progress_percent), 0) FROM book_progress bp WHERE bp.book_id = b.id AND bp.user_id = ?) as progress_percent
+      COALESCE(bf_agg.file_count, 0) as file_count,
+      COALESCE(bf_agg.total_size, 0) as total_size,
+      COALESCE(bf_agg.has_ebook, 0) as has_ebook,
+      COALESCE(bf_agg.has_audiobook, 0) as has_audiobook,
+      bf_agg.file_formats,
+      COALESCE(bp_agg.progress_percent, 0) as progress_percent
     FROM books b
     JOIN book_authors a ON a.id = b.author_id
+    LEFT JOIN (
+      SELECT
+        book_id,
+        COUNT(*) as file_count,
+        COALESCE(SUM(file_size), 0) as total_size,
+        MAX(CASE WHEN media_kind = 'ebook' THEN 1 ELSE 0 END) as has_ebook,
+        MAX(CASE WHEN media_kind = 'audiobook' THEN 1 ELSE 0 END) as has_audiobook,
+        GROUP_CONCAT(DISTINCT format) as file_formats
+      FROM book_files
+      WHERE status = 'downloaded'
+      GROUP BY book_id
+    ) bf_agg ON bf_agg.book_id = b.id
+    LEFT JOIN (
+      SELECT book_id, MAX(progress_percent) as progress_percent
+      FROM book_progress
+      WHERE user_id = ?
+      GROUP BY book_id
+    ) bp_agg ON bp_agg.book_id = b.id
     WHERE b.author_id = ?
     ORDER BY b.release_year DESC, b.title ASC
   `).all(uid, id);
@@ -286,15 +304,34 @@ const getBooks = (userId = 0) => {
       b.*,
       a.name as author_name,
       a.olid as author_olid,
-      (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
-      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
-      (SELECT bf.media_kind FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' LIMIT 1) as downloaded_kind,
-      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'ebook') as has_ebook,
-      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'audiobook') as has_audiobook,
-      (SELECT GROUP_CONCAT(DISTINCT bf.format) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_formats,
-      (SELECT COALESCE(MAX(bp.progress_percent), 0) FROM book_progress bp WHERE bp.book_id = b.id AND bp.user_id = ?) as progress_percent
+      COALESCE(bf_agg.file_count, 0) as file_count,
+      COALESCE(bf_agg.total_size, 0) as total_size,
+      bf_agg.downloaded_kind,
+      COALESCE(bf_agg.has_ebook, 0) as has_ebook,
+      COALESCE(bf_agg.has_audiobook, 0) as has_audiobook,
+      bf_agg.file_formats,
+      COALESCE(bp_agg.progress_percent, 0) as progress_percent
     FROM books b
     JOIN book_authors a ON a.id = b.author_id
+    LEFT JOIN (
+      SELECT
+        book_id,
+        COUNT(*) as file_count,
+        COALESCE(SUM(file_size), 0) as total_size,
+        MIN(media_kind) as downloaded_kind,
+        MAX(CASE WHEN media_kind = 'ebook' THEN 1 ELSE 0 END) as has_ebook,
+        MAX(CASE WHEN media_kind = 'audiobook' THEN 1 ELSE 0 END) as has_audiobook,
+        GROUP_CONCAT(DISTINCT format) as file_formats
+      FROM book_files
+      WHERE status = 'downloaded'
+      GROUP BY book_id
+    ) bf_agg ON bf_agg.book_id = b.id
+    LEFT JOIN (
+      SELECT book_id, MAX(progress_percent) as progress_percent
+      FROM book_progress
+      WHERE user_id = ?
+      GROUP BY book_id
+    ) bp_agg ON bp_agg.book_id = b.id
     ORDER BY b.added_at DESC
   `).all(uid);
 };

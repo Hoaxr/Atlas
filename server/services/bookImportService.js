@@ -142,6 +142,138 @@ const importBookDownload = async (bookId, sourcePath) => {
   return { importedCount: imported.length, destDir };
 };
 
+const parseTitleAndYear = (rawName) => {
+  const cleaned = String(rawName || '').trim();
+  const yrMatch = cleaned.match(/^(.*?)\s*\((\d{4})\)\s*$/);
+  if (yrMatch && yrMatch[1].trim()) {
+    return { title: yrMatch[1].trim(), releaseYear: parseInt(yrMatch[2], 10) };
+  }
+  return { title: cleaned || 'Untitled Book', releaseYear: null };
+};
+
+/**
+ * Recursively scan configured Books library roots, importing pre-existing eBooks/audiobooks
+ * and pruning database records for files that were deleted from disk.
+ */
+const scanBookLibrary = async () => {
+  const roots = bookLibraryService.getBookRoots().filter((r) => r && fs.existsSync(r));
+  if (roots.length === 0) {
+    return { scannedFiles: 0, addedBooks: 0, addedFiles: 0, removedFiles: 0, skipped: true, message: 'No accessible book library paths configured' };
+  }
+
+  const existingFiles = db.prepare('SELECT id, book_id, author_id, file_path FROM book_files').all();
+  const knownPaths = new Set(existingFiles.map((f) => path.resolve(f.file_path)));
+
+  let scannedFiles = 0;
+  let addedBooks = 0;
+  let addedFiles = 0;
+  let removedFiles = 0;
+  const affectedBookIds = new Set();
+  const affectedAuthorIds = new Set();
+
+  for (const root of roots) {
+    const absRoot = path.resolve(root);
+    const files = collectBookFiles(absRoot);
+    scannedFiles += files.length;
+
+    for (const filePath of files) {
+      const resolved = path.resolve(filePath);
+      if (knownPaths.has(resolved)) continue;
+
+      const rel = path.relative(absRoot, resolved);
+      const parts = rel.split(path.sep).filter(Boolean);
+      const ext = path.extname(resolved).toLowerCase();
+      const mediaKind = classifyBookFile(resolved);
+      if (!mediaKind) continue;
+
+      let authorName = 'Unknown Author';
+      let rawBookTitle = path.basename(resolved, ext);
+      let bookFolderPath = path.dirname(resolved);
+      let authorFolderPath = absRoot;
+
+      if (parts.length >= 3) {
+        authorName = parts[0];
+        rawBookTitle = parts[1];
+        authorFolderPath = path.join(absRoot, parts[0]);
+        bookFolderPath = path.join(absRoot, parts[0], parts[1]);
+      } else if (parts.length === 2) {
+        authorName = parts[0];
+        rawBookTitle = path.basename(parts[1], ext);
+        authorFolderPath = path.join(absRoot, parts[0]);
+        bookFolderPath = path.join(absRoot, parts[0]);
+      }
+
+      const { title, releaseYear } = parseTitleAndYear(rawBookTitle);
+
+      let author = db.prepare('SELECT * FROM book_authors WHERE name = ? COLLATE NOCASE').get(authorName);
+      if (!author) {
+        const aInfo = db.prepare(`
+          INSERT INTO book_authors (name, folder_path, monitored, status)
+          VALUES (?, ?, 1, 'monitored')
+        `).run(authorName, authorFolderPath);
+        author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(aInfo.lastInsertRowid);
+      }
+
+      let book = db.prepare('SELECT * FROM books WHERE author_id = ? AND title = ? COLLATE NOCASE').get(author.id, title);
+      if (!book) {
+        const bInfo = db.prepare(`
+          INSERT INTO books (author_id, title, release_year, book_type, folder_path, monitored, status)
+          VALUES (?, ?, ?, ?, ?, 1, 'downloaded')
+        `).run(author.id, title, releaseYear, mediaKind, bookFolderPath);
+        book = db.prepare('SELECT * FROM books WHERE id = ?').get(bInfo.lastInsertRowid);
+        addedBooks++;
+      } else if (!book.folder_path) {
+        db.prepare('UPDATE books SET folder_path = ? WHERE id = ?').run(bookFolderPath, book.id);
+      }
+
+      const stat = fs.statSync(resolved);
+      const audioMeta = mediaKind === 'audiobook' ? await probeAudioFile(resolved) : { duration: null, bitrate: null };
+      const nextPart = (db.prepare('SELECT COALESCE(MAX(part_number), 0) as m FROM book_files WHERE book_id = ?').get(book.id)?.m || 0) + 1;
+
+      db.prepare(`
+        INSERT INTO book_files (book_id, author_id, file_path, file_size, format, media_kind, part_number, duration, bitrate, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'downloaded')
+      `).run(book.id, author.id, resolved, stat.size, ext.slice(1).toUpperCase(), mediaKind, nextPart, audioMeta.duration, audioMeta.bitrate);
+
+      knownPaths.add(resolved);
+      addedFiles++;
+      affectedBookIds.add(book.id);
+      affectedAuthorIds.add(author.id);
+    }
+  }
+
+  // Prune missing files inside accessible roots
+  const normRoots = roots.map((r) => path.resolve(r) + path.sep);
+  for (const row of existingFiles) {
+    const resolved = path.resolve(row.file_path || '');
+    if (normRoots.some((nr) => resolved.startsWith(nr)) && !fs.existsSync(resolved)) {
+      db.prepare('DELETE FROM book_files WHERE id = ?').run(row.id);
+      removedFiles++;
+      affectedBookIds.add(row.book_id);
+      affectedAuthorIds.add(row.author_id);
+    }
+  }
+
+  for (const bookId of affectedBookIds) {
+    bookLibraryService.recomputeBookStatus(bookId);
+  }
+  for (const authorId of affectedAuthorIds) {
+    bookLibraryService.recomputeAuthorStatus(authorId);
+  }
+
+  if (addedFiles > 0 || removedFiles > 0) {
+    eventBus.emit('event', { type: 'BOOK_LIBRARY_SCANNED', addedBooks, addedFiles, removedFiles });
+  }
+
+  return {
+    scannedFiles,
+    addedBooks,
+    addedFiles,
+    removedFiles,
+    message: `Book scan complete: ${scannedFiles} file(s) scanned, ${addedFiles} added, ${removedFiles} removed`,
+  };
+};
+
 module.exports = {
   EBOOK_EXTS,
   AUDIOBOOK_EXTS,
@@ -149,4 +281,5 @@ module.exports = {
   isBookFile,
   collectBookFiles,
   importBookDownload,
+  scanBookLibrary,
 };

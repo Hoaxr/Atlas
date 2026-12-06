@@ -179,6 +179,15 @@ router.delete('/files/:id', (req, res, next) => {
   }
 });
 
+router.post('/scan', async (req, res, next) => {
+  try {
+    const result = await bookImportService.scanBookLibrary();
+    res.json({ status: 'success', data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Bulk Actions ─────────────────────────────────────────────────────────────
 
 router.post('/bulk', (req, res, next) => {
