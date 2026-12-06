@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink } from 'lucide-react';
+import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { formatSize } from '../lib/format';
@@ -130,6 +130,25 @@ export default function BookDetails() {
       navigate('/books');
     } catch {
       toast.error('Failed to remove book');
+    }
+  };
+
+  const handleResetProgress = async (mediaKind = null) => {
+    if (!book) return;
+    try {
+      const url = mediaKind
+        ? `/library/books/${book.id}/progress?mediaKind=${encodeURIComponent(mediaKind)}`
+        : `/library/books/${book.id}/progress`;
+      const res = await api.delete(url);
+      if (res.data?.data) {
+        setBook((prev) => (prev ? { ...prev, progress: res.data.data } : prev));
+        window.dispatchEvent(new CustomEvent('atlas:book-progress-updated', {
+          detail: { bookId: book.id, progress: res.data.data },
+        }));
+      }
+      toast.success(mediaKind === 'audiobook' ? 'Listening progress reset' : 'Reading progress reset');
+    } catch {
+      toast.error('Failed to reset progress');
     }
   };
 
@@ -409,7 +428,18 @@ export default function BookDetails() {
                             </span>
                           )}
                         </span>
-                        <span className="font-bold text-slate-200 tabular-nums">{ebookPct}%</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-200 tabular-nums">{ebookPct}%</span>
+                          <button
+                            type="button"
+                            onClick={() => handleResetProgress('ebook')}
+                            title="Reset reading progress"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset</span>
+                          </button>
+                        </div>
                       </div>
                       <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
                         <div
@@ -438,7 +468,18 @@ export default function BookDetails() {
                             </span>
                           )}
                         </span>
-                        <span className="font-bold text-slate-200 tabular-nums">{audioPct}%</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-slate-200 tabular-nums">{audioPct}%</span>
+                          <button
+                            type="button"
+                            onClick={() => handleResetProgress('audiobook')}
+                            title="Reset listening progress"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset</span>
+                          </button>
+                        </div>
                       </div>
                       <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
                         <div
@@ -493,106 +534,106 @@ export default function BookDetails() {
           <div className="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
             <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider">Files ({(book.files || []).length})</h2>
           </div>
-        {(book.files || []).length === 0 ? (
-          <p className="text-sm text-slate-500 p-6 text-center">No files imported yet. Use Search Releases to grab an eBook or audiobook.</p>
-        ) : (
-          <div className="divide-y divide-white/5">
-            {book.files.map((f) => {
-              const fileProg = progressByFileId[f.id];
-              const filePct = Math.round(fileProg?.progress_percent || 0);
-              const hasFileStarted = filePct > 0 || (fileProg?.position_seconds || 0) > 0;
-              return (
-                <div key={f.id} className="px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-slate-800/40">
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {f.media_kind === 'audiobook' ? <Headphones className="w-4 h-4 text-cyan-400 shrink-0" /> : <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />}
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-slate-200 truncate">{f.file_path?.split('/').pop()}</p>
-                      <p className="text-xs text-slate-400">
-                        {f.format} · {formatSize(f.file_size)}
-                        {f.bitrate ? ` · ${f.bitrate} kbps` : ''}
+          {(book.files || []).length === 0 ? (
+            <p className="text-sm text-slate-500 p-6 text-center">No files imported yet. Use Search Releases to grab an eBook or audiobook.</p>
+          ) : (
+            <div className="divide-y divide-white/5">
+              {book.files.map((f) => {
+                const fileProg = progressByFileId[f.id];
+                const filePct = Math.round(fileProg?.progress_percent || 0);
+                const hasFileStarted = filePct > 0 || (fileProg?.position_seconds || 0) > 0;
+                return (
+                  <div key={f.id} className="px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-slate-800/40">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      {f.media_kind === 'audiobook' ? <Headphones className="w-4 h-4 text-cyan-400 shrink-0" /> : <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-slate-200 truncate">{f.file_path?.split('/').pop()}</p>
+                        <p className="text-xs text-slate-400">
+                          {f.format} · {formatSize(f.file_size)}
+                          {f.bitrate ? ` · ${f.bitrate} kbps` : ''}
+                          {hasFileStarted && (
+                            <span className="text-cyan-400 font-semibold">
+                              {' · '}
+                              {filePct}%
+                              {f.media_kind === 'audiobook' && fileProg?.position_seconds > 0
+                                ? ` (${formatAudioTime(fileProg.position_seconds)})`
+                                : f.media_kind === 'ebook' && fileProg?.total_chapters > 0
+                                  ? ` (Ch. ${fileProg.chapter_index + 1}/${fileProg.total_chapters})`
+                                  : ''}
+                            </span>
+                          )}
+                        </p>
                         {hasFileStarted && (
-                          <span className="text-cyan-400 font-semibold">
-                            {' · '}
-                            {filePct}%
-                            {f.media_kind === 'audiobook' && fileProg?.position_seconds > 0
-                              ? ` (${formatAudioTime(fileProg.position_seconds)})`
-                              : f.media_kind === 'ebook' && fileProg?.total_chapters > 0
-                                ? ` (Ch. ${fileProg.chapter_index + 1}/${fileProg.total_chapters})`
-                                : ''}
-                          </span>
+                          <div className="w-full max-w-xs h-1 rounded-full bg-slate-800 overflow-hidden mt-1.5">
+                            <div
+                              className={`h-full rounded-full ${f.media_kind === 'audiobook' ? 'bg-indigo-400' : 'bg-emerald-400'}`}
+                              style={{ width: `${Math.min(100, Math.max(filePct, fileProg?.progress_percent || 0, 1))}%` }}
+                            />
+                          </div>
                         )}
-                      </p>
-                      {hasFileStarted && (
-                        <div className="w-full max-w-xs h-1 rounded-full bg-slate-800 overflow-hidden mt-1.5">
-                          <div
-                            className={`h-full rounded-full ${f.media_kind === 'audiobook' ? 'bg-indigo-400' : 'bg-emerald-400'}`}
-                            style={{ width: `${Math.min(100, Math.max(filePct, fileProg?.progress_percent || 0, 1))}%` }}
-                          />
-                        </div>
-                      )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 justify-end">
-                    {['EPUB', 'PDF'].includes((f.format || '').toUpperCase()) && (
-                      <button
-                        type="button"
-                        onClick={() => setReaderFile(f)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-semibold"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" /> {filePct > 0 ? 'Continue' : 'Read'}
-                      </button>
-                    )}
-                    {f.media_kind === 'audiobook' && (() => {
-                      const isThisPlaying = currentTrack?.id === `book-file-${f.id}`;
-                      return (
+                    <div className="flex items-center gap-2 shrink-0 justify-end">
+                      {['EPUB', 'PDF'].includes((f.format || '').toUpperCase()) && (
                         <button
                           type="button"
-                          onClick={() => {
-                            if (isThisPlaying) {
-                              togglePlay();
-                              return;
-                            }
-                            startAudiobook(f.id);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-semibold"
+                          onClick={() => setReaderFile(f)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-semibold"
                         >
-                          {isThisPlaying && isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                          {isThisPlaying && isPlaying ? 'Pause' : hasFileStarted ? 'Continue' : 'Play'}
+                          <BookOpen className="w-3.5 h-3.5" /> {filePct > 0 ? 'Continue' : 'Read'}
                         </button>
-                      );
-                    })()}
-                    <a
-                      href={bookFileStreamUrl(f.id, true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold shrink-0"
-                    >
-                      <Download className="w-3.5 h-3.5" /> Download
-                    </a>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const fileName = f.file_path?.split('/').pop() || 'this file';
-                        if (!window.confirm(`Delete "${fileName}" from disk and library?`)) return;
-                        try {
-                          const res = await api.delete(`/library/books/files/${f.id}`);
-                          if (res.data?.status === 'success') {
-                            setBook(res.data.data);
-                            toast.success('File deleted');
+                      )}
+                      {f.media_kind === 'audiobook' && (() => {
+                        const isThisPlaying = currentTrack?.id === `book-file-${f.id}`;
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isThisPlaying) {
+                                togglePlay();
+                                return;
+                              }
+                              startAudiobook(f.id);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-semibold"
+                          >
+                            {isThisPlaying && isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                            {isThisPlaying && isPlaying ? 'Pause' : hasFileStarted ? 'Continue' : 'Play'}
+                          </button>
+                        );
+                      })()}
+                      <a
+                        href={bookFileStreamUrl(f.id, true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Download
+                      </a>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const fileName = f.file_path?.split('/').pop() || 'this file';
+                          if (!window.confirm(`Delete "${fileName}" from disk and library?`)) return;
+                          try {
+                            const res = await api.delete(`/library/books/files/${f.id}`);
+                            if (res.data?.status === 'success') {
+                              setBook(res.data.data);
+                              toast.success('File deleted');
+                            }
+                          } catch {
+                            toast.error('Failed to delete file');
                           }
-                        } catch {
-                          toast.error('Failed to delete file');
-                        }
-                      }}
-                      className="inline-flex items-center justify-center p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors shrink-0"
-                      title="Delete file"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                        }}
+                        className="inline-flex items-center justify-center p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors shrink-0"
+                        title="Delete file"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
         </div>
       </motion.div>
 

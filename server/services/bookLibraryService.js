@@ -297,6 +297,19 @@ const upsertBookProgress = (bookId, userId = 0, payload = {}) => {
   return getBookProgress(bookId, uid);
 };
 
+const resetBookProgress = (bookId, userId = 0, mediaKind = null) => {
+  const uid = Number(userId) || 0;
+  const id = Number(bookId);
+  if (mediaKind === 'ebook' || mediaKind === 'audiobook') {
+    db.prepare('DELETE FROM book_progress WHERE book_id = ? AND user_id = ? AND media_kind = ?')
+      .run(id, uid, mediaKind);
+  } else {
+    db.prepare('DELETE FROM book_progress WHERE book_id = ? AND user_id = ?')
+      .run(id, uid);
+  }
+  return getBookProgress(id, uid);
+};
+
 const getBooks = (userId = 0) => {
   const uid = Number(userId) || 0;
   return db.prepare(`
@@ -555,6 +568,7 @@ module.exports = {
   getBookById,
   getBookProgress,
   upsertBookProgress,
+  resetBookProgress,
   getFiles,
   addAuthor,
   addBook,

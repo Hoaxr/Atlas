@@ -584,8 +584,8 @@ const libraryAdminWrapper = (req, res, next) => {
     return requireAdmin(req, res, next);
   }
 
-  // Authenticated users can save their own per-user book reading/audiobook progress
-  if (req.method === 'PUT' && /^\/books\/\d+\/progress$/.test(req.path)) {
+  // Authenticated users can save or reset their own per-user book reading/audiobook progress
+  if ((req.method === 'PUT' || req.method === 'DELETE') && /^\/books\/\d+\/progress$/.test(req.path)) {
     return next();
   }
 

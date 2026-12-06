@@ -268,6 +268,16 @@ router.put('/:id/progress', (req, res, next) => {
   }
 });
 
+router.delete('/:id/progress', (req, res, next) => {
+  try {
+    const mediaKind = req.query.mediaKind || req.body?.media_kind || null;
+    const progress = bookLibraryService.resetBookProgress(Number(req.params.id), req.user?.id || 0, mediaKind);
+    res.json({ status: 'success', data: progress });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.put('/:id', (req, res, next) => {
   try {
     const book = db.prepare('SELECT * FROM books WHERE id = ?').get(req.params.id);
