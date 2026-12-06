@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import JSZip from 'jszip';
 import {
-  X, ChevronLeft, ChevronRight, BookOpen, List, Loader2,
+  X, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, BookOpen, List, Loader2,
   Minus, Plus, Download, AlertCircle
 } from 'lucide-react';
 import api from '../../lib/api';
@@ -66,6 +66,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
   const [scrollPercent, setScrollPercent] = useState(0);
   const [chapterHtml, setChapterHtml] = useState('');
   const [tocOpen, setTocOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('atlas_reader_theme') || 'dark');
   const [fontSize, setFontSize] = useState(() => Number(localStorage.getItem('atlas_reader_font_size')) || 17);
 
@@ -318,32 +319,118 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
   return createPortal(
     <div className="fixed inset-0 z-50 flex flex-col bg-[#080f1a]/95 backdrop-blur-md">
       {/* Top Toolbar */}
-      <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-[#1c2d46] bg-[#0d1829] shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <BookOpen className="w-5 h-5 text-cyan-400 shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold text-slate-100 truncate">{book?.title || 'Book Reader'}</h2>
-            <p className="text-xs text-slate-400 truncate">
-              {book?.author_name ? `${book.author_name} · ` : ''}{file.format}
-            </p>
-          </div>
-        </div>
+      {!chromeHidden && (
+        <div className="border-b border-[#1c2d46] bg-[#0d1829] shrink-0">
+          <div className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <BookOpen className="w-5 h-5 text-cyan-400 shrink-0" />
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-bold text-slate-100 truncate">{book?.title || 'Book Reader'}</h2>
+                <p className="text-xs text-slate-400 truncate">
+                  {book?.author_name ? `${book.author_name} · ` : ''}{file.format}
+                </p>
+              </div>
+            </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {!isPdf && chapters.length > 0 && (
-            <>
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {!isPdf && chapters.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setTocOpen((v) => !v)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${tocOpen
+                      ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                      : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:text-white'
+                      }`}
+                    title="Table of Contents"
+                  >
+                    <List className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Chapters</span>
+                  </button>
+
+                  <div className="hidden md:flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setFontSize((s) => Math.max(13, s - 1))}
+                      className="p-1.5 text-slate-300 hover:text-white"
+                      title="Decrease font size"
+                    >
+                      <Minus className="w-3.5 h-3.5" />
+                    </button>
+                    <span className="px-2 text-xs font-mono text-slate-300">{fontSize}px</span>
+                    <button
+                      type="button"
+                      onClick={() => setFontSize((s) => Math.min(26, s + 1))}
+                      className="p-1.5 text-slate-300 hover:text-white"
+                      title="Increase font size"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="hidden md:flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
+                    {Object.entries(THEMES).map(([key, t]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setTheme(key)}
+                        className={`px-2 py-1 rounded text-xs font-semibold transition-colors ${theme === key ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400 hover:text-slate-200'
+                          }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+
               <button
                 type="button"
-                onClick={() => setTocOpen((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${tocOpen
-                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
-                  : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:text-white'
-                  }`}
-                title="Table of Contents"
+                onClick={() => {
+                  setTocOpen(false);
+                  setChromeHidden(true);
+                }}
+                className="p-2 rounded-lg bg-[#101e31] hover:bg-[#162740] border border-[#1c2d46] text-slate-300 hover:text-white transition-colors"
+                title="Minimize toolbars"
+                aria-label="Minimize toolbars"
               >
-                <List className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Chapters</span>
+                <ChevronUp className="w-4 h-4" />
               </button>
+
+              <a
+                href={bookFileStreamUrl(file.id, true)}
+                className="p-2 rounded-lg bg-[#101e31] hover:bg-[#162740] border border-[#1c2d46] text-slate-300 hover:text-white transition-colors"
+                title="Download file"
+              >
+                <Download className="w-4 h-4" />
+              </a>
+
+              <button
+                type="button"
+                onClick={handleClose}
+                className="p-2 rounded-lg bg-[#101e31] hover:bg-[#162740] border border-[#1c2d46] text-slate-300 hover:text-white transition-colors"
+                title="Close reader (Esc)"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {!isPdf && chapters.length > 0 && (
+            <div className="flex md:hidden items-center justify-between gap-2 px-3 pb-2.5 pt-0.5">
+              <div className="flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
+                {Object.entries(THEMES).map(([key, t]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTheme(key)}
+                    className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${theme === key ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
 
               <div className="flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
                 <button
@@ -354,7 +441,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="hidden sm:inline px-2 text-xs font-mono text-slate-300">{fontSize}px</span>
+                <span className="px-2 text-xs font-mono text-slate-300">{fontSize}px</span>
                 <button
                   type="button"
                   onClick={() => setFontSize((s) => Math.min(26, s + 1))}
@@ -364,44 +451,24 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
                   <Plus className="w-3.5 h-3.5" />
                 </button>
               </div>
-
-              <div className="hidden md:flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
-                {Object.entries(THEMES).map(([key, t]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setTheme(key)}
-                    className={`px-2 py-1 rounded text-xs font-semibold transition-colors ${theme === key ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </>
+            </div>
           )}
-
-          <a
-            href={bookFileStreamUrl(file.id, true)}
-            className="p-2 rounded-lg bg-[#101e31] hover:bg-[#162740] border border-[#1c2d46] text-slate-300 hover:text-white transition-colors"
-            title="Download file"
-          >
-            <Download className="w-4 h-4" />
-          </a>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            className="p-2 rounded-lg bg-[#101e31] hover:bg-[#162740] border border-[#1c2d46] text-slate-300 hover:text-white transition-colors"
-            title="Close reader (Esc)"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
-      </div>
+      )}
 
       {/* Main Content */}
       <div className="relative flex-1 flex min-h-0 overflow-hidden">
+        {chromeHidden && (
+          <button
+            type="button"
+            onClick={() => setChromeHidden(false)}
+            className="fixed top-3 left-3 z-30 w-9 h-9 rounded-full bg-[#0d1829]/85 backdrop-blur-md border border-[#1c2d46] text-cyan-400 hover:text-white shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+            title="Show reader controls"
+            aria-label="Show reader controls"
+          >
+            <ChevronDown className="w-5 h-5" />
+          </button>
+        )}
         {!isPdf && tocOpen && chapters.length > 0 && (
           <div className="absolute inset-y-0 left-0 z-20 sm:static w-72 max-w-[85vw] border-r border-[#1c2d46] bg-[#0d1829] overflow-y-auto p-3 space-y-1 shrink-0 shadow-2xl sm:shadow-none">
             <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -471,7 +538,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
       </div>
 
       {/* Bottom Chapter Navigation for EPUB */}
-      {!isPdf && chapters.length > 0 && (
+      {!chromeHidden && !isPdf && chapters.length > 0 && (
         <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 border-t border-[#1c2d46] bg-[#0d1829] shrink-0">
           <button
             type="button"
