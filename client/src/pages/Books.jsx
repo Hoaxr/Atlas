@@ -11,7 +11,7 @@ import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { cachedBooks, setCachedBooks } from '../lib/libraryCache';
 import { formatSize } from '../lib/format';
-import { bookCoverUrl, bookAuthorImageUrl, bookFileStreamUrl } from '../lib/posterUrl';
+import { bookAuthorImageUrl, bookFileStreamUrl } from '../lib/posterUrl';
 import { useGlobalPosterSize, getPosterCardScale } from '../lib/posterSize';
 import useWebSocket from '../lib/useWebSocket';
 import AddBookModal from '../components/books/AddBookModal';
@@ -523,66 +523,170 @@ export default function Books() {
                   />
                 </div>
               ) : (
-                <div className="bg-slate-900/50 border border-white/10 rounded-xl overflow-hidden shadow-xl">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                          {selectMode && <th className="py-3 px-2.5 sm:px-3 w-8"></th>}
-                          <th className="py-3 px-2.5 sm:px-4 font-medium w-12">Cover</th>
-                          <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
-                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Author</th>
-                          <th className="hidden md:table-cell py-3 px-4 font-medium">Year</th>
-                          <th className="hidden md:table-cell py-3 px-4 font-medium">Type</th>
-                          <th className="py-3 px-2.5 sm:px-4 font-medium">Status</th>
-                          <th className="py-3 px-2.5 sm:px-4 font-medium text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/5 text-sm">
-                        {filteredBooks.map((book) => (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/5 text-slate-400 text-sm">
+                        <th className="py-3 px-2 font-medium w-8">
+                          <button
+                            onClick={() => {
+                              if (selectedBookIds.size === filteredBooks.length && filteredBooks.length > 0) {
+                                setSelectedBookIds(new Set());
+                              } else {
+                                setSelectedBookIds(new Set(filteredBooks.map((b) => b.id)));
+                                setSelectMode(true);
+                              }
+                            }}
+                            className="p-2 -m-2 rounded hover:bg-slate-700 transition-colors"
+                            title="Select All"
+                            aria-label={selectedBookIds.size === filteredBooks.length && filteredBooks.length > 0 ? 'Deselect all' : 'Select all'}
+                          >
+                            {selectedBookIds.size === filteredBooks.length && filteredBooks.length > 0 ? (
+                              <CheckSquare className="w-4 h-4 text-cyan-400" />
+                            ) : selectedBookIds.size > 0 ? (
+                              <div className="w-4 h-4 rounded border-2 border-cyan-400/50 bg-cyan-400/20" />
+                            ) : (
+                              <Square className="w-4 h-4 text-slate-600 hover:text-slate-400 transition-colors" />
+                            )}
+                          </button>
+                        </th>
+                        <th className="py-3 px-3 sm:px-4 font-medium">Title</th>
+                        <th className="hidden sm:table-cell py-3 px-4 font-medium">Author</th>
+                        <th className="hidden md:table-cell py-3 px-4 font-medium">Year</th>
+                        <th className="hidden md:table-cell py-3 px-4 font-medium">Type</th>
+                        <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
+                        <th className="hidden lg:table-cell py-3 px-4 font-medium">Size</th>
+                        <th className="hidden sm:table-cell py-3 px-4 font-medium">Progress</th>
+                        <th className="py-3 px-3 sm:px-4 font-medium">Status</th>
+                        <th className="py-3 px-3 sm:px-4 font-medium w-20 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {filteredBooks.map((book) => {
+                        const isSelected = selectedBookIds.has(book.id);
+                        const pct = Math.round(Number(book.progress_percent) || 0);
+                        const statusColor = book.status === 'downloaded'
+                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                          : book.status === 'downloading'
+                            ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+                            : 'bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                        const statusText = book.status === 'downloaded'
+                          ? 'DOWNLOADED'
+                          : book.status === 'downloading'
+                            ? 'DOWNLOADING'
+                            : 'MISSING';
+                        return (
                           <tr
                             key={book.id}
                             onClick={() => selectMode ? toggleSelectBook(book.id) : navigate(`/books/${book.id}`)}
-                            className="hover:bg-slate-800/50 cursor-pointer transition-colors group"
+                            className={`hover:bg-slate-800/50 cursor-pointer transition-colors group ${isSelected ? 'bg-cyan-500/5 ring-1 ring-cyan-500/20' : ''}`}
                           >
-                            {selectMode && (
-                              <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
-                                <button onClick={() => toggleSelectBook(book.id)} className="p-0.5">
-                                  {selectedBookIds.has(book.id) ? <CheckSquare className="w-4 h-4 text-cyan-400" /> : <Square className="w-4 h-4 text-slate-600" />}
+                            <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                onClick={() => {
+                                  if (!selectMode) setSelectMode(true);
+                                  toggleSelectBook(book.id);
+                                }}
+                                className="p-0.5 rounded hover:bg-slate-700 transition-colors"
+                                aria-label={isSelected ? `Deselect ${book.title}` : `Select ${book.title}`}
+                              >
+                                {isSelected ? (
+                                  <CheckSquare className="w-4 h-4 text-cyan-400" />
+                                ) : (
+                                  <Square className="w-4 h-4 text-slate-600 group-hover:text-slate-400" />
+                                )}
+                              </button>
+                            </td>
+                            <td className="py-2.5 px-3 sm:px-4 text-slate-200 font-medium group-hover:text-cyan-400 transition-colors">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <button
+                                  onClick={async (e) => {
+                                    e.stopPropagation();
+                                    e.preventDefault();
+                                    try {
+                                      const next = book.monitored ? 0 : 1;
+                                      await api.put(`/library/books/${book.id}`, { monitored: next });
+                                      setBooks((prev) => prev.map((b) => (b.id === book.id ? { ...b, monitored: next } : b)));
+                                      toast.success(next ? 'Now monitored' : 'Now unmonitored');
+                                    } catch {
+                                      toast.error('Failed to toggle monitor status');
+                                    }
+                                  }}
+                                  className="hover:bg-slate-800 transition-colors p-1 rounded-md group/btn shrink-0"
+                                  title={book.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
+                                >
+                                  {book.monitored ? (
+                                    <Bookmark className="w-4 h-4 text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent" />
+                                  ) : (
+                                    <Bookmark className="w-4 h-4 text-rose-400 group-hover/btn:text-emerald-400" />
+                                  )}
                                 </button>
-                              </td>
-                            )}
-                            <td className="py-2 px-2.5 sm:px-4">
-                              <div className="w-8 h-11 rounded bg-slate-800 overflow-hidden border border-white/10">
-                                <img src={bookCoverUrl(book)} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                                <div className="min-w-0">
+                                  <div className="truncate max-w-[150px] sm:max-w-none">{book.title}</div>
+                                  <div className="sm:hidden text-xs text-slate-400 truncate max-w-[150px]">{book.author_name}</div>
+                                </div>
                               </div>
                             </td>
-                            <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
-                              <div className="truncate max-w-[140px] sm:max-w-none">{book.title}</div>
-                              <div className="sm:hidden text-xs text-slate-400 truncate max-w-[140px]">{book.author_name}</div>
-                            </td>
-                            <td className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300" onClick={(e) => { e.stopPropagation(); navigate(`/books/authors/${book.author_id}`); }}>
+                            <td
+                              className="hidden sm:table-cell py-2.5 px-4 text-sm text-slate-400 hover:text-cyan-300 transition-colors"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                navigate(`/books/authors/${book.author_id}`);
+                              }}
+                            >
                               {book.author_name}
                             </td>
-                            <td className="hidden md:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{book.release_year || '—'}</td>
-                            <td className="hidden md:table-cell py-2.5 px-4 uppercase text-xs text-slate-400">{book.book_type || 'ebook'}</td>
-                            <td className="py-2.5 px-2.5 sm:px-4">
-                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${
-                                book.status === 'downloaded' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                              }`}>
-                                {book.status === 'downloaded' ? 'Downloaded' : 'Missing'}
+                            <td className="hidden md:table-cell py-2.5 px-4 text-sm text-slate-300 tabular-nums">
+                              {book.release_year || '—'}
+                            </td>
+                            <td className="hidden md:table-cell py-2.5 px-4">
+                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-white/10">
+                                {book.book_type || 'ebook'}
                               </span>
                             </td>
-                            <td className="py-2.5 px-2.5 sm:px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                              <button onClick={() => setManualSearchBook(book)} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-cyan-400">
-                                <Search className="w-3.5 h-3.5" />
+                            <td className="hidden lg:table-cell py-2.5 px-4">
+                              {book.file_format ? (
+                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                                  {book.file_format}
+                                </span>
+                              ) : (
+                                <span className="text-slate-600 text-xs">—</span>
+                              )}
+                            </td>
+                            <td className="hidden lg:table-cell py-2.5 px-4 text-sm text-slate-300 tabular-nums">
+                              {book.total_size > 0 ? formatSize(book.total_size) : '0 B'}
+                            </td>
+                            <td className="hidden sm:table-cell py-2.5 px-4">
+                              {pct > 0 ? (
+                                <div className="flex items-center gap-2 min-w-[72px]">
+                                  <div className="w-12 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                                    <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${Math.min(100, pct)}%` }} />
+                                  </div>
+                                  <span className="text-xs font-semibold text-cyan-400 tabular-nums">{pct}%</span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-600 text-xs">—</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 sm:px-4">
+                              <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap ${statusColor}`}>
+                                {statusText}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-3 sm:px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                onClick={() => setManualSearchBook(book)}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-800 transition-colors"
+                                title="Search releases"
+                              >
+                                <Search className="w-4 h-4" />
                               </button>
                             </td>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               )
             )}
