@@ -4,8 +4,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import {
   Music as MusicIcon, Search, Plus, LayoutGrid, Grid3x3, List, Disc, Mic2, FileAudio,
-  CheckCircle2, AlertCircle, Loader2, ChevronRight, X,
-  Play, Pause, Sparkles, Filter, RotateCcw,
+  CheckCircle2, AlertCircle, Loader2, X,
+  Play, Sparkles, Filter, RotateCcw,
   CheckSquare, Square, Trash2, Eye, EyeOff,
   Bookmark, ArrowUpDown
 } from 'lucide-react';
@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { cachedMusic, setCachedMusic } from '../lib/libraryCache';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
-import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
+import { artistImageUrl } from '../lib/posterUrl';
 import { useGlobalPosterSize, getPosterCardScale } from '../lib/posterSize';
 import useWebSocket from '../lib/useWebSocket';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
@@ -785,162 +785,153 @@ export default function Music() {
                       />
                     </div>
                   ) : (
-                    /* Albums List View */
-                    <div className="bg-slate-900/50 border border-white/10 rounded-xl overflow-hidden shadow-xl">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                              {selectMode && <th className="py-3 px-2.5 sm:px-3 w-8"></th>}
-                              <th className="py-3 px-2.5 sm:px-4 font-medium w-12">Cover</th>
-                              <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
-                              <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
-                              <th className="hidden md:table-cell py-3 px-4 font-medium">Year</th>
-                              <th className="hidden md:table-cell py-3 px-4 font-medium">Tracks</th>
-                              <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
-                              <th className="py-3 px-2.5 sm:px-4 font-medium">Status</th>
-                              <th className="py-3 px-2.5 sm:px-4 font-medium text-right">Actions</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/5 text-sm">
-                            {filteredAlbums.map((album) => {
-                              const isDownloaded = album.status === 'downloaded';
-                              const isPartial = album.status === 'partial';
-                              const isSelected = selectedAlbumIds.has(album.id);
-                              const isCurrentAlbumPlaying = currentTrack?.album_id === album.id && isPlaying;
+                    /* Albums List View (Matches Movies Table View) */
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/5 text-slate-400 text-sm">
+                            <th className="py-3 px-2 font-medium w-8">
+                              <button
+                                onClick={() => {
+                                  if (selectedAlbumIds.size === filteredAlbums.length && filteredAlbums.length > 0) {
+                                    setSelectedAlbumIds(new Set());
+                                  } else {
+                                    setSelectedAlbumIds(new Set(filteredAlbums.map((a) => a.id)));
+                                    setSelectMode(true);
+                                  }
+                                }}
+                                className="p-2 -m-2 rounded hover:bg-slate-700 transition-colors"
+                                title="Select All"
+                                aria-label={selectedAlbumIds.size === filteredAlbums.length && filteredAlbums.length > 0 ? 'Deselect all' : 'Select all'}
+                              >
+                                {selectedAlbumIds.size === filteredAlbums.length && filteredAlbums.length > 0 ? (
+                                  <CheckSquare className="w-4 h-4 text-cyan-400" />
+                                ) : selectedAlbumIds.size > 0 ? (
+                                  <div className="w-4 h-4 rounded border-2 border-cyan-400/50 bg-cyan-400/20" />
+                                ) : (
+                                  <Square className="w-4 h-4 text-slate-600 hover:text-slate-400 transition-colors" />
+                                )}
+                              </button>
+                            </th>
+                            <th className="py-3 px-3 sm:px-4 font-medium">Title</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
+                            <th className="hidden md:table-cell py-3 px-4 font-medium">Year</th>
+                            <th className="hidden md:table-cell py-3 px-4 font-medium">Tracks</th>
+                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
+                            <th className="py-3 px-3 sm:px-4 font-medium">Status</th>
+                            <th className="py-3 px-3 sm:px-4 font-medium w-24 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {filteredAlbums.map((album) => {
+                            const isDownloaded = album.status === 'downloaded';
+                            const isPartial = album.status === 'partial';
+                            const isSelected = selectedAlbumIds.has(album.id);
 
-                              return (
-                                <tr
-                                  key={album.id}
-                                  className={`hover:bg-slate-800/50 cursor-pointer transition-colors group ${isSelected ? 'bg-cyan-500/5 ring-1 ring-cyan-500/20' : ''}`}
-                                  onClick={() => {
-                                    if (selectMode) {
+                            return (
+                              <tr
+                                key={album.id}
+                                className={`hover:bg-slate-800/50 cursor-pointer transition-colors group ${isSelected ? 'bg-cyan-500/5 ring-1 ring-cyan-500/20' : ''}`}
+                                onClick={() => {
+                                  if (selectMode) {
+                                    toggleSelectAlbum(album.id);
+                                  } else {
+                                    navigate(`/music/albums/${album.id}`);
+                                  }
+                                }}
+                              >
+                                <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
+                                  <button
+                                    onClick={() => {
+                                      if (!selectMode) setSelectMode(true);
                                       toggleSelectAlbum(album.id);
-                                    } else {
-                                      navigate(`/music/albums/${album.id}`);
-                                    }
+                                    }}
+                                    className="p-0.5 rounded hover:bg-slate-700 transition-colors"
+                                    aria-label={isSelected ? `Deselect ${album.title}` : `Select ${album.title}`}
+                                  >
+                                    {isSelected ? (
+                                      <CheckSquare className="w-4 h-4 text-cyan-400" />
+                                    ) : (
+                                      <Square className="w-4 h-4 text-slate-600 group-hover:text-slate-400" />
+                                    )}
+                                  </button>
+                                </td>
+                                <td className="py-2.5 px-3 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <Bookmark className={`w-4 h-4 shrink-0 ${album.monitored ? 'text-emerald-500 fill-emerald-500' : 'text-slate-600'}`} />
+                                    <div className="min-w-0">
+                                      <div className="truncate max-w-[150px] sm:max-w-none">{album.title}</div>
+                                      <div className="sm:hidden text-xs text-slate-400 truncate max-w-[150px]">{album.artist_name}</div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td
+                                  className="hidden sm:table-cell py-2.5 px-4 text-sm text-slate-400 hover:text-cyan-300 transition-colors"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate(`/music/artists/${album.artist_id}`);
                                   }}
                                 >
-                                  {selectMode && (
-                                    <td className="py-2.5 px-3" onClick={(e) => e.stopPropagation()}>
-                                      <button
-                                        onClick={() => toggleSelectAlbum(album.id)}
-                                        className="p-0.5 rounded hover:bg-slate-700 transition-colors"
-                                        aria-label={isSelected ? `Deselect ${album.title}` : `Select ${album.title}`}
-                                      >
-                                        {isSelected ? (
-                                          <CheckSquare className="w-4 h-4 text-cyan-400" />
-                                        ) : (
-                                          <Square className="w-4 h-4 text-slate-600 group-hover:text-slate-400" />
-                                        )}
-                                      </button>
-                                    </td>
+                                  {album.artist_name}
+                                </td>
+                                <td className="hidden md:table-cell py-2.5 px-4 text-sm text-slate-300 tabular-nums">{album.year || '—'}</td>
+                                <td className="hidden md:table-cell py-2.5 px-4 text-sm text-slate-300 tabular-nums">
+                                  {Math.max(album.expected_track_count || 0, album.track_count || 0)}
+                                  {album.disc_count > 1 && (
+                                    <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium whitespace-nowrap">
+                                      {album.disc_count} Discs
+                                    </span>
                                   )}
-                                  <td className="py-2 px-2.5 sm:px-4">
-                                    <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-slate-800 group/rowcover border border-white/10">
-                                      <img
-                                        src={album.cover_url || albumCoverUrl(album)}
-                                        alt=""
-                                        loading="lazy"
-                                        decoding="async"
-                                        className="w-full h-full object-cover"
-                                        onError={(e) => {
-                                          e.currentTarget.style.display = 'none';
-                                        }}
-                                      />
-                                      {isDownloaded && (
-                                        <button
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            if (isCurrentAlbumPlaying) {
-                                              togglePlay();
-                                            } else {
-                                              playAlbum(album);
-                                            }
-                                          }}
-                                          className="absolute inset-0 m-auto w-6 h-6 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center opacity-0 group-hover/rowcover:opacity-100 transition-opacity"
-                                        >
-                                          {isCurrentAlbumPlaying ? (
-                                            <Pause className="w-3 h-3 fill-slate-950" />
-                                          ) : (
-                                            <Play className="w-3 h-3 fill-slate-950 ml-0.5" />
-                                          )}
-                                        </button>
-                                      )}
-                                    </div>
-                                  </td>
-                                  <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
-                                    <div className="truncate max-w-[140px] sm:max-w-none">{album.title}</div>
-                                    <div className="sm:hidden text-xs text-slate-400 truncate max-w-[140px]">{album.artist_name}</div>
-                                  </td>
-                                  <td
-                                    className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 transition-colors"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      navigate(`/music/artists/${album.artist_id}`);
-                                    }}
-                                  >
-                                    {album.artist_name}
-                                  </td>
-                                  <td className="hidden md:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{album.year || '—'}</td>
-                                  <td className="hidden md:table-cell py-2.5 px-4 text-slate-300 tabular-nums">
-                                    {Math.max(album.expected_track_count || 0, album.track_count || 0)}
-                                    {album.disc_count > 1 && (
-                                      <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium whitespace-nowrap">
-                                        {album.disc_count} Discs
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="hidden lg:table-cell py-2.5 px-4">
-                                    {(album.status === 'downloaded' || album.downloaded_tracks > 0) && album.file_format ? (
-                                      <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 uppercase whitespace-nowrap">
-                                        {album.file_format}
-                                      </span>
-                                    ) : (
-                                      <span className="text-slate-600">—</span>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 px-4">
-                                    {isDownloaded ? (
-                                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
-                                        Downloaded
-                                      </span>
-                                    ) : isPartial ? (
-                                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-amber-500/10 text-amber-400 border-amber-500/20">
-                                        Partial
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-rose-500/10 text-rose-400 border-rose-500/20">
-                                        Missing
-                                      </span>
-                                    )}
-                                  </td>
-                                  <td className="py-2.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex items-center justify-end gap-1.5">
-                                      {isDownloaded && (
-                                        <button
-                                          onClick={() => playAlbum(album)}
-                                          className="p-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 transition-colors"
-                                          title="Play Album"
-                                        >
-                                          <Play className="w-3.5 h-3.5 fill-cyan-300" />
-                                        </button>
-                                      )}
+                                </td>
+                                <td className="hidden lg:table-cell py-2.5 px-4">
+                                  {(album.status === 'downloaded' || album.downloaded_tracks > 0) && album.file_format ? (
+                                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25 whitespace-nowrap">
+                                      {album.file_format}
+                                    </span>
+                                  ) : (
+                                    <span className="text-slate-600 text-xs">—</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 sm:px-4">
+                                  {isDownloaded ? (
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                      DOWNLOADED
+                                    </span>
+                                  ) : isPartial ? (
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                                      PARTIAL
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                                      MISSING
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 sm:px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center justify-end gap-1">
+                                    {isDownloaded && (
                                       <button
-                                        onClick={() => setManualSearchAlbum(album)}
-                                        className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-cyan-400 transition-colors"
-                                        title="Search releases"
+                                        onClick={() => playAlbum(album)}
+                                        className="p-1.5 rounded-lg text-cyan-400 hover:bg-slate-800 transition-colors"
+                                        title="Play Album"
                                       >
-                                        <Search className="w-3.5 h-3.5" />
+                                        <Play className="w-4 h-4 fill-cyan-400" />
                                       </button>
-                                    </div>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                                    )}
+                                    <button
+                                      onClick={() => setManualSearchAlbum(album)}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-800 transition-colors"
+                                      title="Search releases"
+                                    >
+                                      <Search className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </>
@@ -1090,78 +1081,83 @@ export default function Music() {
                       />
                     </div>
                   ) : (
-                    /* Artists List View */
-                    <div className="bg-slate-900/50 border border-white/10 rounded-xl overflow-hidden shadow-xl">
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                              <th className="py-3 px-2.5 sm:px-4 font-medium">Artist</th>
-                              <th className="hidden md:table-cell py-3 px-4 font-medium">Disambiguation</th>
-                              <th className="py-3 px-2.5 sm:px-4 font-medium">Albums</th>
-                              <th className="hidden sm:table-cell py-3 px-4 font-medium">Tracks</th>
-                              <th className="hidden sm:table-cell py-3 px-4 font-medium">Status</th>
-                              <th className="py-3 px-2.5 sm:px-4 font-medium text-right">View</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-white/5 text-sm">
-                            {filteredArtists.map((artist) => {
-                              const imgUrl = artist.image_url || artistImageUrl(artist);
-                              return (
-                                <tr
-                                  key={artist.id}
-                                  className="hover:bg-slate-800/50 transition-colors cursor-pointer group"
-                                  onClick={() => navigate(`/music/artists/${artist.id}`)}
-                                >
-                                  <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
-                                    <div className="flex items-center gap-2.5 sm:gap-3">
-                                      <div className="relative w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-cyan-400 overflow-hidden shrink-0">
-                                        <Mic2 className="w-4 h-4" />
-                                        {imgUrl && (
-                                          <img
-                                            src={imgUrl}
-                                            alt=""
-                                            loading="lazy"
-                                            decoding="async"
-                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                            className="absolute inset-0 w-full h-full object-cover"
-                                          />
-                                        )}
-                                      </div>
-                                      <span className="truncate max-w-[140px] sm:max-w-none">{artist.name}</span>
-                                    </div>
-                                  </td>
-                                  <td className="hidden md:table-cell py-2.5 px-4 text-slate-400">{artist.disambiguation || '—'}</td>
-                                  <td className="py-2.5 px-2.5 sm:px-4 tabular-nums">
-                                    <span className={
-                                      (artist.downloaded_albums || 0) === 0 && (artist.partial_albums || 0) === 0
-                                        ? 'text-slate-400 font-semibold'
-                                        : (artist.downloaded_albums || 0) >= (artist.album_count || 0) && (artist.partial_albums || 0) === 0
-                                          ? 'text-emerald-400 font-semibold'
-                                          : 'text-amber-400 font-semibold'
-                                    }>
-                                      {artist.downloaded_albums || 0}/{artist.album_count || 0}
-                                    </span>
-                                  </td>
-                                  <td className="hidden sm:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{artist.track_count || 0}</td>
-                                  <td className="hidden sm:table-cell py-2.5 px-4">
-                                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                                      artist.monitored
-                                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                                        : 'bg-slate-700/40 text-slate-400 border-slate-600/30'
-                                    }`}>
-                                      {artist.monitored ? 'Monitored' : 'Unmonitored'}
-                                    </span>
-                                  </td>
-                                  <td className="py-2.5 px-4 text-right text-slate-400 group-hover:text-cyan-400 transition-colors">
-                                    <ChevronRight className="w-4 h-4 ml-auto" />
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                    /* Artists List View (Matches Movies Table View) */
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/5 text-slate-400 text-sm">
+                            <th className="py-3 px-3 sm:px-4 font-medium">Artist</th>
+                            <th className="hidden md:table-cell py-3 px-4 font-medium">Disambiguation</th>
+                            <th className="py-3 px-3 sm:px-4 font-medium">Albums</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Tracks</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Status</th>
+                            <th className="py-3 px-3 sm:px-4 font-medium w-20 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {filteredArtists.map((artist) => {
+                            const isBusy = artistActionId === artist.id;
+                            return (
+                              <tr
+                                key={artist.id}
+                                className="hover:bg-slate-800/50 transition-colors cursor-pointer group"
+                                onClick={() => navigate(`/music/artists/${artist.id}`)}
+                              >
+                                <td className="py-2.5 px-3 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <button
+                                      onClick={(e) => { e.stopPropagation(); e.preventDefault(); handleArtistMonitorToggle(artist); }}
+                                      className="hover:bg-slate-800 transition-colors p-1 rounded-md group/btn shrink-0"
+                                      title={artist.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
+                                    >
+                                      {artist.monitored ? (
+                                        <Bookmark className="w-4 h-4 text-emerald-500 fill-emerald-500 group-hover/btn:text-rose-400 group-hover/btn:fill-transparent" />
+                                      ) : (
+                                        <Bookmark className="w-4 h-4 text-rose-400 group-hover/btn:text-emerald-400" />
+                                      )}
+                                    </button>
+                                    <span className="truncate max-w-[160px] sm:max-w-none">{artist.name}</span>
+                                  </div>
+                                </td>
+                                <td className="hidden md:table-cell py-2.5 px-4 text-sm text-slate-400">{artist.disambiguation || '—'}</td>
+                                <td className="py-2.5 px-3 sm:px-4 text-sm tabular-nums">
+                                  <span className={
+                                    (artist.downloaded_albums || 0) === 0 && (artist.partial_albums || 0) === 0
+                                      ? 'text-slate-400 font-semibold'
+                                      : (artist.downloaded_albums || 0) >= (artist.album_count || 0) && (artist.partial_albums || 0) === 0
+                                        ? 'text-emerald-400 font-semibold'
+                                        : 'text-amber-400 font-semibold'
+                                  }>
+                                    {artist.downloaded_albums || 0}/{artist.album_count || 0}
+                                  </span>
+                                </td>
+                                <td className="hidden sm:table-cell py-2.5 px-4 text-sm text-slate-300 tabular-nums">{artist.track_count || 0}</td>
+                                <td className="hidden sm:table-cell py-2.5 px-4">
+                                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap ${
+                                    artist.monitored
+                                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                      : 'bg-slate-500/20 text-slate-400 border border-slate-500/30'
+                                  }`}>
+                                    {artist.monitored ? 'MONITORED' : 'UNMONITORED'}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 sm:px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                  <div className="flex items-center justify-end gap-1">
+                                    <button
+                                      onClick={() => handleArtistSearch(artist)}
+                                      disabled={isBusy}
+                                      className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-800 transition-colors disabled:opacity-50"
+                                      title="Search missing albums"
+                                    >
+                                      {isBusy ? <Loader2 className="w-4 h-4 animate-spin text-cyan-400" /> : <Search className="w-4 h-4" />}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
                 </>
@@ -1176,24 +1172,23 @@ export default function Music() {
                     description="Tracks appear once albums are imported."
                   />
                 ) : (
-                  <div className="bg-slate-900/50 border border-white/10 rounded-xl overflow-hidden shadow-xl">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                            <th className="py-3 px-2.5 sm:px-4 font-medium w-10 sm:w-12 text-center">Play</th>
-                            <th className="hidden sm:table-cell py-3 px-4 font-medium w-12">#</th>
-                            <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
-                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
-                            <th className="hidden md:table-cell py-3 px-4 font-medium">Album</th>
-                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Duration</th>
-                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
-                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Bitrate</th>
-                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Size</th>
-                            <th className="py-3 px-2.5 sm:px-4 font-medium text-right sm:text-left">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-white/5 text-sm">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="border-b border-white/5 text-slate-400 text-sm">
+                          <th className="py-3 px-2.5 sm:px-4 font-medium w-10 sm:w-12 text-center">Play</th>
+                          <th className="hidden sm:table-cell py-3 px-4 font-medium w-12">#</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
+                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
+                          <th className="hidden md:table-cell py-3 px-4 font-medium">Album</th>
+                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Duration</th>
+                          <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
+                          <th className="hidden lg:table-cell py-3 px-4 font-medium">Bitrate</th>
+                          <th className="hidden lg:table-cell py-3 px-4 font-medium">Size</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium text-right sm:text-left">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
                           {filteredTracks.map((track) => {
                             const isDownloaded = track.status === 'downloaded' || track.file_path;
                             const isThisTrackPlaying = currentTrack?.id === track.id && isPlaying;
@@ -1270,12 +1265,12 @@ export default function Music() {
                                 <td className="hidden lg:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(track.file_size)}</td>
                                 <td className="py-2.5 px-2.5 sm:px-4 text-right sm:text-left">
                                   {isDownloaded ? (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
-                                      Ready
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                      READY
                                     </span>
                                   ) : (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-rose-500/10 text-rose-400 border-rose-500/20">
-                                      Missing
+                                    <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                                      MISSING
                                     </span>
                                   )}
                                 </td>
@@ -1285,7 +1280,6 @@ export default function Music() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
                 )
               )}
             </>
