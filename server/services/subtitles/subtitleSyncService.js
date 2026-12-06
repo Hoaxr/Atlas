@@ -551,9 +551,9 @@ const verifySingleSubtitleSync = async ({ filePath, subPath, mediaType, mediaId:
     const endGapMs = durationMs - lastCue.endMs;
     const endGapRatio = endGapMs / durationMs;
     const isShortOrEpisode = durationMs <= 1800000 || mediaType === 'episode';
-    const isSevereCutoff = (endGapMs > 900000) || 
-                           (durationMs > 1800000 && endGapMs > 420000 && endGapRatio > 0.15) || 
-                           (isShortOrEpisode && endGapMs > 270000 && endGapRatio > 0.18);
+    const isSevereCutoff = (endGapMs > 900000) ||
+      (durationMs > 1800000 && endGapMs > 420000 && endGapRatio > 0.15) ||
+      (isShortOrEpisode && endGapMs > 270000 && endGapRatio > 0.18);
 
     if (isSevereCutoff) {
       const gapMin = Math.round(endGapMs / 60000);
@@ -1591,7 +1591,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
           redownloaded++;
         } else if (track.sync_status === 'invalid_timing') {
           if (track.file_path && fs.existsSync(track.file_path)) {
-            await fs.promises.unlink(track.file_path).catch(() => {});
+            await fs.promises.unlink(track.file_path).catch(() => { });
           }
           db.prepare('DELETE FROM subtitle_tracks WHERE id = ?').run(track.id);
           cleanedInvalid++;
@@ -1609,6 +1609,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
   console.log(`[SubtitleSyncService] Auto-repair complete: ${totalRepaired} tracks repaired/reclassified (${reclassified} forced, ${offsetRepaired} offsets, ${driftRepaired} drifts, ${redownloaded} re-downloaded, ${cleanedInvalid} invalid removed).`);
 
   if (totalRepaired > 0) {
+    try { require('../../routes/library/system').invalidateStatsCache(); } catch { /* ignore */ }
     eventBus.success(`Subtitle Auto-Repair: Fixed ${totalRepaired} subtitle tracks.`);
   }
 

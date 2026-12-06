@@ -386,6 +386,12 @@ class SubtitleTranslationQueue {
             provider = excluded.provider,
             file_size = excluded.file_size,
             cue_count = excluded.cue_count,
+            sync_status = 'unknown',
+            sync_offset = NULL,
+            sync_drift = NULL,
+            sync_confidence = NULL,
+            sync_method = NULL,
+            sync_details = NULL,
             updated_at = CURRENT_TIMESTAMP
         `).run(
           job.mediaType,

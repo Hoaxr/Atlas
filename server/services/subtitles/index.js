@@ -69,6 +69,12 @@ const recordSubtitleTrack = ({ mediaType, mediaId, filePath, langCode, format = 
         file_size = excluded.file_size,
         cue_count = excluded.cue_count,
         file_hash = excluded.file_hash,
+        sync_status = 'unknown',
+        sync_offset = NULL,
+        sync_drift = NULL,
+        sync_confidence = NULL,
+        sync_method = NULL,
+        sync_details = NULL,
         error_message = NULL,
         updated_at = CURRENT_TIMESTAMP
     `).run(
@@ -89,6 +95,7 @@ const recordSubtitleTrack = ({ mediaType, mediaId, filePath, langCode, format = 
       cueCount,
       fileHash
     );
+    try { require('../../routes/library/system').invalidateStatsCache(); } catch { /* ignore */ }
   } catch (err) {
     console.warn(`[SubtitleService] Failed to record subtitle_tracks entry:`, err.message);
   }
