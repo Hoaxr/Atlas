@@ -3,17 +3,26 @@ import { X, Search, Plus, Loader2, BookOpen, User, Headphones } from 'lucide-rea
 import toast from 'react-hot-toast';
 import api from '../../lib/api';
 
-const ThumbImage = ({ src, fallback: FallbackIcon, wrapperClass, iconClass }) => {
-  const [failed, setFailed] = useState(false);
+const ThumbImage = ({ src, fallbacks = [], fallback: FallbackIcon, wrapperClass, iconClass }) => {
+  const candidates = [src, ...fallbacks].filter(Boolean);
+  const [idx, setIdx] = useState(0);
+  const currentSrc = candidates[idx] || null;
+  const advance = () => setIdx((i) => i + 1);
+
   return (
     <div className={wrapperClass}>
-      {src && !failed ? (
+      {currentSrc ? (
         <img
-          src={src}
+          src={currentSrc}
           alt=""
           loading="lazy"
           className="w-full h-full object-cover"
-          onError={() => setFailed(true)}
+          onLoad={(e) => {
+            if (e.currentTarget.naturalWidth <= 1 || e.currentTarget.naturalHeight <= 1) {
+              advance();
+            }
+          }}
+          onError={advance}
         />
       ) : (
         <FallbackIcon className={iconClass} />
@@ -214,6 +223,7 @@ export default function AddBookModal({ open, onClose, onAdded }) {
                 <div className="flex items-center gap-3 min-w-0">
                   <ThumbImage
                     src={b.cover_url}
+                    fallbacks={b.fallback_covers}
                     fallback={BookOpen}
                     wrapperClass="w-10 h-14 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500"
                     iconClass="w-5 h-5"

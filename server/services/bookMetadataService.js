@@ -112,11 +112,33 @@ const searchBooks = async (query, limit = 20) => {
   if (hit) return hit;
 
   try {
-    const data = await olGet('/search.json', {
-      q,
-      limit,
-      fields: 'key,title,author_name,author_key,first_publish_year,cover_i,isbn,number_of_pages_median,subject',
-    });
+    const [data, gbRes] = await Promise.all([
+      olGet('/search.json', {
+        q,
+        limit,
+        fields: 'key,title,author_name,author_key,first_publish_year,cover_i,cover_edition_key,isbn,number_of_pages_median,subject',
+      }),
+      axios.get('https://www.googleapis.com/books/v1/volumes', {
+        params: { q, maxResults: 12 },
+        timeout: 3500,
+      }).catch(() => null),
+    ]);
+
+    const gbItems = Array.isArray(gbRes?.data?.items) ? gbRes.data.items : [];
+    const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const findGbCover = (title, author) => {
+      const nt = norm(title);
+      const na = norm(author);
+      const match = gbItems.find((it) => {
+        const vi = it.volumeInfo || {};
+        const vt = norm(vi.title);
+        const va = norm((vi.authors || []).join(' '));
+        return vt && nt && (vt === nt || vt.includes(nt) || nt.includes(vt)) && (!na || !va || va.includes(na) || na.includes(va));
+      });
+      const rawThumb = match?.volumeInfo?.imageLinks?.thumbnail || match?.volumeInfo?.imageLinks?.smallThumbnail || null;
+      return rawThumb ? rawThumb.replace(/^http:\/\//i, 'https://') : null;
+    };
+
     const docs = Array.isArray(data?.docs) ? data.docs : [];
     const results = docs.map((d) => {
       const olid = normalizeOlid(d.key);
@@ -125,13 +147,20 @@ const searchBooks = async (query, limit = 20) => {
       const isbns = Array.isArray(d.isbn) ? d.isbn : [];
       const isbn13 = isbns.find((i) => String(i).length === 13) || null;
       const isbn10 = isbns.find((i) => String(i).length === 10) || null;
+      const editionUrl = d.cover_edition_key ? `${OL_COVERS}/b/olid/${d.cover_edition_key}-L.jpg?default=false` : null;
+      const isbnUrl = (isbn13 || isbn10) ? `${OL_COVERS}/b/isbn/${isbn13 || isbn10}-L.jpg?default=false` : null;
+      const gbCover = !d.cover_i ? findGbCover(d.title, authorName) : null;
+      const primaryCover = coverFromId(d.cover_i, 'L') || gbCover || editionUrl || isbnUrl;
+      const fallbackCovers = [gbCover, editionUrl, isbnUrl].filter((u) => u && u !== primaryCover);
+
       return {
         olid,
         title: d.title,
         author_name: authorName,
         author_olid: authorOlid,
         release_year: d.first_publish_year || null,
-        cover_url: coverFromId(d.cover_i, 'L'),
+        cover_url: primaryCover,
+        fallback_covers: fallbackCovers,
         isbn_13: isbn13,
         isbn_10: isbn10,
         page_count: d.number_of_pages_median || null,
