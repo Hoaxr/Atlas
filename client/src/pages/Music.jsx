@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback, forwardRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
@@ -25,7 +25,6 @@ import { FilterSelect } from '../components/shared/FilterSelect';
 
 export default function Music() {
   const navigate = useNavigate();
-  const searchInputRef = useRef(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [scrollElement, setScrollElement] = useState(() => (typeof document !== 'undefined' ? document.querySelector('main') : null));
@@ -48,8 +47,7 @@ export default function Music() {
   const [_stats, setStats] = useState(() => cachedMusic?.stats || null);
   const [loading, setLoading] = useState(() => !cachedMusic);
 
-  // Filters & search
-  const [query, setQuery] = useState('');
+  // Filters
   const [statusFilter, setStatusFilter] = useState('downloaded'); // all, downloaded, missing, monitored
   const [typeFilter, setTypeFilter] = useState('all'); // all, album, single_ep, compilation
   const [formatFilter, setFormatFilter] = useState('all'); // all, flac, mp3
@@ -257,14 +255,6 @@ export default function Music() {
           if (formatFilter === 'flac' && !f.includes('flac')) return false;
           if (formatFilter === 'mp3' && !f.includes('mp3')) return false;
         }
-
-        if (query.trim()) {
-          const q = query.toLowerCase();
-          const matchTitle = (album.title || '').toLowerCase().includes(q);
-          const matchArtist = (album.artist_name || '').toLowerCase().includes(q);
-          const matchGenre = (Array.isArray(album.genres) ? album.genres.join(' ') : (album.genres || '')).toLowerCase().includes(q);
-          if (!matchTitle && !matchArtist && !matchGenre) return false;
-        }
         return true;
       })
       .sort((a, b) => {
@@ -275,18 +265,12 @@ export default function Music() {
         if (sortKey === 'tracks_desc') return (b.track_count || 0) - (a.track_count || 0);
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [albums, query, statusFilter, typeFilter, formatFilter, sortKey]);
+  }, [albums, statusFilter, typeFilter, formatFilter, sortKey]);
 
   const filteredArtists = useMemo(() => {
     return artists
       .filter((artist) => {
         if (statusFilter === 'monitored' && !artist.monitored) return false;
-        if (query.trim()) {
-          const q = query.toLowerCase();
-          const matchName = (artist.name || '').toLowerCase().includes(q);
-          const matchDisambig = (artist.disambiguation || '').toLowerCase().includes(q);
-          if (!matchName && !matchDisambig) return false;
-        }
         return true;
       })
       .sort((a, b) => {
@@ -295,20 +279,13 @@ export default function Music() {
         if (sortKey === 'name_asc') return (a.name || '').localeCompare(b.name || '');
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [artists, query, statusFilter, sortKey]);
+  }, [artists, statusFilter, sortKey]);
 
   const filteredTracks = useMemo(() => {
     return tracks
       .filter((track) => {
         if (statusFilter === 'downloaded' && track.status !== 'downloaded') return false;
         if (statusFilter === 'missing' && track.status === 'downloaded') return false;
-        if (query.trim()) {
-          const q = query.toLowerCase();
-          const matchTitle = (track.title || '').toLowerCase().includes(q);
-          const matchArtist = (track.artist_name || '').toLowerCase().includes(q);
-          const matchAlbum = (track.album_title || '').toLowerCase().includes(q);
-          if (!matchTitle && !matchArtist && !matchAlbum) return false;
-        }
         return true;
       })
       .sort((a, b) => {
@@ -318,7 +295,7 @@ export default function Music() {
         if (sortKey === 'size_desc') return (b.file_size || 0) - (a.file_size || 0);
         return (a.track_number || 0) - (b.track_number || 0);
       });
-  }, [tracks, query, statusFilter, sortKey]);
+  }, [tracks, statusFilter, sortKey]);
 
   const activeCount = activeTab === 'artists' ? filteredArtists.length : activeTab === 'albums' ? filteredAlbums.length : filteredTracks.length;
   const activeCountLabel = activeTab === 'artists'
@@ -333,7 +310,7 @@ export default function Music() {
     <div className="space-y-4 sm:space-y-6">
       {/* ── Header ──────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2.5 sm:gap-3 !mb-0">
               <MusicIcon className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
@@ -344,36 +321,13 @@ export default function Music() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
-            <div className="relative flex-1 sm:w-64 md:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${activeTab}...`}
-                className="w-full bg-[#101e31] border border-[#1c2d46] text-slate-100 text-sm rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500/50 placeholder-slate-400 transition-all shadow-sm"
-              />
-              {query && (
-                <button
-                  onClick={() => setQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300 transition-colors"
-                  aria-label="Clear search"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            <button
-              onClick={() => setAddArtistOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
-              title="Add Music"
-            >
-              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Music</span>
-            </button>
-          </div>
+          <button
+            onClick={() => setAddArtistOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
+            title="Add Music"
+          >
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Music</span>
+          </button>
         </div>
       </div>
 

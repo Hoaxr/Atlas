@@ -30,7 +30,6 @@ export default function Books() {
   );
   const [layoutMode, setLayoutMode] = useState(() => localStorage.getItem('atlas_books_layout') || 'grid');
   const [posterSize, setPosterSize] = useGlobalPosterSize();
-  const [query, setQuery] = useState('');
 
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -171,13 +170,6 @@ export default function Books() {
         if (statusFilter === 'monitored' && !b.monitored) return false;
         if (typeFilter === 'ebook' && !(b.has_ebook || b.book_type === 'ebook')) return false;
         if (typeFilter === 'audiobook' && !(b.has_audiobook || b.book_type === 'audiobook')) return false;
-        if (query.trim()) {
-          const q = query.toLowerCase();
-          if (
-            !(b.title || '').toLowerCase().includes(q) &&
-            !(b.author_name || '').toLowerCase().includes(q)
-          ) return false;
-        }
         return true;
       })
       .sort((a, b) => {
@@ -187,13 +179,12 @@ export default function Books() {
         if (sortKey === 'year_asc') return (a.release_year || 0) - (b.release_year || 0);
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [books, query, statusFilter, typeFilter, sortKey]);
+  }, [books, statusFilter, typeFilter, sortKey]);
 
   const filteredAuthors = useMemo(() => {
     return authors
       .filter((a) => {
         if (statusFilter === 'monitored' && !a.monitored) return false;
-        if (query.trim() && !(a.name || '').toLowerCase().includes(query.toLowerCase())) return false;
         return true;
       })
       .sort((a, b) => {
@@ -202,21 +193,14 @@ export default function Books() {
         if (sortKey === 'books_desc') return (b.book_count || 0) - (a.book_count || 0);
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [authors, query, statusFilter, sortKey]);
+  }, [authors, statusFilter, sortKey]);
 
   const filteredFiles = useMemo(() => {
     return files.filter((f) => {
       if (typeFilter !== 'all' && f.media_kind !== typeFilter) return false;
-      if (query.trim()) {
-        const q = query.toLowerCase();
-        if (
-          !(f.book_title || '').toLowerCase().includes(q) &&
-          !(f.author_name || '').toLowerCase().includes(q)
-        ) return false;
-      }
       return true;
     });
-  }, [files, query, typeFilter]);
+  }, [files, typeFilter]);
 
   const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0);
   const activeCount = activeTab === 'authors' ? filteredAuthors.length : activeTab === 'books' ? filteredBooks.length : filteredFiles.length;
@@ -232,7 +216,7 @@ export default function Books() {
   return (
     <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2.5 sm:gap-3 !mb-0">
               <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
@@ -243,34 +227,12 @@ export default function Books() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
-            <div className="relative flex-1 sm:w-64 md:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${activeTab}...`}
-                className="w-full bg-[#101e31] border border-[#1c2d46] text-slate-100 text-sm rounded-xl pl-9 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 placeholder-slate-400 transition-all shadow-sm"
-              />
-              {query && (
-                <button
-                  onClick={() => setQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-300"
-                  aria-label="Clear search"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            <button
-              onClick={() => setAddOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
-            >
-              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Book</span>
-            </button>
-          </div>
+          <button
+            onClick={() => setAddOpen(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
+          >
+            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Book</span>
+          </button>
         </div>
       </div>
 
