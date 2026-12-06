@@ -909,7 +909,7 @@ export default function Music() {
                                 </td>
                                 <td className="py-2.5 px-3 sm:px-4 text-right" onClick={(e) => e.stopPropagation()}>
                                   <div className="flex items-center justify-end gap-1">
-                                    {isDownloaded && (
+                                    {(isDownloaded || isPartial || Number(album.downloaded_tracks) > 0) && (
                                       <button
                                         onClick={() => playAlbum(album)}
                                         className="p-1.5 rounded-lg text-cyan-400 hover:bg-slate-800 transition-colors"
