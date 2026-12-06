@@ -146,9 +146,9 @@ export default function BookCard({
         )}
 
         {Number(book.progress_percent) > 0 && (
-          <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-950/70 z-20 pointer-events-none">
+          <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-950/85 z-20 pointer-events-none">
             <div
-              className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400"
+              className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-300"
               style={{ width: `${Math.min(100, Math.max(0, Number(book.progress_percent)))}%` }}
             />
           </div>
@@ -174,7 +174,14 @@ export default function BookCard({
         </div>
         <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-400 font-medium">
           <span className="tabular-nums">{book.release_year || ''}</span>
-          <span className="uppercase text-[10px] text-slate-500">{isAudiobook ? 'Audio' : 'eBook'}</span>
+          <div className="flex items-center gap-1.5">
+            {Number(book.progress_percent) > 0 && (
+              <span className="text-[10px] font-bold text-cyan-400 tabular-nums">
+                {Math.round(Number(book.progress_percent))}%
+              </span>
+            )}
+            <span className="uppercase text-[10px] text-slate-500">{isAudiobook ? 'Audio' : 'eBook'}</span>
+          </div>
         </div>
       </div>
     </div>

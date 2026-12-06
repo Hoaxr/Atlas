@@ -41,7 +41,7 @@ router.get('/authors', (req, res, next) => {
 
 router.get('/authors/:id', (req, res, next) => {
   try {
-    const author = bookLibraryService.getAuthorById(req.params.id);
+    const author = bookLibraryService.getAuthorById(req.params.id, req.user?.id || 0);
     if (!author) return res.status(404).json({ status: 'error', message: 'Author not found' });
     res.json({ status: 'success', data: author });
   } catch (err) {

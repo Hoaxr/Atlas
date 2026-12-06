@@ -147,7 +147,8 @@ const getAuthors = () => {
   `).all();
 };
 
-const getAuthorById = (id) => {
+const getAuthorById = (id, userId = 0) => {
+  const uid = Number(userId) || 0;
   const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(id);
   if (!author) return null;
   const books = db.prepare(`
@@ -155,12 +156,13 @@ const getAuthorById = (id) => {
       b.*,
       a.name as author_name,
       (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
-      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size
+      (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
+      (SELECT COALESCE(MAX(bp.progress_percent), 0) FROM book_progress bp WHERE bp.book_id = b.id AND bp.user_id = ?) as progress_percent
     FROM books b
     JOIN book_authors a ON a.id = b.author_id
     WHERE b.author_id = ?
     ORDER BY b.release_year DESC, b.title ASC
-  `).all(id);
+  `).all(uid, id);
   return { ...author, books };
 };
 
