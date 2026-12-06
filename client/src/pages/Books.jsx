@@ -218,7 +218,7 @@ export default function Books() {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2.5 sm:gap-3 !mb-0">
+            <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
               <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Books</span>
             </h1>
@@ -229,9 +229,9 @@ export default function Books() {
 
           <button
             onClick={() => setAddOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
+            className="flex items-center gap-1.5 px-5 h-10 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:from-[#47b2fc] hover:to-[#2e9ef4] text-slate-950 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-95 shrink-0"
           >
-            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Book</span>
+            <Plus className="w-4 h-4 stroke-[2.5]" /> <span>Add Book</span>
           </button>
         </div>
       </div>
@@ -283,39 +283,41 @@ export default function Books() {
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 sm:gap-3 justify-between flex-wrap">
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-wrap">
-            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
-              {[
-                { key: 'books', label: 'Books', icon: BookOpen, count: books.length },
-                { key: 'authors', label: 'Authors', icon: User, count: authors.length },
-                { key: 'files', label: 'Files', icon: FileText, count: files.length },
-              ].map(({ key, label, icon: Icon, count }) => {
-                const isActive = activeTab === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setTab(key)}
-                    className={`relative h-8 px-2 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="books-tab-slider"
-                        className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                      />
-                    )}
-                    <Icon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
-                    <span className="relative z-10">{label}</span>
-                    <span className={`relative z-10 text-[10px] font-mono ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
-                      ({count})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+          <div className="relative flex items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
+            {[
+              { key: 'books', label: 'Books', icon: BookOpen, count: books.length },
+              { key: 'authors', label: 'Authors', icon: User, count: authors.length },
+              { key: 'files', label: 'Files', icon: FileText, count: files.length },
+            ].map(({ key, label, icon: Icon, count }) => {
+              const isActive = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`relative h-8 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="books-tab-slider"
+                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                    />
+                  )}
+                  <Icon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
+                  <span className="relative z-10">{label}</span>
+                  <span className={`relative z-10 text-[10px] font-mono ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
+                    ({count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 sm:gap-3 flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
 
             {activeTab !== 'files' && (
               <FilterSelect
@@ -365,9 +367,10 @@ export default function Books() {
                   if (selectMode) setSelectedBookIds(new Set());
                   setSelectMode(!selectMode);
                 }}
-                className={`h-9 sm:h-auto px-2.5 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0 ${selectMode ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273]' : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'}`}
+                className={`w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors shrink-0 ${selectMode ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273]' : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'}`}
+                title="Select"
               >
-                {selectMode ? <CheckSquare className="w-3.5 h-3.5 text-cyan-400" /> : <Square className="w-3.5 h-3.5 text-slate-400" />}
+                {selectMode ? <CheckSquare className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-cyan-400" /> : <Square className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400" />}
                 <span className="hidden md:inline">Select</span>
               </button>
             )}
@@ -425,6 +428,35 @@ export default function Books() {
               </div>
             )}
           </div>
+          </div>
+        </div>
+
+        {/* Mobile-only item count + poster size slider */}
+        <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
+          <span className="text-xs text-slate-400 font-medium truncate">
+            {activeCountLabel}
+          </span>
+          {layoutMode === 'grid' && activeTab !== 'files' && (
+            <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
+              <button type="button" onClick={() => setPosterSize(Math.max(90, posterSize - 15))} className="p-1 text-slate-400 hover:text-white transition-colors" aria-label="Smaller cards">
+                <Grid3x3 className="w-3.5 h-3.5" />
+              </button>
+              <input
+                type="range"
+                min="90"
+                max="240"
+                step="5"
+                value={posterSize}
+                onChange={(e) => setPosterSize(Number(e.target.value))}
+                onDoubleClick={() => setPosterSize(180)}
+                style={{ background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)` }}
+                className="w-24 xs:w-28 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer"
+              />
+              <button type="button" onClick={() => setPosterSize(Math.min(240, posterSize + 15))} className="p-1 text-slate-400 hover:text-white transition-colors" aria-label="Larger cards">
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {showFilters && (

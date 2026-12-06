@@ -312,7 +312,7 @@ export default function Music() {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2.5 sm:gap-3 !mb-0">
+            <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
               <MusicIcon className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Music</span>
             </h1>
@@ -323,10 +323,10 @@ export default function Music() {
 
           <button
             onClick={() => setAddArtistOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 rounded-xl text-xs sm:text-sm font-bold transition-colors shrink-0 shadow-sm"
+            className="flex items-center gap-1.5 px-5 h-10 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:from-[#47b2fc] hover:to-[#2e9ef4] text-slate-950 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-95 shrink-0"
             title="Add Music"
           >
-            <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Add Music</span>
+            <Plus className="w-4 h-4 stroke-[2.5]" /> <span>Add Music</span>
           </button>
         </div>
       </div>
@@ -413,42 +413,44 @@ export default function Music() {
       )}
 
       {/* ── Controls Toolbar (Matches Movies / Shows Dashboard) ───────────── */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 sm:gap-3 justify-between flex-wrap">
-          {/* Left side: Sub-tabs, Sort & Filters */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-wrap">
-            {/* Animated Sub-tabs */}
-            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
-              {[
-                { key: 'albums', label: 'Albums', icon: Disc, count: albums.filter((a) => a.status === 'downloaded' || Number(a.downloaded_tracks) > 0).length },
-                { key: 'artists', label: 'Artists', icon: Mic2, count: artists.length },
-                { key: 'tracks', label: 'Tracks', icon: FileAudio, count: tracks.length },
-              ].map(({ key, label, icon: Icon, count }) => {
-                const isActive = activeTab === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setTab(key)}
-                    className={`relative h-8 px-2 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
-                      }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="music-tab-slider"
-                        className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                      />
-                    )}
-                    <Icon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
-                    <span className="relative z-10">{label}</span>
-                    <span className={`relative z-10 text-[10px] font-mono ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
-                      ({count})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
+          {/* Animated Sub-tabs */}
+          <div className="relative flex items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
+            {[
+              { key: 'albums', label: 'Albums', icon: Disc, count: albums.filter((a) => a.status === 'downloaded' || Number(a.downloaded_tracks) > 0).length },
+              { key: 'artists', label: 'Artists', icon: Mic2, count: artists.length },
+              { key: 'tracks', label: 'Tracks', icon: FileAudio, count: tracks.length },
+            ].map(({ key, label, icon: Icon, count }) => {
+              const isActive = activeTab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setTab(key)}
+                  className={`relative h-8 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
+                    }`}
+                >
+                  {isActive && (
+                    <motion.div
+                      layoutId="music-tab-slider"
+                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                    />
+                  )}
+                  <Icon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
+                  <span className="relative z-10">{label}</span>
+                  <span className={`relative z-10 text-[10px] font-mono ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
+                    ({count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Sort, Filters, Select + Right side controls */}
+          <div className="flex items-center justify-between gap-2 sm:gap-3 flex-1 min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
 
             {/* Sort Select */}
             <FilterSelect
@@ -513,13 +515,13 @@ export default function Music() {
                   if (selectMode) setSelectedAlbumIds(new Set());
                   setSelectMode(!selectMode);
                 }}
-                className={`h-9 sm:h-auto px-2.5 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0 ${selectMode
+                className={`w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors shrink-0 ${selectMode
                   ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
                   : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
                   }`}
                 title="Toggle Select Mode"
               >
-                {selectMode ? <CheckSquare className="w-3.5 h-3.5 text-cyan-400" /> : <Square className="w-3.5 h-3.5 text-slate-400" />}
+                {selectMode ? <CheckSquare className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-cyan-400" /> : <Square className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400" />}
                 <span className="hidden md:inline">Select</span>
               </button>
             )}
@@ -606,6 +608,51 @@ export default function Music() {
               </div>
             )}
           </div>
+          </div>
+        </div>
+
+        {/* Mobile-only item count + poster size slider */}
+        <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
+          <span className="text-xs text-slate-400 font-medium truncate">
+            {activeCountLabel}
+          </span>
+          {layoutMode === 'grid' && activeTab !== 'tracks' && (
+            <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
+              <button
+                type="button"
+                onClick={() => updatePosterSize(Math.max(90, posterSize - 15))}
+                className="p-1 text-slate-400 hover:text-white transition-colors"
+                title="Smaller cards"
+                aria-label="Smaller cards"
+              >
+                <Grid3x3 className="w-3.5 h-3.5" />
+              </button>
+              <input
+                type="range"
+                min="90"
+                max="240"
+                step="5"
+                value={posterSize}
+                onChange={(e) => updatePosterSize(Number(e.target.value))}
+                onDoubleClick={() => updatePosterSize(180)}
+                title={`Card size: ${posterSize}px`}
+                aria-label="Card size"
+                style={{
+                  background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)`
+                }}
+                className="w-24 xs:w-28 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#42a8f8] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
+              />
+              <button
+                type="button"
+                onClick={() => updatePosterSize(Math.min(240, posterSize + 15))}
+                className="p-1 text-slate-400 hover:text-white transition-colors"
+                title="Larger cards"
+                aria-label="Larger cards"
+              >
+                <LayoutGrid className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Expandable Advanced Filters Drawer */}
