@@ -106,8 +106,9 @@ const recomputeBookStatus = (bookId) => {
   if (!book) return null;
 
   const nextStatus = files.length > 0 ? 'downloaded' : (book.status === 'downloading' ? 'downloading' : 'missing');
-  const format = files[0]?.format || null;
-  db.prepare('UPDATE books SET status = ?, file_format = COALESCE(?, file_format), updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+  const distinctFormats = [...new Set(files.map((f) => f.format).filter(Boolean))];
+  const format = distinctFormats.length > 0 ? distinctFormats.join(' / ') : null;
+  db.prepare('UPDATE books SET status = ?, file_format = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
     .run(nextStatus, format, bookId);
   return nextStatus;
 };
@@ -157,6 +158,9 @@ const getAuthorById = (id, userId = 0) => {
       a.name as author_name,
       (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
       (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
+      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'ebook') as has_ebook,
+      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'audiobook') as has_audiobook,
+      (SELECT GROUP_CONCAT(DISTINCT bf.format) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_formats,
       (SELECT COALESCE(MAX(bp.progress_percent), 0) FROM book_progress bp WHERE bp.book_id = b.id AND bp.user_id = ?) as progress_percent
     FROM books b
     JOIN book_authors a ON a.id = b.author_id
@@ -285,6 +289,9 @@ const getBooks = (userId = 0) => {
       (SELECT COUNT(*) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_count,
       (SELECT COALESCE(SUM(bf.file_size), 0) FROM book_files bf WHERE bf.book_id = b.id) as total_size,
       (SELECT bf.media_kind FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' LIMIT 1) as downloaded_kind,
+      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'ebook') as has_ebook,
+      EXISTS(SELECT 1 FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded' AND bf.media_kind = 'audiobook') as has_audiobook,
+      (SELECT GROUP_CONCAT(DISTINCT bf.format) FROM book_files bf WHERE bf.book_id = b.id AND bf.status = 'downloaded') as file_formats,
       (SELECT COALESCE(MAX(bp.progress_percent), 0) FROM book_progress bp WHERE bp.book_id = b.id AND bp.user_id = ?) as progress_percent
     FROM books b
     JOIN book_authors a ON a.id = b.author_id

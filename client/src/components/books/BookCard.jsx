@@ -21,8 +21,10 @@ export default function BookCard({
   const isDownloaded = book.status === 'downloaded';
   const isDownloading = book.status === 'downloading';
   const coverUrl = bookCoverUrl(book);
-  const formatLabel = book.file_format ? String(book.file_format).toUpperCase() : '';
-  const isAudiobook = book.book_type === 'audiobook' || book.downloaded_kind === 'audiobook';
+  const formatLabel = (book.file_formats || book.file_format || '').toUpperCase();
+  const hasEbook = Boolean(book.has_ebook);
+  const hasAudiobook = Boolean(book.has_audiobook);
+  const isAudiobook = hasAudiobook || (!hasEbook && (book.book_type === 'audiobook' || book.downloaded_kind === 'audiobook'));
 
   const handleClick = () => {
     if (selectMode && onToggleSelect) {
@@ -109,22 +111,42 @@ export default function BookCard({
           )}
         </div>
 
-        {formatLabel && (
+        {(hasEbook || hasAudiobook || formatLabel) && (
           <div
             style={{ top: `${cardScale.cornerOffset}px`, right: `${cardScale.cornerOffset}px` }}
-            className="absolute z-20 pointer-events-none"
+            className="absolute z-20 pointer-events-none flex items-center gap-1"
           >
-            <span
-              style={{
-                height: `${cardScale.seasonHeight}px`,
-                paddingLeft: `${cardScale.seasonPaddingX}px`,
-                paddingRight: `${cardScale.seasonPaddingX}px`,
-                fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
-              }}
-              className="inline-flex items-center rounded-lg font-bold uppercase tracking-wider bg-slate-900/80 backdrop-blur text-slate-200 border border-white/15 shadow-lg leading-none"
-            >
-              {formatLabel}
-            </span>
+            {hasEbook && (
+              <span
+                title={formatLabel ? `eBook (${formatLabel})` : 'eBook available'}
+                style={{ width: `${cardScale.badgeSize}px`, height: `${cardScale.badgeSize}px` }}
+                className="inline-flex items-center justify-center rounded-full bg-slate-900/85 backdrop-blur text-emerald-400 border border-emerald-500/30 shadow-lg"
+              >
+                <BookOpen style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} />
+              </span>
+            )}
+            {hasAudiobook && (
+              <span
+                title={formatLabel ? `Audiobook (${formatLabel})` : 'Audiobook available'}
+                style={{ width: `${cardScale.badgeSize}px`, height: `${cardScale.badgeSize}px` }}
+                className="inline-flex items-center justify-center rounded-full bg-slate-900/85 backdrop-blur text-indigo-400 border border-indigo-500/30 shadow-lg"
+              >
+                <Headphones style={{ width: `${cardScale.badgeIconSize}px`, height: `${cardScale.badgeIconSize}px` }} />
+              </span>
+            )}
+            {!hasEbook && !hasAudiobook && formatLabel && (
+              <span
+                style={{
+                  height: `${cardScale.seasonHeight}px`,
+                  paddingLeft: `${cardScale.seasonPaddingX}px`,
+                  paddingRight: `${cardScale.seasonPaddingX}px`,
+                  fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
+                }}
+                className="inline-flex items-center rounded-lg font-bold uppercase tracking-wider bg-slate-900/80 backdrop-blur text-slate-200 border border-white/15 shadow-lg leading-none"
+              >
+                {formatLabel}
+              </span>
+            )}
           </div>
         )}
 
@@ -182,7 +204,9 @@ export default function BookCard({
                 {Math.round(Number(book.progress_percent))}%
               </span>
             )}
-            <span className="uppercase text-[10px] text-slate-500">{isAudiobook ? 'Audio' : 'eBook'}</span>
+            <span className="uppercase text-[10px] text-slate-500">
+              {hasEbook && hasAudiobook ? 'eBook · Audio' : isAudiobook ? 'Audio' : 'eBook'}
+            </span>
           </div>
         </div>
       </div>

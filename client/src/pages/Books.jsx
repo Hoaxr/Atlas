@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
 import {
-  BookOpen, Search, Plus, LayoutGrid, Grid3x3, List, User, FileText,
+  BookOpen, Headphones, Search, Plus, LayoutGrid, Grid3x3, List, User, FileText,
   CheckCircle2, AlertCircle, ChevronRight, X, Filter, RotateCcw,
   CheckSquare, Square, Trash2, Eye, EyeOff, Bookmark, Download, ArrowUpDown
 } from 'lucide-react';
@@ -169,7 +169,8 @@ export default function Books() {
         if (statusFilter === 'downloaded' && b.status !== 'downloaded') return false;
         if (statusFilter === 'missing' && b.status === 'downloaded') return false;
         if (statusFilter === 'monitored' && !b.monitored) return false;
-        if (typeFilter !== 'all' && b.book_type !== typeFilter) return false;
+        if (typeFilter === 'ebook' && !(b.has_ebook || b.book_type === 'ebook')) return false;
+        if (typeFilter === 'audiobook' && !(b.has_audiobook || b.book_type === 'audiobook')) return false;
         if (query.trim()) {
           const q = query.toLowerCase();
           if (
@@ -640,15 +641,34 @@ export default function Books() {
                               {book.release_year || '—'}
                             </td>
                             <td className="hidden md:table-cell py-2.5 px-4">
-                              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 border border-white/10">
-                                {book.book_type || 'ebook'}
-                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {(book.has_ebook || (!book.has_audiobook && (book.book_type || 'ebook') === 'ebook')) && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                    <BookOpen className="w-3 h-3" />
+                                    eBook
+                                  </span>
+                                )}
+                                {(book.has_audiobook || (!book.has_ebook && book.book_type === 'audiobook')) && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                                    <Headphones className="w-3 h-3" />
+                                    Audio
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="hidden lg:table-cell py-2.5 px-4">
-                              {book.file_format ? (
-                                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
-                                  {book.file_format}
-                                </span>
+                              {(book.file_formats || book.file_format) ? (
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  {String(book.file_formats || book.file_format)
+                                    .split(/[,/+]+/)
+                                    .map((f) => f.trim())
+                                    .filter(Boolean)
+                                    .map((fmt) => (
+                                      <span key={fmt} className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/25">
+                                        {fmt}
+                                      </span>
+                                    ))}
+                                </div>
                               ) : (
                                 <span className="text-slate-600 text-xs">—</span>
                               )}
