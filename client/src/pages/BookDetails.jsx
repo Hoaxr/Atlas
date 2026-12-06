@@ -530,6 +530,26 @@ export default function BookDetails() {
                     >
                       <Download className="w-3.5 h-3.5" /> Download
                     </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const fileName = f.file_path?.split('/').pop() || 'this file';
+                        if (!window.confirm(`Delete "${fileName}" from disk and library?`)) return;
+                        try {
+                          const res = await api.delete(`/library/books/files/${f.id}`);
+                          if (res.data?.status === 'success') {
+                            setBook(res.data.data);
+                            toast.success('File deleted');
+                          }
+                        } catch {
+                          toast.error('Failed to delete file');
+                        }
+                      }}
+                      className="inline-flex items-center justify-center p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors shrink-0"
+                      title="Delete file"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
               );

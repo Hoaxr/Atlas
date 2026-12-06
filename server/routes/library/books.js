@@ -164,6 +164,21 @@ router.get('/files/:id/stream', (req, res, next) => {
   }
 });
 
+router.delete('/files/:id', (req, res, next) => {
+  try {
+    const deleteFromDisk = req.query.deleteFromDisk !== 'false';
+    const updatedBook = bookLibraryService.deleteBookFile(
+      Number(req.params.id),
+      deleteFromDisk,
+      req.user?.id || 0
+    );
+    if (!updatedBook) return res.status(404).json({ status: 'error', message: 'Book file not found' });
+    res.json({ status: 'success', data: updatedBook });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Bulk Actions ─────────────────────────────────────────────────────────────
 
 router.post('/bulk', (req, res, next) => {

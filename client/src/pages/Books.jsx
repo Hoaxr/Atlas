@@ -816,12 +816,33 @@ export default function Books() {
                             </td>
                             <td className="hidden sm:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(f.file_size)}</td>
                             <td className="py-2.5 px-2.5 sm:px-4 text-right">
-                              <a
-                                href={bookFileStreamUrl(f.id, true)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold"
-                              >
-                                <Download className="w-3.5 h-3.5" /> File
-                              </a>
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <a
+                                  href={bookFileStreamUrl(f.id, true)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold"
+                                >
+                                  <Download className="w-3.5 h-3.5" /> File
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const fileName = f.file_path?.split('/').pop() || f.book_title || 'this file';
+                                    if (!window.confirm(`Delete "${fileName}" from disk and library?`)) return;
+                                    try {
+                                      await api.delete(`/library/books/files/${f.id}`);
+                                      setFiles((prev) => prev.filter((item) => item.id !== f.id));
+                                      toast.success('File deleted');
+                                      fetchData(true);
+                                    } catch {
+                                      toast.error('Failed to delete file');
+                                    }
+                                  }}
+                                  className="inline-flex items-center justify-center p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                                  title="Delete file"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}

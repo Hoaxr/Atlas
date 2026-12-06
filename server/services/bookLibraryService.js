@@ -455,6 +455,23 @@ const addBook = async ({
   return getBookById(bookId);
 };
 
+const deleteBookFile = (fileId, deleteFromDisk = true, userId = 0) => {
+  const file = db.prepare('SELECT * FROM book_files WHERE id = ?').get(fileId);
+  if (!file) return null;
+  if (deleteFromDisk && file.file_path) {
+    const resolved = path.resolve(file.file_path);
+    const { isPathContainedInLibrary } = require('../utils/fileUtils');
+    if (isPathContainedInLibrary(resolved) && fs.existsSync(resolved)) {
+      try { fs.unlinkSync(resolved); } catch { /* ignore */ }
+    }
+  }
+  db.prepare('DELETE FROM book_files WHERE id = ?').run(fileId);
+  recomputeBookStatus(file.book_id);
+  recomputeAuthorStatus(file.author_id);
+  eventBus.emit('event', { type: 'BOOK_FILE_DELETED', id: fileId, bookId: file.book_id });
+  return getBookById(file.book_id, userId);
+};
+
 const deleteBook = (id, deleteFiles = false) => {
   const book = db.prepare('SELECT * FROM books WHERE id = ?').get(id);
   if (!book) return false;
@@ -497,6 +514,7 @@ module.exports = {
   getFiles,
   addAuthor,
   addBook,
+  deleteBookFile,
   deleteBook,
   deleteAuthor,
 };
