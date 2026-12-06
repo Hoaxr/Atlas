@@ -324,37 +324,38 @@ export default function ArtistDetails() {
   return (
     <div className="flex-1 flex flex-col h-full overflow-y-auto bg-slate-950 text-slate-100 custom-scrollbar">
       {/* ── Top Nav Bar ────────────────────────────────────────────────────── */}
-      <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
+      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-white/5 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80 backdrop-blur-md sticky top-0 z-30">
         <button
           onClick={() => navigate('/music?tab=artists')}
-          className="flex items-center gap-2 text-sm font-semibold text-slate-400 hover:text-cyan-400 transition-colors"
+          className="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-slate-400 hover:text-cyan-400 transition-colors shrink-0"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Artists
+          <span className="hidden sm:inline">Back to Artists</span>
+          <span className="sm:hidden">Artists</span>
         </button>
 
         {/* Action buttons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
           <button
             onClick={handleToggleMonitor}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               artist.monitored
                 ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/25'
                 : 'bg-slate-900 text-slate-400 border border-white/5 hover:text-slate-200'
             }`}
           >
             {artist.monitored ? <Bookmark className="w-4 h-4 fill-cyan-400" /> : <BookmarkMinus className="w-4 h-4" />}
-            {artist.monitored ? 'Monitored' : 'Unmonitored'}
+            <span className="hidden sm:inline">{artist.monitored ? 'Monitored' : 'Unmonitored'}</span>
           </button>
 
           <button
             onClick={handleSearchMissing}
             disabled={searchingMissing}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-50"
             title="Search releases for missing albums"
           >
             <Search className={`w-4 h-4 ${searchingMissing ? 'animate-spin text-cyan-400' : ''}`} />
-            Auto Search
+            <span className="hidden sm:inline">Auto Search</span>
           </button>
 
           {downloadedAlbumsCount > 0 && (
@@ -366,7 +367,7 @@ export default function ArtistDetails() {
                   playArtist(artist);
                 }
               }}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors"
               title="Play all downloaded tracks by this artist"
             >
               {isCurrentArtistPlaying ? (
@@ -374,18 +375,18 @@ export default function ArtistDetails() {
               ) : (
                 <Play className="w-4 h-4 fill-slate-200 ml-0.5" />
               )}
-              {isCurrentArtistPlaying ? 'Pause Artist' : 'Play Artist'}
+              <span className="hidden md:inline">{isCurrentArtistPlaying ? 'Pause Artist' : 'Play Artist'}</span>
             </button>
           )}
 
           {selectedAlbum && (
             <button
               onClick={() => setManualSearchAlbum(selectedAlbum)}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors"
               title="Interactive release search for selected album"
             >
               <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
-              Interactive Search
+              <span className="hidden md:inline">Interactive Search</span>
             </button>
           )}
 
@@ -409,7 +410,7 @@ export default function ArtistDetails() {
       </div>
 
       {/* ── Artist Hero Header ──────────────────────────────────────────────── */}
-      <div className="relative px-6 py-8 border-b border-white/5 overflow-hidden">
+      <div className="relative px-4 sm:px-6 py-6 sm:py-8 border-b border-white/5 overflow-hidden">
         {/* Background Backdrop Glow */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           {artistImg && (
@@ -462,7 +463,7 @@ export default function ArtistDetails() {
                 )}
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
+              <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight">
                 {artist.name}
               </h1>
 
@@ -512,21 +513,21 @@ export default function ArtistDetails() {
       </div>
 
       {/* ── Scrollable Albums Section ───────────────────────────────────────── */}
-      <div className="px-6 pt-6 pb-2 max-w-7xl w-full mx-auto">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
+      <div className="px-4 sm:px-6 pt-5 sm:pt-6 pb-2 max-w-7xl w-full mx-auto">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
               <Disc className="w-5 h-5 text-cyan-400" />
-              <h2 className="text-base font-bold text-white tracking-wide uppercase">
+              <h2 className="text-sm sm:text-base font-bold text-white tracking-wide uppercase">
                 Albums ({filteredAlbums.length})
               </h2>
             </div>
 
             {hasSinglesOrEPs && (
-              <div className="flex items-center p-0.5 rounded-xl bg-slate-900 border border-white/5 ml-2">
+              <div className="flex items-center p-0.5 rounded-xl bg-slate-900 border border-white/5">
                 <button
                   onClick={() => setActiveTab('albums')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     activeTab === 'albums'
                       ? 'bg-cyan-500 text-slate-950 font-bold shadow'
                       : 'text-slate-400 hover:text-slate-200'
@@ -536,7 +537,7 @@ export default function ArtistDetails() {
                 </button>
                 <button
                   onClick={() => setActiveTab('singles')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     activeTab === 'singles'
                       ? 'bg-cyan-500 text-slate-950 font-bold shadow'
                       : 'text-slate-400 hover:text-slate-200'
@@ -546,7 +547,7 @@ export default function ArtistDetails() {
                 </button>
                 <button
                   onClick={() => setActiveTab('all')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                  className={`px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     activeTab === 'all'
                       ? 'bg-cyan-500 text-slate-950 font-bold shadow'
                       : 'text-slate-400 hover:text-slate-200'
@@ -559,7 +560,7 @@ export default function ArtistDetails() {
           </div>
 
           {/* Carousel Scroll Navigation Arrows */}
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2">
             <button
               onClick={() => handleScroll('left')}
               className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/5 transition-colors"
@@ -592,7 +593,7 @@ export default function ArtistDetails() {
             {filteredAlbums.map((album) => {
               const isSelected = selectedAlbum?.id === album.id;
               return (
-                <div key={album.id} className="w-48 shrink-0 snap-start">
+                <div key={album.id} className="w-36 sm:w-48 shrink-0 snap-start">
                   <AlbumCard
                     album={album}
                     subtitleMode="type"
@@ -608,7 +609,7 @@ export default function ArtistDetails() {
       </div>
 
       {/* ── Tracklist Section (Full Width Below Albums) ────────────────────── */}
-      <div className="px-6 py-6 flex-1 flex flex-col max-w-7xl w-full mx-auto">
+      <div className="px-3 sm:px-6 py-4 sm:py-6 pb-24 sm:pb-8 flex-1 flex flex-col max-w-7xl w-full mx-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-3 border-b border-white/5">
           <div className="flex items-center gap-3.5 min-w-0">
             {selectedAlbumCover ? (
@@ -719,17 +720,18 @@ export default function ArtistDetails() {
                 )}
 
                 <div className="bg-slate-900/60 border border-white/5 rounded-2xl overflow-hidden shadow-xl backdrop-blur-sm">
+                  <div className="overflow-x-auto">
                   <table className="w-full text-left">
                     <thead className="bg-slate-900/95 text-slate-400 border-b border-white/5 uppercase tracking-wider font-bold text-xs">
                       <tr>
-                        <th className="py-3.5 px-4 w-12 text-center">PLAY</th>
-                        <th className="py-3.5 px-4 w-14">#</th>
-                        <th className="py-3.5 px-4">TITLE</th>
-                        <th className="py-3.5 px-4">DURATION</th>
-                        <th className="py-3.5 px-4">FORMAT</th>
-                        <th className="py-3.5 px-4">BITRATE</th>
-                        <th className="py-3.5 px-4">SIZE</th>
-                        <th className="py-3.5 px-4 text-right">STATUS</th>
+                        <th className="py-3 px-2.5 sm:py-3.5 sm:px-4 w-10 sm:w-12 text-center">PLAY</th>
+                        <th className="py-3 px-2 sm:py-3.5 sm:px-4 w-10 sm:w-14">#</th>
+                        <th className="py-3 px-2.5 sm:py-3.5 sm:px-4">TITLE</th>
+                        <th className="hidden sm:table-cell py-3.5 px-4">DURATION</th>
+                        <th className="hidden md:table-cell py-3.5 px-4">FORMAT</th>
+                        <th className="hidden md:table-cell py-3.5 px-4">BITRATE</th>
+                        <th className="hidden md:table-cell py-3.5 px-4">SIZE</th>
+                        <th className="py-3 px-2.5 sm:py-3.5 sm:px-4 text-right">STATUS</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-slate-200">
@@ -750,7 +752,7 @@ export default function ArtistDetails() {
                                   : 'hover:bg-white/[0.03]'
                             }`}
                           >
-                            <td className="py-3.5 px-4 text-center">
+                            <td className="py-2.5 px-2.5 sm:py-3.5 sm:px-4 text-center">
                               {isTrackDownloaded ? (
                                 <button
                                   onClick={() => {
@@ -800,23 +802,23 @@ export default function ArtistDetails() {
                               )}
                             </td>
 
-                            <td className="py-3.5 px-4 text-slate-400 tabular-nums font-semibold text-sm">
+                            <td className="py-2.5 px-2 sm:py-3.5 sm:px-4 text-slate-400 tabular-nums font-semibold text-xs sm:text-sm">
                               {track.track_number ? String(track.track_number).padStart(2, '0') : '—'}
                             </td>
 
                             <td
-                              className={`py-3.5 px-4 font-semibold text-sm sm:text-base ${
+                              className={`py-2.5 px-2.5 sm:py-3.5 sm:px-4 font-semibold text-sm sm:text-base ${
                                 isMissing ? 'text-slate-400 italic' : 'text-slate-100 hover:text-cyan-300 transition-colors'
                               }`}
                             >
                               {track.title}
                             </td>
 
-                            <td className="py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
+                            <td className="hidden sm:table-cell py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
                               {formatDuration(track.duration)}
                             </td>
 
-                            <td className="py-3.5 px-4">
+                            <td className="hidden md:table-cell py-3.5 px-4">
                               {track.format ? (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                                   {track.format}
@@ -826,15 +828,15 @@ export default function ArtistDetails() {
                               )}
                             </td>
 
-                            <td className="py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
+                            <td className="hidden md:table-cell py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
                               {track.bitrate ? `${track.bitrate} kbps` : '—'}
                             </td>
 
-                            <td className="py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
+                            <td className="hidden md:table-cell py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
                               {track.file_size ? formatSize(track.file_size) : '—'}
                             </td>
 
-                            <td className="py-3.5 px-4 text-right">
+                            <td className="py-2.5 px-2.5 sm:py-3.5 sm:px-4 text-right">
                               {isMissing ? (
                                 <span className="inline-flex items-center gap-1.5 text-rose-400 font-semibold text-xs">
                                   <AlertCircle className="w-4 h-4" /> Missing
@@ -854,6 +856,7 @@ export default function ArtistDetails() {
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             ))

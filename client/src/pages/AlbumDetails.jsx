@@ -161,58 +161,59 @@ export default function AlbumDetails() {
   return (
     <div className="flex-1 flex flex-col h-full overflow-y-auto bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 custom-scrollbar">
       {/* ── Top Nav Bar ────────────────────────────────────────────────────── */}
-      <div className="px-6 py-4 border-b border-slate-200/60 dark:border-white/5 flex items-center justify-between">
+      <div className="px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-200/60 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
         <button
           onClick={() => {
             if (album.artist_id) navigate(`/music/artists/${album.artist_id}`);
             else navigate('/music?tab=albums');
           }}
-          className="flex items-center gap-2 text-xs font-semibold text-slate-400 hover:text-slate-100 transition-colors"
+          className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-slate-400 hover:text-slate-100 transition-colors min-w-0"
         >
-          <ArrowLeft className="w-4 h-4" />
-          {album.artist_name ? `Back to ${album.artist_name}` : 'Back to Albums'}
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span className="truncate max-w-[140px] sm:max-w-none">{album.artist_name ? `Back to ${album.artist_name}` : 'Back to Albums'}</span>
         </button>
 
         {/* Top Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             onClick={handleToggleMonitor}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
               album.monitored
                 ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/25'
                 : 'bg-slate-800 text-slate-400 border border-white/5 hover:text-slate-200'
             }`}
           >
             {album.monitored ? <Bookmark className="w-3.5 h-3.5 fill-cyan-400" /> : <BookmarkMinus className="w-3.5 h-3.5" />}
-            {album.monitored ? 'Monitored' : 'Unmonitored'}
+            <span className="hidden sm:inline">{album.monitored ? 'Monitored' : 'Unmonitored'}</span>
           </button>
 
           <button
             onClick={handleAutoSearch}
             disabled={searching}
-            className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-colors disabled:opacity-50"
             title="Auto-search release via indexers"
           >
             <Search className={`w-3.5 h-3.5 ${searching ? 'animate-spin text-cyan-400' : ''}`} />
-            Auto Search
+            <span className="hidden sm:inline">Auto Search</span>
           </button>
 
           {downloadedTracks > 0 && (
             <button
               onClick={() => playAlbum(album, album.tracks)}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center gap-1.5 shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-all hover:scale-105 active:scale-95"
+              className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center gap-1.5 shadow-[0_0_15px_rgba(6,182,212,0.3)] transition-all hover:scale-105 active:scale-95"
             >
               <Play className="w-3.5 h-3.5 fill-slate-950" />
-              Play Album
+              <span className="hidden sm:inline">Play Album</span>
             </button>
           )}
 
           <button
             onClick={() => setManualSearchOpen(true)}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-all font-bold"
+            className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/5 flex items-center gap-1.5 transition-all font-bold"
+            title="Interactive Search"
           >
             <Search className="w-3.5 h-3.5" />
-            Interactive Search
+            <span className="hidden md:inline">Interactive Search</span>
           </button>
 
           <button
@@ -226,10 +227,10 @@ export default function AlbumDetails() {
       </div>
 
       {/* ── Album Hero Header ──────────────────────────────────────────────── */}
-      <div className="relative px-6 py-8 border-b border-slate-200/60 dark:border-white/5 overflow-hidden bg-gradient-to-b from-cyan-950/25 via-slate-900/40 to-slate-950">
-        <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-6 max-w-6xl">
+      <div className="relative px-4 sm:px-6 py-6 sm:py-8 border-b border-slate-200/60 dark:border-white/5 overflow-hidden bg-gradient-to-b from-cyan-950/25 via-slate-900/40 to-slate-950">
+        <div className="relative z-10 flex flex-col md:flex-row items-center md:items-start gap-5 sm:gap-6 max-w-6xl">
           {/* Cover Art */}
-          <div className="w-48 h-48 md:w-56 md:h-56 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+          <div className="w-36 h-36 sm:w-48 sm:h-48 md:w-56 md:h-56 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-800 border-2 border-white/10 shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
             <img
               src={coverUrl}
               alt=""
@@ -278,7 +279,7 @@ export default function AlbumDetails() {
               )}
             </div>
 
-            <h1 className="text-3xl md:text-4xl font-black font-display tracking-tight text-white mb-1">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black font-display tracking-tight text-white mb-1">
               {album.title}
             </h1>
 
@@ -334,7 +335,7 @@ export default function AlbumDetails() {
       </div>
 
       {/* ── Track Listing Section ───────────────────────────────────────────── */}
-      <div className="p-6 flex-1 flex flex-col max-w-6xl w-full mx-auto">
+      <div className="p-3 sm:p-6 pb-24 sm:pb-8 flex-1 flex flex-col max-w-6xl w-full mx-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-white flex items-center gap-2">
             <Disc className="w-4 h-4 text-cyan-400" />
@@ -369,17 +370,18 @@ export default function AlbumDetails() {
                 )}
 
                 <div className="bg-slate-900/60 border border-white/5 rounded-2xl overflow-hidden shadow-xl backdrop-blur-sm">
+                  <div className="overflow-x-auto">
                   <table className="w-full text-left">
                     <thead className="bg-slate-900/95 text-slate-400 border-b border-white/5 uppercase tracking-wider font-bold text-xs">
                       <tr>
-                        <th className="py-3.5 px-4 w-12 text-center">PLAY</th>
-                        <th className="py-3.5 px-4 w-14">#</th>
-                        <th className="py-3.5 px-4">TITLE</th>
-                        <th className="py-3.5 px-4">DURATION</th>
-                        <th className="py-3.5 px-4">FORMAT</th>
-                        <th className="py-3.5 px-4">BITRATE</th>
-                        <th className="py-3.5 px-4">SIZE</th>
-                        <th className="py-3.5 px-4 text-right">STATUS</th>
+                        <th className="py-3 px-2.5 sm:py-3.5 sm:px-4 w-10 sm:w-12 text-center">PLAY</th>
+                        <th className="py-3 px-2 sm:py-3.5 sm:px-4 w-10 sm:w-14">#</th>
+                        <th className="py-3 px-2.5 sm:py-3.5 sm:px-4">TITLE</th>
+                        <th className="hidden sm:table-cell py-3.5 px-4">DURATION</th>
+                        <th className="hidden md:table-cell py-3.5 px-4">FORMAT</th>
+                        <th className="hidden md:table-cell py-3.5 px-4">BITRATE</th>
+                        <th className="hidden md:table-cell py-3.5 px-4">SIZE</th>
+                        <th className="py-3 px-2.5 sm:py-3.5 sm:px-4 text-right">STATUS</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-slate-200">
@@ -399,7 +401,7 @@ export default function AlbumDetails() {
                                   : 'hover:bg-white/[0.03]'
                             }`}
                           >
-                            <td className="py-3.5 px-4 text-center">
+                            <td className="py-2.5 px-2.5 sm:py-3.5 sm:px-4 text-center">
                               {isTrackDownloaded ? (
                                 <button
                                   onClick={() => {
@@ -448,16 +450,16 @@ export default function AlbumDetails() {
                                 <span className="text-slate-600 text-sm">—</span>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-400 tabular-nums font-semibold text-sm">
+                            <td className="py-2.5 px-2 sm:py-3.5 sm:px-4 text-slate-400 tabular-nums font-semibold text-xs sm:text-sm">
                               {track.track_number ? String(track.track_number).padStart(2, '0') : '—'}
                             </td>
-                            <td className={`py-3.5 px-4 font-semibold text-sm sm:text-base ${ isMissing ? 'text-slate-400 italic' : 'text-slate-100 hover:text-cyan-300 transition-colors' }`}>
+                            <td className={`py-2.5 px-2.5 sm:py-3.5 sm:px-4 font-semibold text-sm sm:text-base ${ isMissing ? 'text-slate-400 italic' : 'text-slate-100 hover:text-cyan-300 transition-colors' }`}>
                               {track.title}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
+                            <td className="hidden sm:table-cell py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
                               {formatDuration(track.duration)}
                             </td>
-                            <td className="py-3.5 px-4">
+                            <td className="hidden md:table-cell py-3.5 px-4">
                               {track.format ? (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                                   {track.format}
@@ -466,13 +468,13 @@ export default function AlbumDetails() {
                                 <span className="text-slate-600">—</span>
                               )}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
+                            <td className="hidden md:table-cell py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
                               {track.bitrate ? `${track.bitrate} kbps` : '—'}
                             </td>
-                            <td className="py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
+                            <td className="hidden md:table-cell py-3.5 px-4 text-slate-300 tabular-nums font-medium text-sm">
                               {track.file_size ? formatSize(track.file_size) : '—'}
                             </td>
-                            <td className="py-3.5 px-4 text-right">
+                            <td className="py-2.5 px-2.5 sm:py-3.5 sm:px-4 text-right">
                               {isMissing ? (
                                 <span className="inline-flex items-center gap-1.5 text-rose-400 font-semibold text-xs">
                                   <AlertCircle className="w-4 h-4" /> Missing
@@ -492,6 +494,7 @@ export default function AlbumDetails() {
                       })}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             ))

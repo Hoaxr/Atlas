@@ -68,13 +68,13 @@ export default function BookDetails() {
   const isDownloaded = book.status === 'downloaded';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 pb-24 sm:pb-6">
       <button onClick={() => navigate('/books')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-cyan-400 transition-colors">
         <ArrowLeft className="w-4 h-4" /> Back to Books
       </button>
 
-      <div className="glass-panel rounded-2xl border border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row gap-6">
-        <div className="w-36 sm:w-44 aspect-[2/3] rounded-xl bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center border border-white/10 relative">
+      <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6 flex flex-col sm:flex-row gap-5 sm:gap-6">
+        <div className="w-36 sm:w-44 aspect-[2/3] rounded-xl bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center border border-white/10 relative mx-auto sm:mx-0">
           <BookOpen className="w-10 h-10 text-slate-600" />
           <img
             src={bookCoverUrl(book)}
@@ -82,17 +82,11 @@ export default function BookDetails() {
             onError={(e) => { e.currentTarget.style.display = 'none'; }}
             className="absolute inset-0 w-full h-full object-cover"
           />
-          <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+        </div>
 
-        <div className="flex-1 min-w-0 space-y-4">
+        <div className="flex-1 min-w-0 space-y-4 text-center sm:text-left">
           <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1">
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
               <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                 isDownloaded ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
               }`}>
@@ -104,13 +98,7 @@ export default function BookDetails() {
               </span>
               {book.release_year && <span className="text-xs text-slate-400 tabular-nums">{book.release_year}</span>}
               {book.page_count && <span className="text-xs text-slate-400 tabular-nums">{book.page_count} pages</span>}
-              <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+            </div>
 
             <h1 className="text-2xl sm:text-3xl font-black text-slate-100 !mb-1">{book.title}</h1>
             <button
@@ -119,33 +107,21 @@ export default function BookDetails() {
             >
               {book.author_name}
             </button>
-            <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+          </div>
 
-          {book.overview && <p className="text-sm text-slate-300 leading-relaxed">{book.overview}</p>}
+          {book.overview && <p className="text-sm text-slate-300 leading-relaxed text-left">{book.overview}</p>}
 
           {genres.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
               {genres.slice(0, 8).map((g) => (
                 <span key={g} className="px-2.5 py-0.5 rounded-full text-xs bg-slate-800/80 text-slate-300 border border-white/10">
                   {g}
                 </span>
               ))}
-              <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+            </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2.5 pt-2">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-2.5 pt-2">
             {(() => {
               const readableFile = (book.files || []).find((f) => ['EPUB', 'PDF'].includes((f.format || '').toUpperCase()));
               const audioFiles = (book.files || []).filter((f) => f.media_kind === 'audiobook');
@@ -212,44 +188,20 @@ export default function BookDetails() {
             >
               <Trash2 className="w-4 h-4" /> Remove
             </button>
-            <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
-          <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
-        <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+          </div>
+        </div>
+      </div>
 
       <div className="bg-slate-900/50 border border-white/10 rounded-xl overflow-hidden shadow-xl">
-        <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider">Files ({(book.files || []).length})</h2>
-          <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+        </div>
         {(book.files || []).length === 0 ? (
           <p className="text-sm text-slate-500 p-6 text-center">No files imported yet. Use Search Releases to grab an eBook or audiobook.</p>
         ) : (
           <div className="divide-y divide-white/5">
             {book.files.map((f) => (
-              <div key={f.id} className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-800/40">
+              <div key={f.id} className="px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-slate-800/40">
                 <div className="flex items-center gap-3 min-w-0">
                   {f.media_kind === 'audiobook' ? <Headphones className="w-4 h-4 text-cyan-400 shrink-0" /> : <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />}
                   <div className="min-w-0">
@@ -258,21 +210,9 @@ export default function BookDetails() {
                       {f.format} · {formatSize(f.file_size)}
                       {f.bitrate ? ` · ${f.bitrate} kbps` : ''}
                     </p>
-                    <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
-                  <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
-                <div className="flex items-center gap-2 shrink-0">
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0 justify-end">
                   {['EPUB', 'PDF'].includes((f.format || '').toUpperCase()) && (
                     <button
                       type="button"
@@ -322,29 +262,11 @@ export default function BookDetails() {
                     <Download className="w-3.5 h-3.5" /> Download
                   </a>
                 </div>
-                <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+              </div>
             ))}
-            <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+          </div>
         )}
-        <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-      />
-    </div>
+      </div>
 
       {searchOpen && (
         <ManualSearchModal

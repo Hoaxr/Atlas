@@ -296,7 +296,7 @@ export default function Books() {
       )}
 
       {selectMode && selectedBookIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl shadow-2xl shadow-black/60 flex items-center gap-3">
+        <div className="fixed bottom-24 sm:bottom-6 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 bg-slate-900 border border-slate-800 px-3 sm:px-4 py-2 rounded-xl shadow-2xl shadow-black/60 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
           <span className="text-xs font-bold text-cyan-400">{selectedBookIds.size} selected</span>
           <div className="h-4 w-px bg-slate-800" />
           <button onClick={() => handleBatchAction('monitor')} disabled={batchProcessing} className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 flex items-center gap-1">
@@ -323,7 +323,7 @@ export default function Books() {
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 sm:gap-3 justify-between flex-wrap">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-wrap">
-            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0">
+            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
               {[
                 { key: 'books', label: 'Books', icon: BookOpen, count: books.length },
                 { key: 'authors', label: 'Authors', icon: User, count: authors.length },
@@ -335,7 +335,7 @@ export default function Books() {
                     key={key}
                     type="button"
                     onClick={() => setTab(key)}
-                    className={`relative h-8 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
+                    className={`relative h-8 px-2 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
                   >
                     {isActive && (
                       <motion.div
@@ -491,7 +491,7 @@ export default function Books() {
         )}
       </div>
 
-      <div className="relative min-h-[calc(100vh-200px)] pt-2">
+      <div className="relative min-h-[calc(100vh-200px)] pt-2 pb-24 sm:pb-6">
         {loading ? null : (
           <>
             {activeTab === 'books' && (
@@ -528,14 +528,14 @@ export default function Books() {
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                          {selectMode && <th className="py-3 px-3 w-8"></th>}
-                          <th className="py-3 px-4 font-medium w-12">Cover</th>
-                          <th className="py-3 px-4 font-medium">Title</th>
-                          <th className="py-3 px-4 font-medium">Author</th>
-                          <th className="py-3 px-4 font-medium">Year</th>
-                          <th className="py-3 px-4 font-medium">Type</th>
-                          <th className="py-3 px-4 font-medium">Status</th>
-                          <th className="py-3 px-4 font-medium text-right">Actions</th>
+                          {selectMode && <th className="py-3 px-2.5 sm:px-3 w-8"></th>}
+                          <th className="py-3 px-2.5 sm:px-4 font-medium w-12">Cover</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
+                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Author</th>
+                          <th className="hidden md:table-cell py-3 px-4 font-medium">Year</th>
+                          <th className="hidden md:table-cell py-3 px-4 font-medium">Type</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium">Status</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5 text-sm">
@@ -552,25 +552,28 @@ export default function Books() {
                                 </button>
                               </td>
                             )}
-                            <td className="py-2 px-4">
+                            <td className="py-2 px-2.5 sm:px-4">
                               <div className="w-8 h-11 rounded bg-slate-800 overflow-hidden border border-white/10">
                                 <img src={bookCoverUrl(book)} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
                               </div>
                             </td>
-                            <td className="py-2.5 px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">{book.title}</td>
-                            <td className="py-2.5 px-4 text-slate-400 hover:text-cyan-300" onClick={(e) => { e.stopPropagation(); navigate(`/books/authors/${book.author_id}`); }}>
+                            <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
+                              <div className="truncate max-w-[140px] sm:max-w-none">{book.title}</div>
+                              <div className="sm:hidden text-xs text-slate-400 truncate max-w-[140px]">{book.author_name}</div>
+                            </td>
+                            <td className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300" onClick={(e) => { e.stopPropagation(); navigate(`/books/authors/${book.author_id}`); }}>
                               {book.author_name}
                             </td>
-                            <td className="py-2.5 px-4 text-slate-300 tabular-nums">{book.release_year || '—'}</td>
-                            <td className="py-2.5 px-4 uppercase text-xs text-slate-400">{book.book_type || 'ebook'}</td>
-                            <td className="py-2.5 px-4">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            <td className="hidden md:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{book.release_year || '—'}</td>
+                            <td className="hidden md:table-cell py-2.5 px-4 uppercase text-xs text-slate-400">{book.book_type || 'ebook'}</td>
+                            <td className="py-2.5 px-2.5 sm:px-4">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${
                                 book.status === 'downloaded' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
                               }`}>
                                 {book.status === 'downloaded' ? 'Downloaded' : 'Missing'}
                               </span>
                             </td>
-                            <td className="py-2.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                            <td className="py-2.5 px-2.5 sm:px-4 text-right" onClick={(e) => e.stopPropagation()}>
                               <button onClick={() => setManualSearchBook(book)} className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-cyan-400">
                                 <Search className="w-3.5 h-3.5" />
                               </button>
@@ -687,27 +690,28 @@ export default function Books() {
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                          <th className="py-3 px-4 font-medium">Book</th>
-                          <th className="py-3 px-4 font-medium">Author</th>
-                          <th className="py-3 px-4 font-medium">Kind</th>
-                          <th className="py-3 px-4 font-medium">Format</th>
-                          <th className="py-3 px-4 font-medium">Size</th>
-                          <th className="py-3 px-4 font-medium text-right">Download</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium">Book</th>
+                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Author</th>
+                          <th className="hidden md:table-cell py-3 px-4 font-medium">Kind</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium">Format</th>
+                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Size</th>
+                          <th className="py-3 px-2.5 sm:px-4 font-medium text-right">Download</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5 text-sm">
                         {filteredFiles.map((f) => (
                           <tr key={f.id} className="hover:bg-slate-800/50 transition-colors">
-                            <td className="py-2.5 px-4 font-medium text-slate-200 cursor-pointer hover:text-cyan-400" onClick={() => navigate(`/books/${f.book_id}`)}>
-                              {f.book_title}
+                            <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 cursor-pointer hover:text-cyan-400" onClick={() => navigate(`/books/${f.book_id}`)}>
+                              <div className="truncate max-w-[160px] sm:max-w-none">{f.book_title}</div>
+                              <div className="sm:hidden text-xs text-slate-400 truncate max-w-[160px]">{f.author_name}</div>
                             </td>
-                            <td className="py-2.5 px-4 text-slate-400">{f.author_name}</td>
-                            <td className="py-2.5 px-4 capitalize text-slate-300">{f.media_kind}</td>
-                            <td className="py-2.5 px-4">
+                            <td className="hidden sm:table-cell py-2.5 px-4 text-slate-400">{f.author_name}</td>
+                            <td className="hidden md:table-cell py-2.5 px-4 capitalize text-slate-300">{f.media_kind}</td>
+                            <td className="py-2.5 px-2.5 sm:px-4">
                               <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 uppercase">{f.format || '—'}</span>
                             </td>
-                            <td className="py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(f.file_size)}</td>
-                            <td className="py-2.5 px-4 text-right">
+                            <td className="hidden sm:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(f.file_size)}</td>
+                            <td className="py-2.5 px-2.5 sm:px-4 text-right">
                               <a
                                 href={bookFileStreamUrl(f.id, true)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold"

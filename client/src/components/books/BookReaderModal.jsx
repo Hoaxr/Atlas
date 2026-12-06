@@ -263,7 +263,7 @@ export default function BookReaderModal({ open, onClose, book, file }) {
                 <span className="hidden sm:inline">Chapters</span>
               </button>
 
-              <div className="hidden sm:flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
+              <div className="flex items-center bg-[#101e31] border border-[#1c2d46] rounded-lg p-0.5">
                 <button
                   type="button"
                   onClick={() => setFontSize((s) => Math.max(13, s - 1))}
@@ -272,7 +272,7 @@ export default function BookReaderModal({ open, onClose, book, file }) {
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <span className="px-2 text-xs font-mono text-slate-300">{fontSize}px</span>
+                <span className="hidden sm:inline px-2 text-xs font-mono text-slate-300">{fontSize}px</span>
                 <button
                   type="button"
                   onClick={() => setFontSize((s) => Math.min(26, s + 1))}
@@ -322,7 +322,7 @@ export default function BookReaderModal({ open, onClose, book, file }) {
       {/* Main Content */}
       <div className="relative flex-1 flex min-h-0 overflow-hidden">
         {!isPdf && tocOpen && chapters.length > 0 && (
-          <div className="w-72 border-r border-[#1c2d46] bg-[#0d1829] overflow-y-auto p-3 space-y-1 shrink-0">
+          <div className="absolute inset-y-0 left-0 z-20 sm:static w-72 max-w-[85vw] border-r border-[#1c2d46] bg-[#0d1829] overflow-y-auto p-3 space-y-1 shrink-0 shadow-2xl sm:shadow-none">
             <p className="px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Contents ({chapters.length})
             </p>

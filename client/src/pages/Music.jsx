@@ -402,7 +402,7 @@ export default function Music() {
 
       {/* ── Floating Batch Action Bar ────────────────────────────────────────── */}
       {selectMode && selectedAlbumIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 bg-slate-900 border border-slate-800 px-4 py-2 rounded-xl shadow-2xl shadow-black/60 flex items-center gap-3 animate-fade-in">
+        <div className="fixed bottom-24 sm:bottom-6 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 bg-slate-900 border border-slate-800 px-3 sm:px-4 py-2 rounded-xl shadow-2xl shadow-black/60 flex flex-wrap items-center justify-center gap-2 sm:gap-3 animate-fade-in">
           <span className="text-xs font-bold text-cyan-400">
             {selectedAlbumIds.size} selected
           </span>
@@ -464,7 +464,7 @@ export default function Music() {
           {/* Left side: Sub-tabs, Sort & Filters */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-wrap">
             {/* Animated Sub-tabs */}
-            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0">
+            <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
               {[
                 { key: 'artists', label: 'Artists', icon: Mic2, count: artists.length },
                 { key: 'albums', label: 'Albums', icon: Disc, count: albums.length },
@@ -476,7 +476,7 @@ export default function Music() {
                     key={key}
                     type="button"
                     onClick={() => setTab(key)}
-                    className={`relative h-8 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
+                    className={`relative h-8 px-2 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1 sm:gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
                       }`}
                   >
                     {isActive && (
@@ -743,7 +743,7 @@ export default function Music() {
       </div>
 
       {/* ── Content Area (Matches Movies / Shows Dashboard) ───────────────── */}
-      <div className="relative min-h-[calc(100vh-200px)] pt-2">
+      <div className="relative min-h-[calc(100vh-200px)] pt-2 pb-24 sm:pb-6">
           {loading ? null : (
             <>
               {/* ── ALBUMS TAB ──────────────────────────────────────────────── */}
@@ -791,15 +791,15 @@ export default function Music() {
                         <table className="w-full text-left border-collapse">
                           <thead>
                             <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                              {selectMode && <th className="py-3 px-3 w-8"></th>}
-                              <th className="py-3 px-4 font-medium w-12">Cover</th>
-                              <th className="py-3 px-4 font-medium">Title</th>
-                              <th className="py-3 px-4 font-medium">Artist</th>
-                              <th className="py-3 px-4 font-medium">Year</th>
-                              <th className="py-3 px-4 font-medium">Tracks</th>
-                              <th className="py-3 px-4 font-medium">Format</th>
-                              <th className="py-3 px-4 font-medium">Status</th>
-                              <th className="py-3 px-4 font-medium text-right">Actions</th>
+                              {selectMode && <th className="py-3 px-2.5 sm:px-3 w-8"></th>}
+                              <th className="py-3 px-2.5 sm:px-4 font-medium w-12">Cover</th>
+                              <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
+                              <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
+                              <th className="hidden md:table-cell py-3 px-4 font-medium">Year</th>
+                              <th className="hidden md:table-cell py-3 px-4 font-medium">Tracks</th>
+                              <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
+                              <th className="py-3 px-2.5 sm:px-4 font-medium">Status</th>
+                              <th className="py-3 px-2.5 sm:px-4 font-medium text-right">Actions</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5 text-sm">
@@ -836,7 +836,7 @@ export default function Music() {
                                       </button>
                                     </td>
                                   )}
-                                  <td className="py-2 px-4">
+                                  <td className="py-2 px-2.5 sm:px-4">
                                     <div className="relative w-9 h-9 rounded-lg overflow-hidden bg-slate-800 group/rowcover border border-white/10">
                                       <img
                                         src={album.cover_url || albumCoverUrl(album)}
@@ -869,11 +869,12 @@ export default function Music() {
                                       )}
                                     </div>
                                   </td>
-                                  <td className="py-2.5 px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
-                                    {album.title}
+                                  <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
+                                    <div className="truncate max-w-[140px] sm:max-w-none">{album.title}</div>
+                                    <div className="sm:hidden text-xs text-slate-400 truncate max-w-[140px]">{album.artist_name}</div>
                                   </td>
                                   <td
-                                    className="py-2.5 px-4 text-slate-400 hover:text-cyan-300 transition-colors"
+                                    className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 transition-colors"
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       navigate(`/music/artists/${album.artist_id}`);
@@ -881,8 +882,8 @@ export default function Music() {
                                   >
                                     {album.artist_name}
                                   </td>
-                                  <td className="py-2.5 px-4 text-slate-300 tabular-nums">{album.year || '—'}</td>
-                                  <td className="py-2.5 px-4 text-slate-300 tabular-nums">
+                                  <td className="hidden md:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{album.year || '—'}</td>
+                                  <td className="hidden md:table-cell py-2.5 px-4 text-slate-300 tabular-nums">
                                     {Math.max(album.expected_track_count || 0, album.track_count || 0)}
                                     {album.disc_count > 1 && (
                                       <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 font-medium whitespace-nowrap">
@@ -890,7 +891,7 @@ export default function Music() {
                                       </span>
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-4">
+                                  <td className="hidden lg:table-cell py-2.5 px-4">
                                     {(album.status === 'downloaded' || album.downloaded_tracks > 0) && album.file_format ? (
                                       <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 uppercase whitespace-nowrap">
                                         {album.file_format}
@@ -1095,12 +1096,12 @@ export default function Music() {
                         <table className="w-full text-left border-collapse">
                           <thead>
                             <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                              <th className="py-3 px-4 font-medium">Artist</th>
-                              <th className="py-3 px-4 font-medium">Disambiguation</th>
-                              <th className="py-3 px-4 font-medium">Albums</th>
-                              <th className="py-3 px-4 font-medium">Tracks</th>
-                              <th className="py-3 px-4 font-medium">Status</th>
-                              <th className="py-3 px-4 font-medium text-right">View</th>
+                              <th className="py-3 px-2.5 sm:px-4 font-medium">Artist</th>
+                              <th className="hidden md:table-cell py-3 px-4 font-medium">Disambiguation</th>
+                              <th className="py-3 px-2.5 sm:px-4 font-medium">Albums</th>
+                              <th className="hidden sm:table-cell py-3 px-4 font-medium">Tracks</th>
+                              <th className="hidden sm:table-cell py-3 px-4 font-medium">Status</th>
+                              <th className="py-3 px-2.5 sm:px-4 font-medium text-right">View</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5 text-sm">
@@ -1112,8 +1113,8 @@ export default function Music() {
                                   className="hover:bg-slate-800/50 transition-colors cursor-pointer group"
                                   onClick={() => navigate(`/music/artists/${artist.id}`)}
                                 >
-                                  <td className="py-2.5 px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
-                                    <div className="flex items-center gap-3">
+                                  <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 group-hover:text-cyan-400 transition-colors">
+                                    <div className="flex items-center gap-2.5 sm:gap-3">
                                       <div className="relative w-8 h-8 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center text-cyan-400 overflow-hidden shrink-0">
                                         <Mic2 className="w-4 h-4" />
                                         {imgUrl && (
@@ -1127,11 +1128,11 @@ export default function Music() {
                                           />
                                         )}
                                       </div>
-                                      <span>{artist.name}</span>
+                                      <span className="truncate max-w-[140px] sm:max-w-none">{artist.name}</span>
                                     </div>
                                   </td>
-                                  <td className="py-2.5 px-4 text-slate-400">{artist.disambiguation || '—'}</td>
-                                  <td className="py-2.5 px-4 tabular-nums">
+                                  <td className="hidden md:table-cell py-2.5 px-4 text-slate-400">{artist.disambiguation || '—'}</td>
+                                  <td className="py-2.5 px-2.5 sm:px-4 tabular-nums">
                                     <span className={
                                       (artist.downloaded_albums || 0) === 0 && (artist.partial_albums || 0) === 0
                                         ? 'text-slate-400 font-semibold'
@@ -1142,8 +1143,8 @@ export default function Music() {
                                       {artist.downloaded_albums || 0}/{artist.album_count || 0}
                                     </span>
                                   </td>
-                                  <td className="py-2.5 px-4 text-slate-300 tabular-nums">{artist.track_count || 0}</td>
-                                  <td className="py-2.5 px-4">
+                                  <td className="hidden sm:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{artist.track_count || 0}</td>
+                                  <td className="hidden sm:table-cell py-2.5 px-4">
                                     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                                       artist.monitored
                                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
@@ -1180,16 +1181,16 @@ export default function Music() {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="border-b border-white/10 bg-slate-950/60 text-slate-400 text-xs uppercase tracking-wider">
-                            <th className="py-3 px-4 font-medium w-12 text-center">Play</th>
-                            <th className="py-3 px-4 font-medium w-12">#</th>
-                            <th className="py-3 px-4 font-medium">Title</th>
-                            <th className="py-3 px-4 font-medium">Artist</th>
-                            <th className="py-3 px-4 font-medium">Album</th>
-                            <th className="py-3 px-4 font-medium">Duration</th>
-                            <th className="py-3 px-4 font-medium">Format</th>
-                            <th className="py-3 px-4 font-medium">Bitrate</th>
-                            <th className="py-3 px-4 font-medium">Size</th>
-                            <th className="py-3 px-4 font-medium">Status</th>
+                            <th className="py-3 px-2.5 sm:px-4 font-medium w-10 sm:w-12 text-center">Play</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-medium w-12">#</th>
+                            <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
+                            <th className="hidden md:table-cell py-3 px-4 font-medium">Album</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-medium">Duration</th>
+                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
+                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Bitrate</th>
+                            <th className="hidden lg:table-cell py-3 px-4 font-medium">Size</th>
+                            <th className="py-3 px-2.5 sm:px-4 font-medium text-right sm:text-left">Status</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-white/5 text-sm">
@@ -1202,7 +1203,7 @@ export default function Music() {
                                 key={track.id}
                                 className={`hover:bg-slate-800/50 transition-colors group/trackrow ${isThisTrackPlaying ? 'bg-cyan-500/10' : ''}`}
                               >
-                                <td className="py-2.5 px-4 text-center">
+                                <td className="py-2.5 px-2.5 sm:px-4 text-center">
                                   {isDownloaded ? (
                                     <button
                                       onClick={() => {
@@ -1232,14 +1233,15 @@ export default function Music() {
                                     <span className="text-slate-600">—</span>
                                   )}
                                 </td>
-                                <td className="py-2.5 px-4 text-slate-500 tabular-nums text-xs">
+                                <td className="hidden sm:table-cell py-2.5 px-4 text-slate-500 tabular-nums text-xs">
                                   {track.track_number ? String(track.track_number).padStart(2, '0') : '—'}
                                 </td>
-                                <td className="py-2.5 px-4 font-medium text-slate-200">
-                                  {track.title}
+                                <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200">
+                                  <div className="truncate max-w-[160px] sm:max-w-none">{track.title}</div>
+                                  <div className="sm:hidden text-xs text-slate-400 truncate max-w-[160px]">{track.artist_name}</div>
                                 </td>
                                 <td
-                                  className="py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors"
+                                  className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors"
                                   onClick={() => {
                                     if (track.artist_id) navigate(`/music/artists/${track.artist_id}`);
                                   }}
@@ -1247,15 +1249,15 @@ export default function Music() {
                                   {track.artist_name}
                                 </td>
                                 <td
-                                  className="py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors"
+                                  className="hidden md:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors"
                                   onClick={() => {
                                     if (track.album_id) navigate(`/music/albums/${track.album_id}`);
                                   }}
                                 >
                                   {track.album_title}
                                 </td>
-                                <td className="py-2.5 px-4 text-slate-300 tabular-nums">{formatDuration(track.duration)}</td>
-                                <td className="py-2.5 px-4">
+                                <td className="hidden sm:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{formatDuration(track.duration)}</td>
+                                <td className="hidden lg:table-cell py-2.5 px-4">
                                   {track.format ? (
                                     <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 uppercase whitespace-nowrap">
                                       {track.format}
@@ -1264,9 +1266,9 @@ export default function Music() {
                                     <span className="text-slate-600">—</span>
                                   )}
                                 </td>
-                                <td className="py-2.5 px-4 text-slate-400 tabular-nums">{track.bitrate ? `${track.bitrate} kbps` : '—'}</td>
-                                <td className="py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(track.file_size)}</td>
-                                <td className="py-2.5 px-4">
+                                <td className="hidden lg:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{track.bitrate ? `${track.bitrate} kbps` : '—'}</td>
+                                <td className="hidden lg:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(track.file_size)}</td>
+                                <td className="py-2.5 px-2.5 sm:px-4 text-right sm:text-left">
                                   {isDownloaded ? (
                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-500/10 text-emerald-400 border-emerald-500/20">
                                       Ready

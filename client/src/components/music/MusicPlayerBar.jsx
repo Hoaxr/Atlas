@@ -86,7 +86,7 @@ export default function MusicPlayerBar() {
     <>
       {/* ── Up-Next Queue Drawer ────────────────────────────────────────────── */}
       {queueVisible && (
-        <div className="fixed bottom-20 right-4 sm:right-6 w-80 sm:w-96 max-h-[420px] bg-slate-950/95 border border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 flex flex-col overflow-hidden animate-fade-in">
+        <div className="fixed bottom-24 sm:bottom-20 left-3 right-3 sm:left-auto sm:right-6 sm:w-96 max-h-[60vh] sm:max-h-[420px] bg-slate-950/95 border border-white/10 rounded-2xl shadow-2xl backdrop-blur-2xl z-50 flex flex-col overflow-hidden animate-fade-in">
           {/* Header */}
           <div className="p-3.5 border-b border-white/5 flex items-center justify-between bg-slate-900/60">
             <div className="flex items-center gap-2">
@@ -152,7 +152,7 @@ export default function MusicPlayerBar() {
                         e.stopPropagation();
                         removeFromQueue(idx);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-400 transition-opacity"
+                      className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-400 transition-opacity"
                       title="Remove from queue"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -217,7 +217,7 @@ export default function MusicPlayerBar() {
                   {currentTrack.artist_name || 'Unknown Artist'}
                 </button>
                 {formatLabel && (
-                  <span className="shrink-0 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  <span className="hidden sm:inline-flex shrink-0 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
                     {formatLabel}
                   </span>
                 )}
@@ -229,7 +229,7 @@ export default function MusicPlayerBar() {
                   if (currentTrack.book_id) navigate(`/books/${currentTrack.book_id}`);
                   else if (currentTrack.album_id) navigate(`/music/albums/${currentTrack.album_id}`);
                 }}
-                className="text-xs sm:text-sm text-slate-300 hover:text-white transition-colors truncate cursor-pointer mt-0.5 text-left block"
+                className="text-xs sm:text-sm text-slate-300 hover:text-white transition-colors truncate cursor-pointer mt-0.5 text-left block w-full"
                 title={currentTrack.title || currentTrack.album_title}
               >
                 {currentTrack.title || currentTrack.album_title || 'Unknown Track'}

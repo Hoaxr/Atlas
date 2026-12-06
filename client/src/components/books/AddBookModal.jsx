@@ -116,7 +116,7 @@ export default function AddBookModal({ open, onClose, onAdded }) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 border-b border-slate-800/80">
+        <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-4 border-b border-slate-800/80">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex bg-[#101e31] p-1 rounded-xl border border-[#1c2d46]">
               <button
@@ -153,7 +153,7 @@ export default function AddBookModal({ open, onClose, onAdded }) {
             </div>
           </div>
 
-          <form onSubmit={handleSearch} className="flex gap-2">
+          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input

@@ -58,13 +58,13 @@ export default function BookAuthorDetails() {
   if (!author) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 pb-24 sm:pb-6">
       <button onClick={() => navigate('/books?tab=authors')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-cyan-400 transition-colors">
         <ArrowLeft className="w-4 h-4" /> Back to Books
       </button>
 
-      <div className="glass-panel rounded-2xl border border-white/10 p-5 sm:p-6 flex flex-col sm:flex-row gap-6">
-        <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center border border-white/10">
+      <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6 flex flex-col sm:flex-row gap-5 sm:gap-6">
+        <div className="w-28 h-28 sm:w-40 sm:h-40 rounded-2xl bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center border border-white/10 mx-auto sm:mx-0">
           <User className="w-12 h-12 text-slate-600" />
           <img
             src={bookAuthorImageUrl(author)}
@@ -74,8 +74,8 @@ export default function BookAuthorDetails() {
           />
         </div>
 
-        <div className="flex-1 min-w-0 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex-1 min-w-0 space-y-3 text-center sm:text-left">
+          <div className="flex flex-wrap items-center justify-center sm:justify-between gap-3">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-100 !mb-0">{author.name}</h1>
             <div className="flex items-center gap-2">
               <button
