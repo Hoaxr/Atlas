@@ -260,9 +260,9 @@ const findAlbumFolderCover = (folderPath) => {
     if (match) return path.join(folderPath, match);
   }
 
-  // Fall back to any image file in the directory that is not back/inlay/disc/screenshot
+  // Fall back to any image file in the directory that is not back/inlay/disc/screenshot/spectrogram/track-numbered
   const candidateImages = images.filter(n =>
-    !/back|rear|inlay|tray|spine|cd\d*|disc\d*|matrix|booklet|proof|screenshot|\.log$/i.test(n)
+    !/^\d{1,3}[\s._-]|back|rear|inlay|tray|spine|cd\d*|disc\d*|matrix|booklet|proof|screenshot|spek|spectr|aucdtect|lossless|cutoff|freq|eac|xld|flac|\.log$/i.test(n)
   );
   if (candidateImages.length > 0) {
     return path.join(folderPath, candidateImages[0]);
