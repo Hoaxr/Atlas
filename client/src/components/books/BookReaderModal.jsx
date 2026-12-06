@@ -75,6 +75,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
   const pendingScrollPercentRef = useRef(null);
   const saveTimerRef = useRef(null);
   const latestStateRef = useRef({ chapterIndex: 0, scrollPercent: 0, totalChapters: 0 });
+  const initialProgressRef = useRef(initialProgress);
+  initialProgressRef.current = initialProgress;
+  const onProgressSavedRef = useRef(onProgressSaved);
+  onProgressSavedRef.current = onProgressSaved;
 
   const isPdf = (file?.format || '').toUpperCase() === 'PDF' || /\.pdf$/i.test(file?.file_path || '');
   const streamUrl = file ? bookFileStreamUrl(file.id, false) : '';
@@ -93,11 +97,11 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
         scroll_percent: clampedScroll,
         progress_percent: overall,
       });
-      if (res.data?.data && onProgressSaved) {
-        onProgressSaved(res.data.data);
+      if (res.data?.data && onProgressSavedRef.current) {
+        onProgressSavedRef.current(res.data.data);
       }
     } catch { /* ignore */ }
-  }, [book?.id, file?.id, onProgressSaved]);
+  }, [book?.id, file?.id]);
 
   const scheduleSaveProgress = useCallback((chIdx, scrollPct, totalCh) => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -223,9 +227,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
 
         let savedIdx = 0;
         let savedScroll = 0;
-        if (initialProgress && Number(initialProgress.file_id) === Number(file.id)) {
-          savedIdx = Number(initialProgress.chapter_index) || 0;
-          savedScroll = Number(initialProgress.scroll_percent) || 0;
+        const initProg = initialProgressRef.current;
+        if (initProg && Number(initProg.file_id) === Number(file.id)) {
+          savedIdx = Number(initProg.chapter_index) || 0;
+          savedScroll = Number(initProg.scroll_percent) || 0;
         } else {
           try {
             const raw = localStorage.getItem(`atlas_book_reader_${file.id}`);
@@ -259,7 +264,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       cleanupAssets();
     };
-  }, [open, file, isPdf, cleanupAssets, initialProgress]);
+  }, [open, file, isPdf, cleanupAssets]);
 
   useEffect(() => {
     if (!open || isPdf || chapters.length === 0 || !zipRef.current) return;
@@ -330,11 +335,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
               <button
                 type="button"
                 onClick={() => setTocOpen((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${
-                  tocOpen
-                    ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
-                    : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:text-white'
-                }`}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-colors ${tocOpen
+                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                  : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:text-white'
+                  }`}
                 title="Table of Contents"
               >
                 <List className="w-3.5 h-3.5" />
@@ -367,9 +371,8 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
                     key={key}
                     type="button"
                     onClick={() => setTheme(key)}
-                    className={`px-2 py-1 rounded text-xs font-semibold transition-colors ${
-                      theme === key ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400 hover:text-slate-200'
-                    }`}
+                    className={`px-2 py-1 rounded text-xs font-semibold transition-colors ${theme === key ? 'bg-cyan-500/20 text-cyan-300' : 'text-slate-400 hover:text-slate-200'
+                      }`}
                   >
                     {t.label}
                   </button>
@@ -412,11 +415,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
                   setChapterIndex(idx);
                   setTocOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium truncate transition-colors ${
-                  idx === chapterIndex
-                    ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
-                    : 'text-slate-300 hover:bg-[#162740]'
-                }`}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-medium truncate transition-colors ${idx === chapterIndex
+                  ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                  : 'text-slate-300 hover:bg-[#162740]'
+                  }`}
               >
                 {ch.title}
               </button>
