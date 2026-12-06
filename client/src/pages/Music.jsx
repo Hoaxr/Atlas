@@ -97,12 +97,8 @@ export default function Music() {
       <div
         ref={ref}
         {...props}
-        style={{
-          ...style,
-          display: 'grid',
-          gridTemplateColumns: `repeat(auto-fill, minmax(var(--poster-size, ${posterSize}px), 1fr))`,
-          gap: '1rem',
-        }}
+        style={style}
+        className="dashboard-poster-grid gap-3 sm:gap-4 pb-6"
       >
         {children}
       </div>
@@ -112,7 +108,7 @@ export default function Music() {
         {children}
       </div>
     ),
-  }), [posterSize]);
+  }), []);
 
   // Fetch data
   const fetchData = useCallback(async (silent = false) => {

@@ -270,8 +270,8 @@ h1, h2, h3, h4, h5, h6, .font-display {
 /* Dynamic responsive poster grid */
 .dashboard-poster-grid {
   display: grid !important;
-  /* Mobile: minimum 2 columns (clamped to max 50% - gap), scaled proportionally from poster size */
-  grid-template-columns: repeat(auto-fill, minmax(min(calc(50% - 6px), max(80px, calc(var(--poster-size, 180px) * 0.72))), 1fr));
+  /* Mobile: scales from 4 cols (min) through 3/2 cols (default) up to 1 col (max) */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(78px, calc(var(--poster-size, 180px) * 0.85))), 1fr));
 }
 
 @media (min-width: 640px) {
