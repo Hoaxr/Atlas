@@ -9,9 +9,9 @@ import api from '../../lib/api';
 import { bookFileStreamUrl } from '../../lib/posterUrl';
 
 const THEMES = {
-  dark: { label: 'Dark', bg: 'bg-[#0b1320]', text: 'text-slate-200', prose: 'prose-invert', border: 'border-[#1c2d46]' },
-  sepia: { label: 'Sepia', bg: 'bg-[#f4ecd8]', text: 'text-[#3b2f1e]', prose: '', border: 'border-[#dccbb0]' },
-  light: { label: 'Light', bg: 'bg-white', text: 'text-slate-900', prose: '', border: 'border-slate-200' },
+  dark: { label: 'Dark', bg: 'bg-[#0b1320]', text: 'text-slate-200', prose: 'prose-invert', border: 'border-[#1c2d46]', balloon: 'bg-[#0d1829]/85 border-[#1c2d46] text-cyan-400 hover:text-white' },
+  sepia: { label: 'Sepia', bg: 'bg-[#f4ecd8]', text: 'text-[#3b2f1e]', prose: '', border: 'border-[#dccbb0]', balloon: 'bg-[#ebe0c6]/90 border-[#d2bea0] text-[#5c4931] hover:text-[#3b2f1e]' },
+  light: { label: 'Light', bg: 'bg-white', text: 'text-slate-900', prose: '', border: 'border-slate-200', balloon: 'bg-slate-100/90 border-slate-300 text-slate-700 hover:text-slate-950' },
 };
 
 const resolveRelativePath = (baseDir, relPath) => {
@@ -462,7 +462,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
           <button
             type="button"
             onClick={() => setChromeHidden(false)}
-            className="fixed top-3 left-3 z-30 w-9 h-9 rounded-full bg-[#0d1829]/85 backdrop-blur-md border border-[#1c2d46] text-cyan-400 hover:text-white shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95"
+            className={`fixed top-3 left-3 z-30 w-9 h-9 rounded-full backdrop-blur-md border shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${activeTheme.balloon}`}
             title="Show reader controls"
             aria-label="Show reader controls"
           >
