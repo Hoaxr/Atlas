@@ -30,7 +30,7 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
             {title}
           </span>
           {badgeText && (
-            <span className="hidden sm:inline-flex items-center text-[11px] font-medium text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2.5 py-0.5 rounded-full">
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-800/60 border border-white/10 px-2 py-0.5 rounded-md">
               {badgeText}
             </span>
           )}
