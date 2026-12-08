@@ -571,7 +571,7 @@ export default function Layout() {
               {visibleNavSections.map((section, sectionIdx) => (
                 <div key={section.title} className="space-y-1">
                   <div className={clsx("px-3 mb-1.5", desktopCollapsed && "lg:hidden")}>
-                    <h3 className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+                    <h3 className="text-[11px] font-semibold text-slate-700 dark:text-white uppercase tracking-wider">
                       {section.title}
                     </h3>
                   </div>
@@ -589,7 +589,7 @@ export default function Layout() {
                         className={({ isActive }) =>
                           clsx(
                             'group relative flex items-center py-2 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
-                            desktopCollapsed ? 'justify-between px-3.5 lg:justify-center lg:px-0' : 'justify-between px-3.5',
+                            desktopCollapsed ? 'justify-between pl-5 pr-3.5 lg:justify-center lg:px-0' : 'justify-between pl-5 pr-3.5',
                             isActive
                               ? 'font-semibold'
                               : 'font-medium text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40'
