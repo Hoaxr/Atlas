@@ -373,6 +373,11 @@ router.get('/stats', (req, res, next) => {
       musicSize = trackAgg?.s || 0;
     } catch { /* tables might not exist yet */ }
 
+    let booksCount = 0;
+    try {
+      booksCount = db.prepare('SELECT COUNT(*) as c FROM books').get()?.c || 0;
+    } catch { /* tables might not exist yet */ }
+
     const moviesCount = movieAgg.total;
     const showsCount = showAgg.total;
     const totalFileSize = movieAgg.totalSize + showAgg.totalSize + epAgg.totalSize + musicSize;
@@ -395,6 +400,7 @@ router.get('/stats', (req, res, next) => {
       artists: artistsCount,
       albums: albumsCount,
       tracks: tracksCount,
+      books: booksCount,
       musicSize,
       totalMovies: moviesCount,
       totalShows: showsCount,
@@ -608,7 +614,7 @@ router.get('/watched-tmdb', (req, res, next) => {
 router.post('/scan', async (req, res, next) => {
   try {
     const mode = req.body?.mode || 'full';
-    const validModes = ['full', 'movies', 'shows', 'music', 'new', 'refresh', 'rematch', 'subtitles'];
+    const validModes = ['full', 'movies', 'shows', 'music', 'books', 'new', 'refresh', 'rematch', 'subtitles'];
     if (!validModes.includes(mode)) {
       return res.status(400).json({ status: 'error', message: `Invalid scan mode. Must be one of: ${validModes.join(', ')}` });
     }

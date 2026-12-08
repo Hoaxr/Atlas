@@ -307,6 +307,19 @@ const hasColumn = (table, column) => {
   return cols.includes(column);
 };
 
+const pruneNonDownloadedMusicAlbums = (database) => {
+  database.exec(`
+    DELETE FROM music_albums
+    WHERE status NOT IN ('downloaded', 'downloading', 'partial')
+      AND (folder_path IS NULL OR folder_path = '')
+      AND NOT EXISTS (
+        SELECT 1 FROM music_tracks mt
+        WHERE mt.album_id = music_albums.id
+          AND (mt.status = 'downloaded' OR (mt.file_path IS NOT NULL AND mt.file_path != ''))
+      );
+  `);
+};
+
 const MIGRATIONS = [
   {
     id: 1,
@@ -1959,18 +1972,12 @@ const MIGRATIONS = [
   {
     id: 65,
     name: 'prune_non_downloaded_music_albums',
-    run: (db) => {
-      db.exec(`
-        DELETE FROM music_albums
-        WHERE status NOT IN ('downloaded', 'downloading', 'partial')
-          AND (folder_path IS NULL OR folder_path = '')
-          AND NOT EXISTS (
-            SELECT 1 FROM music_tracks mt
-            WHERE mt.album_id = music_albums.id
-              AND (mt.status = 'downloaded' OR (mt.file_path IS NOT NULL AND mt.file_path != ''))
-          );
-      `);
-    }
+    run: (db) => pruneNonDownloadedMusicAlbums(db)
+  },
+  {
+    id: 66,
+    name: 'prune_readded_non_downloaded_music_albums',
+    run: (db) => pruneNonDownloadedMusicAlbums(db)
   }
 ];
 

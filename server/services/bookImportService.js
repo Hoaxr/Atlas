@@ -265,6 +265,25 @@ const scanBookLibrary = async () => {
     eventBus.emit('event', { type: 'BOOK_LIBRARY_SCANNED', addedBooks, addedFiles, removedFiles });
   }
 
+  try {
+    require('../routes/library/system').invalidateStatsCache();
+  } catch { /* ignore */ }
+
+  // Enrich newly scanned books with covers & metadata in the background
+  if (affectedBookIds.size > 0) {
+    const idsToEnrich = Array.from(affectedBookIds);
+    setImmediate(async () => {
+      for (const bId of idsToEnrich) {
+        try {
+          await bookLibraryService.resolveAndCacheBookCover(bId);
+        } catch { /* non-fatal */ }
+      }
+      if (idsToEnrich.length > 0) {
+        eventBus.emit('event', { type: 'BOOK_LIBRARY_SCANNED', addedBooks: 0, addedFiles: 0, removedFiles: 0 });
+      }
+    });
+  }
+
   return {
     scannedFiles,
     addedBooks,

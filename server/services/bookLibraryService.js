@@ -91,6 +91,118 @@ const cacheBookCover = async (bookId, coverUrl) => {
   } catch { /* non-fatal */ }
 };
 
+const _bookCoverInFlight = new Map();
+
+/**
+ * Resolve and cache a book's cover from local folder artwork, stored cover_url,
+ * or Open Library / Google Books search, backfilling missing book metadata.
+ */
+const resolveAndCacheBookCover = async (bookId) => {
+  const id = Number(bookId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+
+  const dest = bookCoverCachePath(id);
+  if (fs.existsSync(dest)) return dest;
+
+  if (_bookCoverInFlight.has(id)) return _bookCoverInFlight.get(id);
+
+  const promise = (async () => {
+    try {
+      const book = db.prepare(`
+        SELECT b.*, a.name as author_name
+        FROM books b
+        LEFT JOIN book_authors a ON a.id = b.author_id
+        WHERE b.id = ?
+      `).get(id);
+      if (!book) return null;
+
+      // 1. Check local folder cover image (cover.jpg, folder.jpg, etc.)
+      if (book.folder_path) {
+        const localCover = imageService.findAlbumFolderCover(book.folder_path);
+        if (localCover && imageService.copyImageToCache(localCover, dest)) {
+          return dest;
+        }
+      }
+
+      // 2. Try existing cover_url
+      if (book.cover_url) {
+        await cacheBookCover(id, book.cover_url);
+        if (fs.existsSync(dest)) return dest;
+      }
+
+      // 3. Search Open Library / Google Books by author + title
+      const query = `${book.author_name && book.author_name !== 'Unknown Author' ? `${book.author_name} ` : ''}${book.title}`.trim();
+      if (!query) return null;
+
+      const results = await bookMetadataService.searchBooks(query, 6);
+      if (!Array.isArray(results) || results.length === 0) return null;
+
+      const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const targetTitle = norm(book.title);
+      const targetAuthor = book.author_name && book.author_name !== 'Unknown Author' ? norm(book.author_name) : '';
+
+      const match =
+        results.find((r) => {
+          const rt = norm(r.title);
+          const ra = norm(r.author_name);
+          const titleMatch = rt && targetTitle && (rt === targetTitle || rt.includes(targetTitle) || targetTitle.includes(rt));
+          const authorMatch = !targetAuthor || !ra || ra.includes(targetAuthor) || targetAuthor.includes(ra);
+          return titleMatch && authorMatch && (r.cover_url || (r.fallback_covers && r.fallback_covers.length > 0));
+        }) ||
+        results.find((r) => r.cover_url || (r.fallback_covers && r.fallback_covers.length > 0));
+
+      if (!match) return null;
+
+      const candidates = [match.cover_url, ...(match.fallback_covers || [])].filter(Boolean);
+      let cachedUrl = null;
+      for (const url of candidates) {
+        await cacheBookCover(id, url);
+        if (fs.existsSync(dest)) {
+          cachedUrl = url;
+          break;
+        }
+      }
+
+      // Backfill missing metadata onto the scanned book row
+      const safeOlid = match.olid && !db.prepare('SELECT 1 FROM books WHERE olid = ? AND id != ?').get(match.olid, id)
+        ? match.olid
+        : null;
+      const genresJson = Array.isArray(match.genres) && match.genres.length > 0 ? JSON.stringify(match.genres) : null;
+
+      db.prepare(`
+        UPDATE books SET
+          cover_url = COALESCE(NULLIF(cover_url, ''), ?),
+          olid = COALESCE(NULLIF(olid, ''), ?),
+          release_year = COALESCE(release_year, ?),
+          page_count = COALESCE(page_count, ?),
+          isbn_13 = COALESCE(NULLIF(isbn_13, ''), ?),
+          isbn_10 = COALESCE(NULLIF(isbn_10, ''), ?),
+          genres = CASE WHEN genres IS NULL OR genres = '[]' THEN COALESCE(?, genres) ELSE genres END,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `).run(
+        cachedUrl || match.cover_url || null,
+        safeOlid,
+        match.release_year || null,
+        match.page_count || null,
+        match.isbn_13 || null,
+        match.isbn_10 || null,
+        genresJson,
+        id
+      );
+
+      return fs.existsSync(dest) ? dest : null;
+    } catch {
+      return null;
+    } finally {
+      _bookCoverInFlight.delete(id);
+    }
+  })();
+
+  _bookCoverInFlight.set(id, promise);
+  return promise;
+};
+
 const cacheAuthorImage = async (authorId, imageUrl) => {
   if (!authorId || !imageUrl) return;
   const dest = authorImageCachePath(authorId);
@@ -559,6 +671,7 @@ module.exports = {
   bookCoverCachePath,
   authorImageCachePath,
   cacheBookCover,
+  resolveAndCacheBookCover,
   cacheAuthorImage,
   recomputeBookStatus,
   recomputeAuthorStatus,

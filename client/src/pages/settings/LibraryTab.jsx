@@ -9,10 +9,11 @@ import ToggleRow from '../../components/shared/ToggleRow';
 import { SettingsSection, SettingsHeader, SettingsLabel, SettingsHelper } from '../../components/settings/layout';
 
 const SCAN_MODES = [
-  { value: 'full',      label: 'Full Scan',       desc: 'Everything — movies, TV shows, music, metadata' },
+  { value: 'full',      label: 'Full Scan',       desc: 'Everything — movies, TV shows, music, books' },
   { value: 'movies',    label: 'Movies Only',     desc: 'Scan only the movies root folders' },
   { value: 'shows',     label: 'TV Shows Only',   desc: 'Scan only the TV shows root folders' },
   { value: 'music',     label: 'Music Only',      desc: 'Scan only the music root folders' },
+  { value: 'books',     label: 'Books Only',      desc: 'Scan only the books root folders' },
   { value: 'new',       label: 'New Files Only',   desc: 'Only detect and add new media files' },
   { value: 'refresh',   label: 'Refresh Metadata', desc: 'Re-scan resolutions, codecs, ratings & sizes' },
   { value: 'rematch',   label: 'Re-match Files',   desc: 'Re-match existing files to TMDB (fix bad matches)' },
@@ -30,7 +31,7 @@ export default function LibraryTab({
   const modeMenuRef = useOutsideClick(() => setModeMenuOpen(false), modeMenuOpen);
 
   const onScanClick = (mode) => {
-    if (!settings?.tmdbApiKey && mode !== 'music' && mode !== 'subtitles') {
+    if (!settings?.tmdbApiKey && !['music', 'books', 'subtitles'].includes(mode)) {
       customAlert('TMDB API Key is required to scan movies and TV shows. Please configure it in Connections.', 'error');
       return;
     }
@@ -217,6 +218,19 @@ export default function LibraryTab({
                   </div>
                 </details>
               )}
+            </div>
+          )}
+
+          {/* Book Items found */}
+          {(data?.addedBooksCount > 0 || data?.addedBookFilesCount > 0) && (
+            <div>
+              <p className="text-xs text-emerald-400 mt-2 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />{' '}
+                {data.addedBooksCount > 0 && `${data.addedBooksCount} new book${data.addedBooksCount !== 1 ? 's' : ''}`}
+                {data.addedBooksCount > 0 && data.addedBookFilesCount > 0 && ' & '}
+                {data.addedBookFilesCount > 0 && `${data.addedBookFilesCount} file${data.addedBookFilesCount !== 1 ? 's' : ''}`}
+                {' found'}
+              </p>
             </div>
           )}
 

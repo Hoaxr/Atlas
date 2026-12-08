@@ -158,7 +158,7 @@ const addArtist = async (mbid, rootFolderPath = null, qualityProfileId = null, {
   // Only sync full discography when explicitly requested
   if (syncAlbums) {
     try {
-      await syncArtistAlbums(newArtist.id, artist.releaseGroups || []);
+      await syncArtistAlbums(newArtist.id, artist.releaseGroups || [], { insertMissing: true });
     } catch (err) {
       console.error(`[Music] Failed to sync albums for artist ${artist.name}:`, err.message);
     }
@@ -178,7 +178,7 @@ const cleanAlbumTitle = (title) => {
     .trim();
 };
 
-const syncArtistAlbums = async (artistId, releaseGroups) => {
+const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false } = {}) => {
   const artist = db.prepare('SELECT * FROM music_artists WHERE id = ?').get(artistId);
   if (!artist || !Array.isArray(releaseGroups)) return;
 
@@ -216,7 +216,7 @@ const syncArtistAlbums = async (artistId, releaseGroups) => {
       `).run(rg.mbid, rg.releaseDate, rg.year, rg.albumType || 'Album', match.id);
 
       match.mbid = match.mbid || rg.mbid;
-    } else {
+    } else if (insertMissing) {
       // 3. Insert new missing release from artist's discography (Albums only — no Singles or EPs)
       const isAlbum = (rg.albumType || 'Album').toLowerCase() === 'album';
       if (!isAlbum) continue;

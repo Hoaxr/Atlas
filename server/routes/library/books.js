@@ -179,9 +179,10 @@ router.delete('/files/:id', (req, res, next) => {
   }
 });
 
-router.post('/scan', async (req, res, next) => {
+  router.post('/scan', async (req, res, next) => {
   try {
     const result = await bookImportService.scanBookLibrary();
+    try { require('./system').invalidateStatsCache(); } catch { /* ignore */ }
     res.json({ status: 'success', data: result });
   } catch (err) {
     next(err);
@@ -297,6 +298,7 @@ router.delete('/:id', (req, res, next) => {
     const deleteFiles = req.query.deleteFiles === 'true';
     const ok = bookLibraryService.deleteBook(req.params.id, deleteFiles);
     if (!ok) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    try { require('./system').invalidateStatsCache(); } catch { /* ignore */ }
     res.json({ status: 'success', message: 'Book removed' });
   } catch (err) {
     next(err);
@@ -307,11 +309,11 @@ router.get('/:id/cover', async (req, res) => {
   try {
     const book = db.prepare('SELECT id, cover_url FROM books WHERE id = ?').get(req.params.id);
     if (!book) return res.status(404).end();
-    const cachePath = bookLibraryService.bookCoverCachePath(book.id);
-    if (!fs.existsSync(cachePath) && book.cover_url) {
-      await bookLibraryService.cacheBookCover(book.id, book.cover_url);
+    let cachePath = bookLibraryService.bookCoverCachePath(book.id);
+    if (!fs.existsSync(cachePath)) {
+      cachePath = await bookLibraryService.resolveAndCacheBookCover(book.id);
     }
-    if (fs.existsSync(cachePath)) {
+    if (cachePath && fs.existsSync(cachePath)) {
       return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800' } });
     }
     res.status(404).end();

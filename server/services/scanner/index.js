@@ -45,20 +45,22 @@ const stopScan = () => {
 const doScan = async (mode = 'full') => {
   const allPaths = db.prepare('SELECT * FROM library_paths').all();
   const musicPaths = allPaths.filter(p => p.type === 'music');
+  const bookPaths = allPaths.filter(p => p.type === 'books');
   
-  // Only scan movies and tv paths for video modes — skip downloads and music
+  // Only scan movies and tv paths for video modes — skip downloads, music, and books
   let paths = allPaths.filter(p => p.type === 'movies' || p.type === 'tv');
   
   if (mode === 'movies') {
     paths = paths.filter(p => p.type === 'movies');
   } else if (mode === 'shows') {
     paths = paths.filter(p => p.type === 'tv');
-  } else if (mode === 'music') {
+  } else if (mode === 'music' || mode === 'books') {
     paths = [];
   }
 
   const hasVideoPaths = paths.length > 0;
   const hasMusicPaths = musicPaths.length > 0;
+  const hasBookPaths = bookPaths.length > 0;
 
   if (mode === 'music' && !hasMusicPaths) {
     scanProgress.isScanning = false;
@@ -70,7 +72,17 @@ const doScan = async (mode = 'full') => {
     return;
   }
 
-  if (mode !== 'music' && !hasVideoPaths && !hasMusicPaths) {
+  if (mode === 'books' && !hasBookPaths) {
+    scanProgress.isScanning = false;
+    scanProgress.currentFile = 'Finished';
+    scanProgress.currentPhase = 'Finished';
+    const eventBus = require('../eventBus');
+    eventBus.info('Scan complete: no book library paths configured');
+    try { require('../../routes/library/system').invalidateStatsCache(); } catch { /* ignore */ }
+    return;
+  }
+
+  if (!['music', 'books'].includes(mode) && !hasVideoPaths && !hasMusicPaths && !hasBookPaths) {
     scanProgress.isScanning = false;
     scanProgress.currentFile = 'Finished';
     scanProgress.currentPhase = 'Finished';
@@ -80,11 +92,13 @@ const doScan = async (mode = 'full') => {
     return;
   }
 
+  const fullStages = (hasVideoPaths ? 5 : 0) + (hasMusicPaths ? 1 : 0) + (hasBookPaths ? 1 : 0);
   const MODE_STAGES = {
-    full:      hasMusicPaths ? (hasVideoPaths ? 6 : 1) : 5,
+    full:      Math.max(1, fullStages),
     movies:    5,
     shows:     5,
     music:     1,
+    books:     1,
     new:       3,
     refresh:   1,
     rematch:   3,
@@ -348,6 +362,25 @@ const doScan = async (mode = 'full') => {
         scanProgress.emptyPaths.push({ path: 'Music', error: 'No music root folders configured' });
       }
     }
+
+    // ════════════════════════════════════════════
+    // Stage: Scan books library
+    // ════════════════════════════════════════════
+    const scanBooks = ['full', 'books'].includes(mode);
+    if (scanBooks && !scanProgress.cancelled) {
+      if (hasBookPaths) {
+        nextStage('Scanning books library...');
+        const { scanBookLibrary } = require('../bookImportService');
+        const bookResult = await scanBookLibrary();
+
+        scanProgress.addedBooksCount = (scanProgress.addedBooksCount || 0) + (bookResult.addedBooks || 0);
+        scanProgress.addedBookFilesCount = (scanProgress.addedBookFilesCount || 0) + (bookResult.addedFiles || 0);
+        scanProgress.processedFiles = bookResult.scannedFiles || 0;
+        scanProgress.totalFiles = bookResult.scannedFiles || 0;
+      } else if (mode === 'books') {
+        scanProgress.emptyPaths.push({ path: 'Books', error: 'No book root folders configured' });
+      }
+    }
   } catch (error) {
     const isCancelled = error?.message === 'Scan cancelled by user';
     if (isCancelled) {
@@ -376,13 +409,14 @@ async function completeScan() {
     eventBus.info('Library scan cancelled');
   } else {
     scanProgress.currentPhase = 'Finished';
-    const added = scanProgress.addedMoviesCount + scanProgress.addedShowsCount + (scanProgress.addedTracksCount || 0);
+    const added = scanProgress.addedMoviesCount + scanProgress.addedShowsCount + (scanProgress.addedTracksCount || 0) + (scanProgress.addedBooksCount || 0);
     const failed = (scanProgress.failedMovies?.length || 0) + (scanProgress.failedShows?.length || 0);
     if (added > 0 || failed > 0) {
       const parts = [];
       if (scanProgress.addedMoviesCount > 0) parts.push(`${scanProgress.addedMoviesCount} movie${scanProgress.addedMoviesCount !== 1 ? 's' : ''}`);
       if (scanProgress.addedShowsCount > 0) parts.push(`${scanProgress.addedShowsCount} show${scanProgress.addedShowsCount !== 1 ? 's' : ''}`);
       if (scanProgress.addedTracksCount > 0) parts.push(`${scanProgress.addedTracksCount} music track${scanProgress.addedTracksCount !== 1 ? 's' : ''}`);
+      if (scanProgress.addedBooksCount > 0) parts.push(`${scanProgress.addedBooksCount} book${scanProgress.addedBooksCount !== 1 ? 's' : ''}`);
       eventBus.success(`Scan complete: ${parts.join(', ')} added${failed > 0 ? `, ${failed} failed` : ''}`);
     } else {
       eventBus.info('Scan complete: no new items found');
@@ -413,6 +447,8 @@ const scanLibrary = async (mode = 'full') => {
     addedEpisodesCount: 0,
     addedTracksCount: 0,
     addedMusicAlbumsCount: 0,
+    addedBooksCount: 0,
+    addedBookFilesCount: 0,
     addedMovies: [],
     addedShows: [],
     addedTracks: [],

@@ -647,10 +647,8 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
       const art = db.prepare('SELECT id, name, mbid, last_refreshed_at FROM music_artists WHERE id = ?').get(artistId);
       if (!art) continue;
 
-      const hasMonitoredAlbums = db.prepare("SELECT COUNT(*) as count FROM music_albums WHERE artist_id = ? AND status = 'monitored'").get(artistId)?.count > 0;
-
-      // If the artist already has an MBID and has their discography synced with monitored albums, skip re-syncing during file scan
-      if (art.mbid && art.last_refreshed_at && hasMonitoredAlbums) {
+      // If the artist already has an MBID and has been refreshed, skip re-syncing during file scan
+      if (art.mbid && art.last_refreshed_at) {
         continue;
       }
 
