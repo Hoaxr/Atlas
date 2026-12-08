@@ -282,7 +282,7 @@ const getFreshLayoutData = () => {
   let musicCount = 0;
   let booksCount = 0;
   try {
-    musicCount = db.prepare('SELECT COUNT(*) as c FROM music_artists').get()?.c || 0;
+    musicCount = db.prepare('SELECT COUNT(*) as c FROM music_albums').get()?.c || 0;
   } catch { /* tables might not exist yet */ }
   try {
     booksCount = db.prepare('SELECT COUNT(*) as c FROM books').get()?.c || 0;

@@ -13,7 +13,7 @@ import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { cachedMusic, setCachedMusic } from '../lib/libraryCache';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
-import { artistImageUrl } from '../lib/posterUrl';
+import { artistImageUrl, albumCoverUrl } from '../lib/posterUrl';
 import { useGlobalPosterSize, getPosterCardScale } from '../lib/posterSize';
 import useWebSocket from '../lib/useWebSocket';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
@@ -1169,26 +1169,28 @@ export default function Music() {
                     description="Tracks appear once albums are imported."
                   />
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="border-b border-white/5 text-slate-400 text-sm">
-                          <th className="py-3 px-2.5 sm:px-4 font-medium w-10 sm:w-12 text-center">Play</th>
-                          <th className="hidden sm:table-cell py-3 px-4 font-medium w-12">#</th>
-                          <th className="py-3 px-2.5 sm:px-4 font-medium">Title</th>
-                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Artist</th>
-                          <th className="hidden md:table-cell py-3 px-4 font-medium">Album</th>
-                          <th className="hidden sm:table-cell py-3 px-4 font-medium">Duration</th>
-                          <th className="hidden lg:table-cell py-3 px-4 font-medium">Format</th>
-                          <th className="hidden lg:table-cell py-3 px-4 font-medium">Bitrate</th>
-                          <th className="hidden lg:table-cell py-3 px-4 font-medium">Size</th>
-                          <th className="py-3 px-2.5 sm:px-4 font-medium text-right sm:text-left">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-white/5">
+                  <div className="bg-slate-900/50 border border-white/10 rounded-2xl overflow-hidden shadow-xl">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-slate-950/50 border-b border-white/10 text-slate-400 text-[11px] uppercase tracking-wider">
+                            <th className="py-3 px-2.5 sm:px-4 font-semibold w-10 sm:w-12 text-center">Play</th>
+                            <th className="hidden sm:table-cell py-3 px-3 font-semibold w-10 text-center">#</th>
+                            <th className="py-3 px-2.5 sm:px-4 font-semibold">Title</th>
+                            <th className="hidden sm:table-cell py-3 px-4 font-semibold">Artist</th>
+                            <th className="hidden md:table-cell py-3 px-4 font-semibold">Album</th>
+                            <th className="hidden sm:table-cell py-3 px-3 font-semibold text-right whitespace-nowrap">Duration</th>
+                            <th className="hidden lg:table-cell py-3 px-3 font-semibold whitespace-nowrap">Format</th>
+                            <th className="hidden lg:table-cell py-3 px-3 font-semibold text-right whitespace-nowrap">Bitrate</th>
+                            <th className="hidden lg:table-cell py-3 px-3 font-semibold text-right whitespace-nowrap">Size</th>
+                            <th className="py-3 px-2.5 sm:px-4 font-semibold text-right whitespace-nowrap">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5 text-sm">
                           {filteredTracks.map((track) => {
                             const isDownloaded = track.status === 'downloaded' || track.file_path;
                             const isThisTrackPlaying = currentTrack?.id === track.id && isPlaying;
+                            const coverUrl = track.album_id ? albumCoverUrl(track.album_id) : null;
 
                             return (
                               <tr
@@ -1225,42 +1227,55 @@ export default function Music() {
                                     <span className="text-slate-600">—</span>
                                   )}
                                 </td>
-                                <td className="hidden sm:table-cell py-2.5 px-4 text-slate-500 tabular-nums text-xs">
+                                <td className="hidden sm:table-cell py-2.5 px-3 text-center text-slate-500 tabular-nums text-xs">
                                   {track.track_number ? String(track.track_number).padStart(2, '0') : '—'}
                                 </td>
-                                <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200">
-                                  <div className="truncate max-w-[160px] sm:max-w-none">{track.title}</div>
-                                  <div className="sm:hidden text-xs text-slate-400 truncate max-w-[160px]">{track.artist_name}</div>
+                                <td className="py-2.5 px-2.5 sm:px-4 font-medium text-slate-200 max-w-[220px] sm:max-w-[280px] lg:max-w-[340px]">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {coverUrl && (
+                                      <img
+                                        src={coverUrl}
+                                        alt=""
+                                        loading="lazy"
+                                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                        className="w-8 h-8 rounded-md object-cover bg-slate-800 border border-white/10 shrink-0"
+                                      />
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="truncate text-slate-100">{track.title}</div>
+                                      <div className="sm:hidden text-xs text-slate-400 truncate">{track.artist_name}</div>
+                                    </div>
+                                  </div>
                                 </td>
                                 <td
-                                  className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors"
+                                  className="hidden sm:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors max-w-[180px]"
                                   onClick={() => {
                                     if (track.artist_id) navigate(`/music/artists/${track.artist_id}`);
                                   }}
                                 >
-                                  {track.artist_name}
+                                  <div className="truncate">{track.artist_name}</div>
                                 </td>
                                 <td
-                                  className="hidden md:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors"
+                                  className="hidden md:table-cell py-2.5 px-4 text-slate-400 hover:text-cyan-300 cursor-pointer transition-colors max-w-[200px]"
                                   onClick={() => {
                                     if (track.album_id) navigate(`/music/albums/${track.album_id}`);
                                   }}
                                 >
-                                  {track.album_title}
+                                  <div className="truncate">{track.album_title}</div>
                                 </td>
-                                <td className="hidden sm:table-cell py-2.5 px-4 text-slate-300 tabular-nums">{formatDuration(track.duration)}</td>
-                                <td className="hidden lg:table-cell py-2.5 px-4">
+                                <td className="hidden sm:table-cell py-2.5 px-3 text-right text-slate-300 tabular-nums text-xs whitespace-nowrap">{formatDuration(track.duration)}</td>
+                                <td className="hidden lg:table-cell py-2.5 px-3 whitespace-nowrap">
                                   {track.format ? (
-                                    <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 uppercase whitespace-nowrap">
+                                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-800 text-slate-300 border border-slate-700 uppercase whitespace-nowrap">
                                       {track.format}
                                     </span>
                                   ) : (
                                     <span className="text-slate-600">—</span>
                                   )}
                                 </td>
-                                <td className="hidden lg:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{track.bitrate ? `${track.bitrate} kbps` : '—'}</td>
-                                <td className="hidden lg:table-cell py-2.5 px-4 text-slate-400 tabular-nums">{formatSize(track.file_size)}</td>
-                                <td className="py-2.5 px-2.5 sm:px-4 text-right sm:text-left">
+                                <td className="hidden lg:table-cell py-2.5 px-3 text-right text-slate-400 tabular-nums text-xs whitespace-nowrap">{track.bitrate ? `${track.bitrate} kbps` : '—'}</td>
+                                <td className="hidden lg:table-cell py-2.5 px-3 text-right text-slate-400 tabular-nums text-xs whitespace-nowrap">{formatSize(track.file_size)}</td>
+                                <td className="py-2.5 px-2.5 sm:px-4 text-right whitespace-nowrap">
                                   {isDownloaded ? (
                                     <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full whitespace-nowrap bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                                       READY
@@ -1277,6 +1292,7 @@ export default function Music() {
                         </tbody>
                       </table>
                     </div>
+                  </div>
                 )
               )}
             </>
