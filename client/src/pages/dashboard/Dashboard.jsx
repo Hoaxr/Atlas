@@ -1454,7 +1454,7 @@ export default function Dashboard() {
                                   style={{
                                     fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.92))}px`,
                                   }}
-                                  className={`tabular-nums leading-none ${hasRating ? 'font-bold' : 'font-semibold'}`}
+                                  className={`tabular-nums leading-none whitespace-nowrap ${hasRating ? 'font-bold' : 'font-semibold'}`}
                                 >
                                   {hasRating ? Number(item.rating).toFixed(1) : 'N/A'}
                                 </span>

@@ -639,7 +639,7 @@ export default function Discover() {
                   paddingRight: `${Math.max(5, Math.round(cardScale.badgeSize * 0.24))}px`,
                   gap: `${Math.max(2, Math.round(cardScale.seasonIconSize * 0.25))}px`,
                 }}
-                className={`absolute z-20 flex items-center justify-center rounded-lg border bg-slate-900/80 backdrop-blur shadow-lg pointer-events-none ${hasRating
+                className={`absolute z-20 flex items-center justify-center whitespace-nowrap rounded-lg border bg-slate-900/80 backdrop-blur shadow-lg pointer-events-none ${hasRating
                   ? 'border-amber-500/30 text-amber-300'
                   : 'border-white/15 text-slate-400'
                   }`}
@@ -655,7 +655,7 @@ export default function Discover() {
                   style={{
                     fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.92))}px`,
                   }}
-                  className={`tabular-nums leading-none ${hasRating ? 'font-bold' : 'font-semibold'}`}
+                  className={`tabular-nums leading-none whitespace-nowrap ${hasRating ? 'font-bold' : 'font-semibold'}`}
                 >
                   {hasRating ? rating : 'N/A'}
                 </span>

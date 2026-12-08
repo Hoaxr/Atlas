@@ -31,11 +31,11 @@ export const customAlert = (message, type = 'success', duration = 4000) => {
         t.visible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
       } transform transition-all duration-300 pointer-events-auto`}
     >
-      <div className={`flex items-start gap-3 bg-slate-800/95 backdrop-blur-md border ${colors.border} rounded-xl px-4 py-3 shadow-2xl shadow-black/40 min-w-[300px] max-w-[420px]`}>
+      <div className={`flex items-start gap-3 bg-slate-800/95 backdrop-blur-md border ${colors.border} rounded-xl px-4 py-3 shadow-2xl shadow-black/40 min-w-[280px] max-w-[min(420px,calc(100vw-40px))]`}>
         <div className={`p-1.5 rounded-lg ${colors.bg} ${colors.text} shrink-0`}>
           {icons[type] || icons.info}
         </div>
-        <p className="flex-1 text-sm text-slate-200 leading-relaxed pt-0.5">{message}</p>
+        <p className="flex-1 min-w-0 text-sm text-slate-200 leading-relaxed pt-0.5 break-words [overflow-wrap:anywhere]">{message}</p>
         <button
           onClick={() => toast.dismiss(t.id)}
           className="text-slate-500 hover:text-slate-300 transition-colors shrink-0 mt-0.5"
@@ -72,7 +72,7 @@ export const customConfirm = (message, opts = {}) => {
     const hasThird = !!opts.thirdOptionText;
     toast.custom((t) => (
       <div className={`${t.visible ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-95'} transform transition-all duration-300 pointer-events-auto mt-[20vh]`}>
-        <div className="bg-slate-900/95 backdrop-blur-xl border border-slate-700/50 rounded-2xl shadow-2xl shadow-black/50 w-[400px] overflow-hidden">
+        <div className="bg-slate-900/95 backdrop-blur-xl border border-slate-700/50 rounded-2xl shadow-2xl shadow-black/50 w-[min(400px,calc(100vw-32px))] overflow-hidden">
           {/* Header with close */}
           <div className="flex items-start justify-between px-5 pt-5 pb-2">
             <div className="flex items-center gap-3">
@@ -97,7 +97,7 @@ export const customConfirm = (message, opts = {}) => {
 
           {/* Message */}
           <div className="px-5 pb-4">
-            <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">{message}</p>
+            <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{message}</p>
           </div>
 
           {/* Divider */}

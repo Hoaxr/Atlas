@@ -362,14 +362,14 @@ export default function UserPortal() {
             </div>
           </div>
           <div
-            className={`absolute bottom-2 right-0 z-20 flex items-center justify-center gap-1 rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l px-2 py-1 shadow-lg pointer-events-none ${
+            className={`absolute bottom-2 right-0 z-20 flex items-center justify-center gap-1 whitespace-nowrap rounded-l-lg bg-slate-900/80 backdrop-blur border-y border-l px-2 py-1 shadow-lg pointer-events-none ${
               rating !== 'N/A'
                 ? 'border-amber-500/30 text-amber-300'
                 : 'border-white/15 text-slate-400'
             }`}
           >
             <Star className={`w-2.5 h-2.5 shrink-0 ${rating !== 'N/A' ? 'text-amber-400 fill-amber-400' : 'text-slate-400'}`} />
-            <span className={`text-[11px] tabular-nums leading-none ${rating !== 'N/A' ? 'font-bold' : 'font-semibold'}`}>
+            <span className={`text-[11px] tabular-nums leading-none whitespace-nowrap ${rating !== 'N/A' ? 'font-bold' : 'font-semibold'}`}>
               {rating}
             </span>
           </div>
