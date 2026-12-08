@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { useTheme } from '../../lib/ThemeContext';
 import lockupDark from '../../assets/atlas-lockup.png';
 import lockupLight from '../../assets/atlas-lockup-light.png';
+import atlasIcon from '../../assets/atlas-icon.png';
 
 /**
  * AtlasSymbol - Standalone vector monogram symbol
@@ -116,10 +117,21 @@ export default function AtlasLogo({
   }
 
   if (isIcon) {
+    if (isWatermark) {
+      return (
+        <AtlasSymbol
+          className={className || iconClassName}
+          isWatermark
+          {...props}
+        />
+      );
+    }
     return (
-      <AtlasSymbol
-        className={className || iconClassName}
-        isWatermark={isWatermark}
+      <img
+        src={atlasIcon}
+        alt="Atlas"
+        draggable={false}
+        className={`${iconClassName} ${className} object-contain`.trim()}
         {...props}
       />
     );

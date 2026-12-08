@@ -125,22 +125,26 @@ export default function Layout() {
     });
   }, []);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [desktopCollapsed, setDesktopCollapsed] = useState(() => {
+  const [desktopMode, setDesktopMode] = useState(() => {
     try {
-      return localStorage.getItem('atlas_sidebar_collapsed') === 'true';
+      const saved = localStorage.getItem('atlas_sidebar_mode');
+      if (saved === 'expanded' || saved === 'icons' || saved === 'hidden') return saved;
+      return localStorage.getItem('atlas_sidebar_collapsed') === 'true' ? 'hidden' : 'expanded';
     } catch {
-      return false;
+      return 'expanded';
     }
   });
+  const desktopCollapsed = desktopMode === 'icons';
+  const desktopHidden = desktopMode === 'hidden';
 
   const toggleSidebar = useCallback(() => {
     if (window.innerWidth < 1024) {
       setSidebarOpen((prev) => !prev);
     } else {
-      setDesktopCollapsed((prev) => {
-        const next = !prev;
+      setDesktopMode((prev) => {
+        const next = prev === 'expanded' ? 'icons' : prev === 'icons' ? 'hidden' : 'expanded';
         try {
-          localStorage.setItem('atlas_sidebar_collapsed', String(next));
+          localStorage.setItem('atlas_sidebar_mode', next);
         } catch { /* ignore */ }
         return next;
       });
@@ -492,20 +496,21 @@ export default function Layout() {
         />
       )}
 
-      {/* Desktop Round Sidebar Toggle positioned on the intersection of the border lines (only when open) */}
-      {!desktopCollapsed && (
+      {/* Desktop Round Sidebar Toggle positioned on the intersection of the border lines (hidden when fully closed) */}
+      {!desktopHidden && (
         <button
           onClick={toggleSidebar}
           className={clsx(
-            "hidden lg:flex items-center justify-center absolute top-16 left-64 -translate-x-1/2 -translate-y-1/2 z-50 rounded-full transition-all duration-200 cursor-pointer",
+            "hidden lg:flex items-center justify-center absolute top-16 -translate-x-1/2 -translate-y-1/2 z-50 rounded-full transition-all duration-200 cursor-pointer",
+            desktopCollapsed ? "left-[72px]" : "left-64",
             "w-6 h-6 shadow-md group hover:scale-110",
             "bg-white dark:bg-[#0c192c] hover:bg-slate-100 dark:hover:bg-[#152744]",
             "border border-slate-300 dark:border-slate-700/90 hover:border-cyan-500/70 dark:hover:border-cyan-400/70",
             "text-slate-500 dark:text-slate-400 hover:text-cyan-500 dark:hover:text-cyan-400",
             "hover:shadow-[0_0_10px_rgba(6,182,212,0.4)]"
           )}
-          title="Close menu to the side"
-          aria-label="Close menu to the side"
+          title={desktopCollapsed ? "Hide menu" : "Collapse to icons"}
+          aria-label={desktopCollapsed ? "Hide menu" : "Collapse to icons"}
         >
           <ChevronLeft className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
         </button>
@@ -514,21 +519,36 @@ export default function Layout() {
       {/* Sidebar */}
       <aside
         className={clsx(
-          'flex flex-col fixed inset-y-0 left-0 z-50 lg:relative lg:inset-auto lg:z-30 h-full transition-transform duration-300 ease-in-out lg:transition-none shadow-2xl lg:shadow-none',
+          'flex flex-col fixed inset-y-0 left-0 z-50 lg:relative lg:inset-auto lg:z-30 h-full transition-[width,transform,opacity] duration-200 ease-in-out shadow-2xl lg:shadow-none',
           'border-r border-slate-200 dark:border-slate-800/80',
           'bg-slate-50 dark:bg-[#090f1d]',
           // Mobile state
           sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64',
           // Desktop state
-          desktopCollapsed
+          desktopHidden
             ? 'lg:translate-x-0 lg:w-0 lg:min-w-0 lg:max-w-0 lg:border-r-0 lg:overflow-hidden lg:pointer-events-none lg:opacity-0'
-            : 'lg:translate-x-0 lg:w-64 lg:min-w-[16rem] lg:max-w-[16rem] lg:opacity-100 lg:pointer-events-auto'
+            : desktopCollapsed
+              ? 'lg:translate-x-0 lg:w-[72px] lg:min-w-[72px] lg:max-w-[72px] lg:opacity-100 lg:pointer-events-auto'
+              : 'lg:translate-x-0 lg:w-64 lg:min-w-[16rem] lg:max-w-[16rem] lg:opacity-100 lg:pointer-events-auto'
         )}
       >
-        <div className="w-64 min-w-[16rem] h-full flex flex-col shrink-0 select-none">
+        <div className="w-full h-full flex flex-col shrink-0 select-none overflow-hidden">
           {/* Sidebar Header */}
-          <div className="h-16 px-5 flex items-center justify-between shrink-0 w-64">
-            <AtlasLogo variant="lockup" className="h-[34px] w-auto" />
+          <div className={clsx(
+            "h-16 flex items-center shrink-0 w-full",
+            desktopCollapsed ? "px-5 justify-between lg:px-0 lg:justify-center" : "px-5 justify-between"
+          )}>
+            <AtlasLogo
+              variant="lockup"
+              className={clsx("h-[34px] w-auto", desktopCollapsed && "lg:hidden")}
+            />
+            {desktopCollapsed && (
+              <AtlasLogo
+                variant="icon"
+                iconClassName="w-[34px] h-[34px]"
+                className="hidden lg:block"
+              />
+            )}
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
@@ -543,46 +563,66 @@ export default function Layout() {
             <nav
               ref={navRef}
               onScroll={updateScrollState}
-              className="flex-1 px-3 py-3 space-y-4 overflow-y-auto hide-scrollbar"
+              className={clsx(
+                "flex-1 py-3 space-y-4 overflow-y-auto hide-scrollbar",
+                desktopCollapsed ? "px-3 lg:px-2" : "px-3"
+              )}
             >
-              {visibleNavSections.map((section) => (
+              {visibleNavSections.map((section, sectionIdx) => (
                 <div key={section.title} className="space-y-1">
-                  <div className="px-3 mb-1.5">
+                  <div className={clsx("px-3 mb-1.5", desktopCollapsed && "lg:hidden")}>
                     <h3 className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                       {section.title}
                     </h3>
                   </div>
+                  {desktopCollapsed && sectionIdx > 0 && (
+                    <div className="hidden lg:block mx-2 my-1 border-t border-slate-200 dark:border-slate-800/80" />
+                  )}
                   <div className="space-y-0.5">
                     {section.items.map((item) => (
                       <NavLink
                         key={item.name}
                         to={item.path}
                         onClick={() => setSidebarOpen(false)}
+                        title={desktopCollapsed ? item.name : undefined}
+                        aria-label={item.name}
                         className={({ isActive }) =>
                           clsx(
-                            'group relative flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
+                            'group relative flex items-center py-2 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
+                            desktopCollapsed ? 'justify-between px-3.5 lg:justify-center lg:px-0' : 'justify-between px-3.5',
                             isActive
                               ? 'font-semibold'
                               : 'font-medium text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40'
                           )
                         }
                       >
-                        {({ isActive }) => (
+                        {({ isActive }) => {
+                          const libraryCount =
+                            item.path === '/movies' ? libStats?.movies
+                              : item.path === '/shows' ? libStats?.shows
+                                : item.path === '/music' ? libStats?.albums
+                                  : item.path === '/books' ? libStats?.books
+                                    : null;
+                          return (
                           <>
                             {isActive && (
                               <div className="absolute inset-0 bg-[#0d274a] rounded-xl border border-[#1b3d68]/60 shadow-sm animate-fade-in-fast">
-                                <div className="absolute left-0 top-1.5 bottom-1.5 w-1 bg-[#32a2f6] shadow-[0_0_8px_rgba(50,162,246,0.6)] rounded-r-full" />
+                                <div className={clsx(
+                                  "absolute top-2 bottom-2 w-1 bg-[#32a2f6] shadow-[0_0_8px_rgba(50,162,246,0.6)] rounded-full",
+                                  desktopCollapsed ? "left-1.5 lg:left-1" : "left-1.5"
+                                )} />
                               </div>
                             )}
-                            <div className="relative z-10 flex items-center space-x-3">
+                            <div className={clsx("relative z-10 flex items-center", desktopCollapsed ? "space-x-3 lg:space-x-0" : "space-x-3")}>
                               <item.icon className={clsx(
                                 "w-[18px] h-[18px] shrink-0 transition-colors",
                                 isActive
-                                  ? "text-slate-100"
+                                  ? "text-[#33bbf5]"
                                   : "text-[#839eb5] group-hover:text-slate-200"
                               )} />
                               <span className={clsx(
                                 "truncate transition-colors",
+                                desktopCollapsed && "lg:hidden",
                                 isActive
                                   ? "text-[#33bbf5]"
                                   : "text-[#839eb5] group-hover:text-slate-200"
@@ -590,45 +630,15 @@ export default function Layout() {
                                 {item.name}
                               </span>
                             </div>
-                            <div className="relative z-10 flex items-center">
-                              {item.path === '/movies' && libStats?.movies > 0 && (
+                            <div className={clsx("relative z-10 flex items-center", desktopCollapsed && "lg:hidden")}>
+                              {libraryCount > 0 && (
                                 <span className={clsx(
                                   "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
                                   isActive
                                     ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
+                                    : "bg-slate-800/80 border-white/10 text-slate-400 group-hover:bg-sky-500/15 group-hover:border-sky-500/30 group-hover:text-sky-300"
                                 )}>
-                                  {libStats.movies.toLocaleString()}
-                                </span>
-                              )}
-                              {item.path === '/shows' && libStats?.shows > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
-                                )}>
-                                  {libStats.shows.toLocaleString()}
-                                </span>
-                              )}
-                              {item.path === '/music' && libStats?.albums > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
-                                )}>
-                                  {libStats.albums.toLocaleString()}
-                                </span>
-                              )}
-                              {item.path === '/books' && libStats?.books > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                    : "bg-sky-500/10 border-sky-500/25 text-sky-400 group-hover:bg-sky-500/20 group-hover:border-sky-500/40 group-hover:text-sky-300"
-                                )}>
-                                  {libStats.books.toLocaleString()}
+                                  {libraryCount.toLocaleString()}
                                 </span>
                               )}
                               {item.name === 'Requests' && pendingRequests > 0 && (
@@ -663,7 +673,8 @@ export default function Layout() {
                               )}
                             </div>
                           </>
-                        )}
+                          );
+                        }}
                       </NavLink>
                     ))}
                   </div>
@@ -699,13 +710,19 @@ export default function Layout() {
             )}
           </div>
 
-          <div className="relative shrink-0 flex justify-end gap-2 px-3 py-3 border-t border-slate-200 dark:border-slate-800/80">
+          <div className={clsx(
+            "relative shrink-0 flex gap-2 px-3 py-3 border-t border-slate-200 dark:border-slate-800/80",
+            desktopCollapsed ? "justify-end lg:flex-col lg:items-center lg:px-2" : "justify-end"
+          )}>
             <a
               href="https://bdekker.nl"
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => setSidebarOpen(false)}
-              className="absolute left-3 flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-800/40 transition-colors"
+              className={clsx(
+                "flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-800/40 transition-colors",
+                desktopCollapsed ? "absolute left-3 lg:static" : "absolute left-3"
+              )}
               aria-label="Created by BDekker.nl"
               title="Created by BDekker.nl"
             >
@@ -758,7 +775,7 @@ export default function Layout() {
           onOpenSearch={() => setPaletteOpen(true)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onLogout={handleLogout}
-          sidebarCollapsed={desktopCollapsed}
+          sidebarCollapsed={desktopHidden}
           onToggleSidebar={toggleSidebar}
         />
 
