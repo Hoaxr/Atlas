@@ -168,12 +168,12 @@ export default function AlbumCard({
           </div>
         )}
 
-        {/* Hover Overlay with Action Dock */}
+        {/* Hover Overlay with Action Dock (desktop hover devices only) */}
         <div
-          className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-30 pointer-events-none"
+          className="hidden [@media(hover:hover)]:flex absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 items-center justify-center z-30 pointer-events-none"
         >
           {(hasFiles || onManualSearch) && (
-            <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl pointer-events-auto">
+            <div className="flex items-center gap-1.5 p-1.5 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-2xl pointer-events-none group-hover:pointer-events-auto">
               {hasFiles && (
                 <button
                   type="button"
