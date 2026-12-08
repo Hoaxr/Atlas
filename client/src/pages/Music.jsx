@@ -181,6 +181,7 @@ export default function Music() {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      setSelectMode(next.size > 0);
       return next;
     });
   };
@@ -351,7 +352,7 @@ export default function Music() {
       )}
 
       {/* ── Floating Batch Action Bar ────────────────────────────────────────── */}
-      {selectMode && selectedAlbumIds.size > 0 && (
+      {selectedAlbumIds.size > 0 && (
         <div className="fixed bottom-24 sm:bottom-6 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-30 bg-slate-900 border border-slate-800 px-3 sm:px-4 py-2 rounded-xl shadow-2xl shadow-black/60 flex flex-wrap items-center justify-center gap-2 sm:gap-3 animate-fade-in">
           <span className="text-xs font-bold text-cyan-400">
             {selectedAlbumIds.size} selected
@@ -400,7 +401,10 @@ export default function Music() {
           </button>
 
           <button
-            onClick={() => setSelectedAlbumIds(new Set())}
+            onClick={() => {
+              setSelectedAlbumIds(new Set());
+              setSelectMode(false);
+            }}
             className="p-1 rounded-lg text-slate-400 hover:text-white"
           >
             <X className="w-4 h-4" />
@@ -504,23 +508,6 @@ export default function Music() {
                 </span>
               )}
             </button>
-
-            {activeTab === 'albums' && (
-              <button
-                onClick={() => {
-                  if (selectMode) setSelectedAlbumIds(new Set());
-                  setSelectMode(!selectMode);
-                }}
-                className={`w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors shrink-0 ${selectMode
-                  ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273] shadow-sm'
-                  : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
-                  }`}
-                title="Toggle Select Mode"
-              >
-                {selectMode ? <CheckSquare className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-cyan-400" /> : <Square className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400" />}
-                <span className="hidden md:inline">Select</span>
-              </button>
-            )}
           </div>
 
           {/* Right side: Count + Grid/List toggle + Poster size slider */}
@@ -772,9 +759,6 @@ export default function Music() {
                             key={album.id}
                             album={album}
                             subtitleMode="artist"
-                            selectMode={selectMode}
-                            isSelected={selectedAlbumIds.has(album.id)}
-                            onToggleSelect={toggleSelectAlbum}
                             onManualSearch={setManualSearchAlbum}
                             cardScale={cardScale}
                           />
@@ -792,6 +776,7 @@ export default function Music() {
                                 onClick={() => {
                                   if (selectedAlbumIds.size === filteredAlbums.length && filteredAlbums.length > 0) {
                                     setSelectedAlbumIds(new Set());
+                                    setSelectMode(false);
                                   } else {
                                     setSelectedAlbumIds(new Set(filteredAlbums.map((a) => a.id)));
                                     setSelectMode(true);
