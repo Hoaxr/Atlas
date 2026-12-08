@@ -80,8 +80,6 @@ export default function MusicPlayerBar() {
   const progressPercent = duration > 0 ? (activeProgress / duration) * 100 : 0;
   const coverUrl = currentTrack.coverUrl || albumCoverUrl(currentTrack.album_id || currentTrack.album_mbid);
 
-  const formatLabel = (currentTrack.format || currentTrack.file_format || '').toUpperCase();
-
   return (
     <>
       {/* ── Up-Next Queue Drawer ────────────────────────────────────────────── */}
@@ -216,11 +214,6 @@ export default function MusicPlayerBar() {
                 >
                   {currentTrack.artist_name || 'Unknown Artist'}
                 </button>
-                {formatLabel && (
-                  <span className="hidden sm:inline-flex shrink-0 px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                    {formatLabel}
-                  </span>
-                )}
               </div>
 
               <button

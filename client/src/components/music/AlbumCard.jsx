@@ -37,7 +37,6 @@ export default function AlbumCard({
 
   const coverUrl = album.cover_url || albumCoverUrl(album);
   const hasFiles = isDownloaded || isPartial || downloadedTracks > 0;
-  const formatLabel = hasFiles && album.file_format ? album.file_format.toUpperCase() : '';
 
   const handleCardClick = (e) => {
     if (onClick) {
@@ -146,27 +145,6 @@ export default function AlbumCard({
             </div>
           )}
         </div>
-
-        {/* Format Badge (Top-Right) */}
-        {formatLabel && (
-          <div
-            style={{ top: `${cardScale.cornerOffset}px`, right: `${cardScale.cornerOffset}px` }}
-            className="absolute z-20 pointer-events-none"
-          >
-            <span
-              style={{
-                height: `${cardScale.seasonHeight}px`,
-                paddingLeft: `${cardScale.seasonPaddingX}px`,
-                paddingRight: `${cardScale.seasonPaddingX}px`,
-                fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
-              }}
-              className="inline-flex items-center rounded-lg font-bold uppercase tracking-wider bg-slate-900/80 backdrop-blur text-slate-200 border border-white/15 shadow-lg leading-none"
-            >
-              {formatLabel}
-              {album.file_format && album.file_bitdepth ? ` ${album.file_bitdepth}b` : ''}
-            </span>
-          </div>
-        )}
 
         {/* Hover Overlay with Action Dock (desktop hover devices only) */}
         <div

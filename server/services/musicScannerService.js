@@ -79,6 +79,16 @@ const parseCueSheetForFolder = async (folderPath) => {
   }
 };
 
+const LOSSLESS_FORMATS = new Set(['FLAC', 'ALAC', 'WAV', 'APE', 'AIFF', 'DSD', 'WV']);
+
+const cleanTrackNorm = (title) => (title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const audioQualityScore = ({ format, bitdepth, samplerate, bitrate, file_size }) => {
+  const fmt = String(format || '').toUpperCase();
+  const tier = LOSSLESS_FORMATS.has(fmt) ? 1e12 : 0;
+  return tier + ((Number(bitdepth) || 0) * 1e8) + ((Number(samplerate) || 0) * 1e3) + ((Number(bitrate) || 0) * 10) + Math.min(Number(file_size) || 0, 1e9) / 1e9;
+};
+
 const isInsideRoot = (root, p) => {
   const rel = path.relative(path.resolve(root), path.resolve(p));
   return !rel.startsWith('..') && !path.isAbsolute(rel);
@@ -501,20 +511,60 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
         }
       }
 
-      // Detect and prevent collision: if trackNumber is already used by a DIFFERENT file in this album, allocate next available
+      // Detect and prevent collision: if trackNumber (or same title) is already used by a DIFFERENT file in this album,
+      // prefer the higher-quality audio file instead of allocating a duplicate track number.
+      let skipDuplicateTrack = false;
       if (album?.id) {
+        const newTrackScore = audioQualityScore({
+          format,
+          bitdepth: tags.bitsPerSample,
+          samplerate: tags.sampleRate,
+          bitrate: tags.bitrate,
+          file_size: stat.size,
+        });
+        const newNorm = cleanTrackNorm(trackTitle);
+
         let conflict = false;
+        let sameTitleMatch = null;
+
         if (trackNumber) {
           const existingSlot = db.prepare(`
-            SELECT id, file_path FROM music_tracks
+            SELECT id, title, track_number, file_path, format, bitdepth, samplerate, bitrate, file_size
+            FROM music_tracks
             WHERE album_id = ? AND disc_number = ? AND track_number = ?
           `).get(album.id, discNumber, trackNumber);
           if (existingSlot && existingSlot.file_path && existingSlot.file_path !== filePath) {
-            conflict = true;
+            if (newNorm && cleanTrackNorm(existingSlot.title) === newNorm) {
+              sameTitleMatch = existingSlot;
+            } else if (!fs.existsSync(existingSlot.file_path)) {
+              // Stale missing file — replace slot directly
+            } else {
+              conflict = true;
+            }
           }
         }
 
-        if (!trackNumber || conflict) {
+        if (!sameTitleMatch && newNorm) {
+          const discTracks = db.prepare(`
+            SELECT id, title, track_number, file_path, format, bitdepth, samplerate, bitrate, file_size
+            FROM music_tracks
+            WHERE album_id = ? AND disc_number = ? AND file_path IS NOT NULL
+          `).all(album.id, discNumber);
+          const dup = discTracks.find(t => t.file_path !== filePath && cleanTrackNorm(t.title) === newNorm);
+          if (dup) sameTitleMatch = dup;
+        }
+
+        if (sameTitleMatch) {
+          const existingExists = sameTitleMatch.file_path && fs.existsSync(sameTitleMatch.file_path);
+          if (existingExists && newTrackScore <= audioQualityScore(sameTitleMatch)) {
+            skipDuplicateTrack = true;
+          } else {
+            trackNumber = sameTitleMatch.track_number;
+            conflict = false;
+          }
+        }
+
+        if (!skipDuplicateTrack && (!trackNumber || conflict)) {
           const maxTrack = db.prepare(`
             SELECT COALESCE(MAX(track_number), 0) as max_num
             FROM music_tracks
@@ -523,13 +573,19 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
           trackNumber = maxTrack + 1;
         }
 
-        // If this filePath was previously assigned to a different track_number in this album, clean up the stale record
-        db.prepare(`
-          DELETE FROM music_tracks
-          WHERE album_id = ? AND file_path = ? AND (disc_number != ? OR track_number != ?)
-        `).run(album.id, filePath, discNumber, trackNumber);
+        if (!skipDuplicateTrack) {
+          // If this filePath was previously assigned to a different track_number in this album, clean up the stale record
+          db.prepare(`
+            DELETE FROM music_tracks
+            WHERE album_id = ? AND file_path = ? AND (disc_number != ? OR track_number != ?)
+          `).run(album.id, filePath, discNumber, trackNumber);
+        }
       } else if (!trackNumber) {
         trackNumber = 1;
+      }
+
+      if (skipDuplicateTrack) {
+        continue;
       }
 
       // Insert or update track record
@@ -633,8 +689,9 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
     }
   }
 
-  // 5. Consolidate any multi-disc split albums
+  // 5. Consolidate any multi-disc split albums and deduplicate multi-format tracks
   consolidateMultiDiscAlbums(db);
+  deduplicateAlbumTracks(db);
 
   // 6. Enrich touched artists with MusicBrainz metadata, release groups & missing albums
   if (touchedArtistIds.size > 0) {
@@ -938,8 +995,59 @@ const consolidateDuplicateArtists = (database) => {
   }
 };
 
+/**
+ * Deduplicate tracks within the same album/disc that share the same normalized title
+ * (e.g. FLAC + MP3 copies in the same folder), keeping the highest-quality version.
+ */
+const deduplicateAlbumTracks = (database) => {
+  try {
+    const albumRows = database.prepare('SELECT DISTINCT album_id FROM music_tracks WHERE file_path IS NOT NULL').all();
+    const deleteTrack = database.prepare('DELETE FROM music_tracks WHERE id = ?');
+    const updateAlbumStats = database.prepare(`
+      UPDATE music_albums SET
+        track_count = (SELECT COUNT(*) FROM music_tracks WHERE album_id = ?),
+        file_size = (SELECT COALESCE(SUM(file_size), 0) FROM music_tracks WHERE album_id = ?)
+      WHERE id = ?
+    `);
+
+    for (const { album_id } of albumRows) {
+      const tracks = database.prepare(`
+        SELECT id, disc_number, track_number, title, file_path, format, bitdepth, samplerate, bitrate, file_size
+        FROM music_tracks
+        WHERE album_id = ? AND file_path IS NOT NULL
+      `).all(album_id);
+
+      const groups = new Map();
+      for (const t of tracks) {
+        const norm = cleanTrackNorm(t.title);
+        if (!norm) continue;
+        const key = `${t.disc_number || 1}:${norm}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(t);
+      }
+
+      let removed = 0;
+      for (const group of groups.values()) {
+        if (group.length <= 1) continue;
+        group.sort((a, b) => audioQualityScore(b) - audioQualityScore(a));
+        for (let i = 1; i < group.length; i++) {
+          deleteTrack.run(group[i].id);
+          removed++;
+        }
+      }
+
+      if (removed > 0) {
+        updateAlbumStats.run(album_id, album_id, album_id);
+      }
+    }
+  } catch (err) {
+    console.error('[MusicScanner] deduplicateAlbumTracks error:', err.message);
+  }
+};
+
 module.exports = {
   scanMusicLibrary,
   consolidateMultiDiscAlbums,
   consolidateDuplicateArtists,
+  deduplicateAlbumTracks,
 };

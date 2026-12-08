@@ -1978,6 +1978,47 @@ const MIGRATIONS = [
     id: 66,
     name: 'prune_readded_non_downloaded_music_albums',
     run: (db) => pruneNonDownloadedMusicAlbums(db)
+  },
+  {
+    id: 67,
+    name: 'deduplicate_music_tracks_by_quality',
+    run: (db) => {
+      const lossless = new Set(['FLAC', 'ALAC', 'WAV', 'APE', 'AIFF', 'DSD', 'WV']);
+      const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const score = (t) => {
+        const tier = lossless.has(String(t.format || '').toUpperCase()) ? 1e12 : 0;
+        return tier + ((Number(t.bitdepth) || 0) * 1e8) + ((Number(t.samplerate) || 0) * 1e3) + ((Number(t.bitrate) || 0) * 10) + Math.min(Number(t.file_size) || 0, 1e9) / 1e9;
+      };
+      const albumIds = db.prepare('SELECT DISTINCT album_id FROM music_tracks WHERE file_path IS NOT NULL').all();
+      const del = db.prepare('DELETE FROM music_tracks WHERE id = ?');
+      const upd = db.prepare(`
+        UPDATE music_albums SET
+          track_count = (SELECT COUNT(*) FROM music_tracks WHERE album_id = ?),
+          file_size = (SELECT COALESCE(SUM(file_size), 0) FROM music_tracks WHERE album_id = ?)
+        WHERE id = ?
+      `);
+      for (const { album_id } of albumIds) {
+        const rows = db.prepare('SELECT id, disc_number, title, format, bitdepth, samplerate, bitrate, file_size FROM music_tracks WHERE album_id = ? AND file_path IS NOT NULL').all(album_id);
+        const groups = new Map();
+        for (const r of rows) {
+          const n = norm(r.title);
+          if (!n) continue;
+          const k = `${r.disc_number || 1}:${n}`;
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(r);
+        }
+        let changed = false;
+        for (const g of groups.values()) {
+          if (g.length <= 1) continue;
+          g.sort((a, b) => score(b) - score(a));
+          for (let i = 1; i < g.length; i++) {
+            del.run(g[i].id);
+            changed = true;
+          }
+        }
+        if (changed) upd.run(album_id, album_id, album_id);
+      }
+    }
   }
 ];
 
