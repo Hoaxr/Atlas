@@ -178,6 +178,59 @@ const cleanAlbumTitle = (title) => {
     .trim();
 };
 
+const findMatchingAlbum = (existingAlbums, rg) => {
+  if (!rg?.title || !Array.isArray(existingAlbums)) return null;
+  const byMbid = existingAlbums.find(a => a.mbid && a.mbid === rg.mbid);
+  if (byMbid) return byMbid;
+
+  const isRgRemix = rg.title.toLowerCase().includes('remix');
+  const rgClean = cleanAlbumTitle(rg.title);
+  const rgParts = rg.title.includes('/') ? rg.title.split('/').map(cleanAlbumTitle) : [rgClean];
+  return existingAlbums.find(a => {
+    if (!a.title) return false;
+    const isARemix = a.title.toLowerCase().includes('remix');
+    if (isRgRemix !== isARemix) return false;
+    const aClean = cleanAlbumTitle(a.title);
+    return aClean === rgClean || rgParts.includes(aClean);
+  }) || null;
+};
+
+const EXCLUDED_SECONDARY_TYPES = new Set([
+  'compilation', 'live', 'remix', 'interview', 'spokenword', 'audiobook', 'audio drama', 'dj-mix', 'demo',
+]);
+
+/**
+ * Returns MusicBrainz studio albums for an artist that are not yet added to the library.
+ * Does not insert or queue anything for download.
+ */
+const getUnaddedDiscographyAlbums = (existingAlbums, releaseGroups) => {
+  if (!Array.isArray(releaseGroups)) return [];
+  const seenTitles = new Set();
+  const unadded = [];
+
+  for (const rg of releaseGroups) {
+    if (!rg?.title) continue;
+    if ((rg.albumType || 'Album').toLowerCase() !== 'album') continue;
+    const secondary = Array.isArray(rg.secondaryTypes) ? rg.secondaryTypes : [];
+    if (secondary.some(t => EXCLUDED_SECONDARY_TYPES.has(String(t).toLowerCase()))) continue;
+    if (findMatchingAlbum(existingAlbums, rg)) continue;
+
+    const cleanKey = cleanAlbumTitle(rg.title);
+    if (!cleanKey || seenTitles.has(cleanKey)) continue;
+    seenTitles.add(cleanKey);
+
+    unadded.push({
+      mbid: rg.mbid,
+      title: rg.title,
+      year: rg.year || null,
+      releaseDate: rg.releaseDate || null,
+      albumType: rg.albumType || 'Album',
+    });
+  }
+
+  return unadded;
+};
+
 const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false } = {}) => {
   const artist = db.prepare('SELECT * FROM music_artists WHERE id = ?').get(artistId);
   if (!artist || !Array.isArray(releaseGroups)) return;
@@ -187,22 +240,7 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
   for (const rg of releaseGroups) {
     if (!rg.title) continue;
 
-    // 1. Check if already matched by MBID
-    let match = existingAlbums.find(a => a.mbid && a.mbid === rg.mbid);
-
-    // 2. If not matched by MBID, match by title
-    if (!match) {
-      const isRgRemix = rg.title.toLowerCase().includes('remix');
-      const rgClean = cleanAlbumTitle(rg.title);
-      const rgParts = rg.title.includes('/') ? rg.title.split('/').map(cleanAlbumTitle) : [rgClean];
-      match = existingAlbums.find(a => {
-        if (!a.title) return false;
-        const isARemix = a.title.toLowerCase().includes('remix');
-        if (isRgRemix !== isARemix) return false;
-        const aClean = cleanAlbumTitle(a.title);
-        return aClean === rgClean || rgParts.includes(aClean);
-      });
-    }
+    const match = findMatchingAlbum(existingAlbums, rg);
 
     if (match) {
       // Update existing album with MBID, release date, and album type if missing
@@ -657,6 +695,7 @@ module.exports = {
   ensureAllArtistFolders,
   addArtist,
   syncArtistAlbums,
+  getUnaddedDiscographyAlbums,
   refreshArtist,
   getArtists,
   getArtistById,

@@ -164,6 +164,12 @@ export default function AlbumDetails() {
 
   const isCurrentAlbumPlaying = currentTrack?.album_id === album.id && isPlaying;
   const totalSizeBytes = source.reduce((acc, t) => acc + (Number(t.file_size) || 0), 0);
+  const totalDurationSeconds = source.reduce((acc, t) => acc + (Number(t.duration) || 0), 0);
+  const formattedTotalDuration = totalDurationSeconds > 0
+    ? (totalDurationSeconds >= 3600
+      ? `${Math.floor(totalDurationSeconds / 3600)}h ${Math.floor((totalDurationSeconds % 3600) / 60)}m`
+      : `${Math.floor(totalDurationSeconds / 60)}m ${Math.floor(totalDurationSeconds % 60)}s`)
+    : '—';
 
   return (
     <div className="relative min-h-screen pb-24 sm:pb-12">
@@ -238,12 +244,12 @@ export default function AlbumDetails() {
           </div>
         </div>
 
-        {/* ── Main Album Card (Matches ArtistDetails) ─────────────────────── */}
+        {/* ── Main Album Card ──────────────────────────────────────────────── */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-xl shadow-xl shadow-black/50 p-4 sm:p-6 lg:p-7">
-          <div className="flex flex-col md:flex-row gap-6 lg:gap-8 items-start">
-            {/* Left Column: Square Artwork + Stats & Search */}
-            <div className="w-full max-w-[260px] mx-auto md:max-w-none md:w-[240px] lg:w-[270px] shrink-0 flex flex-col gap-3">
-              <div className="relative group rounded-lg overflow-hidden shadow-lg border border-slate-800 aspect-square bg-slate-950">
+          <div className="flex flex-col md:flex-row gap-6 lg:gap-8 items-stretch">
+            {/* Left Column: Square Artwork */}
+            <div className="w-full max-w-[240px] mx-auto md:max-w-none md:w-[220px] lg:w-[240px] shrink-0">
+              <div className="relative group rounded-xl overflow-hidden shadow-2xl border border-white/10 aspect-square bg-slate-950">
                 <img
                   src={coverUrl}
                   alt={album.title}
@@ -267,54 +273,10 @@ export default function AlbumDetails() {
                   </a>
                 )}
               </div>
-
-              {/* Stats & Search Card */}
-              <div className="bg-slate-900/45 border border-white/10 rounded-2xl p-2.5 space-y-2.5">
-                <div className="grid grid-cols-2 divide-x divide-white/10 py-1 text-center">
-                  <div className="flex flex-col items-center justify-center px-2 min-w-0">
-                    <div className="flex items-center justify-center h-5">
-                      <span className="text-sm font-bold text-white tabular-nums leading-none">
-                        {downloadedTracks}/{totalTracks || downloadedTracks}
-                      </span>
-                    </div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mt-1">Tracks</p>
-                  </div>
-                  <div className="flex flex-col items-center justify-center px-2 min-w-0">
-                    <div className="flex items-center justify-center h-5 max-w-full">
-                      <span className={`text-[11px] sm:text-xs font-bold leading-none truncate max-w-full ${
-                        isComplete ? 'text-emerald-400' : isPartial ? 'text-amber-400' : 'text-rose-400'
-                      }`}>
-                        {isComplete ? 'Downloaded' : isPartial ? 'Partial' : 'Missing'}
-                      </span>
-                    </div>
-                    <p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500 mt-1">Status</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={handleAutoSearch}
-                    disabled={searching}
-                    className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2 px-3 rounded-xl shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition-all text-xs disabled:opacity-60"
-                    title="Auto-search release via indexers"
-                  >
-                    {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5 fill-current" />}
-                    <span>Auto Search</span>
-                  </button>
-                  <button
-                    onClick={() => setManualSearchOpen(true)}
-                    className="flex items-center justify-center gap-1.5 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 font-semibold py-2 px-3 rounded-xl active:scale-[0.98] transition-all text-xs"
-                    title="Interactive Search"
-                  >
-                    <Search className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Manual</span>
-                  </button>
-                </div>
-              </div>
             </div>
 
-            {/* Right Column: Title, Metadata, Actions */}
-            <div className="flex-1 min-w-0 w-full flex flex-col space-y-4">
+            {/* Right Column: Title, Stats Strip, Actions */}
+            <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
               <div className="flex items-start justify-between gap-3 w-full">
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-start gap-2.5 sm:gap-3">
@@ -358,22 +320,6 @@ export default function AlbumDetails() {
                       <>
                         <span className="text-slate-600">•</span>
                         <span>{album.disc_count || Object.keys(discGroups).length} Discs</span>
-                      </>
-                    )}
-                    {(downloadedTracks > 0 || album.status === 'downloaded') && album.file_format && (
-                      <>
-                        <span className="text-slate-600">•</span>
-                        <span className="font-mono text-xs font-bold text-slate-200">
-                          {album.file_format}
-                          {album.file_bitdepth ? ` ${album.file_bitdepth}-bit` : ''}
-                          {album.file_samplerate ? ` ${Math.round(album.file_samplerate / 1000)}kHz` : ''}
-                        </span>
-                      </>
-                    )}
-                    {totalSizeBytes > 0 && (
-                      <>
-                        <span className="text-slate-600">•</span>
-                        <span className="tabular-nums">{formatSize(totalSizeBytes)}</span>
                       </>
                     )}
                     {album.label && (
@@ -420,17 +366,55 @@ export default function AlbumDetails() {
                 </div>
               </div>
 
-              {/* Folder path */}
-              {album.folder_path && (
-                <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono truncate max-w-2xl">
-                  <Folder className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  <span className="truncate">{album.folder_path}</span>
+              {/* Compact Stats Strip */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Status</div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span className={`text-xs sm:text-sm font-bold ${
+                        isComplete ? 'text-emerald-400' : isPartial ? 'text-amber-400' : 'text-rose-400'
+                      }`}>
+                        {isComplete ? 'Downloaded' : isPartial ? 'Partial' : 'Missing'}
+                      </span>
+                      <span className="text-[11px] text-slate-400 tabular-nums">
+                        ({downloadedTracks}/{totalTracks || downloadedTracks})
+                      </span>
+                    </div>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Duration</div>
+                    <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
+                      {formattedTotalDuration}
+                    </div>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Audio</div>
+                    <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-100 font-mono truncate">
+                      {(downloadedTracks > 0 || album.status === 'downloaded') && album.file_format
+                        ? `${album.file_format}${album.file_bitdepth ? ` ${album.file_bitdepth}b` : ''}${album.file_samplerate ? ` · ${Math.round(album.file_samplerate / 1000)}kHz` : ''}`
+                        : '—'}
+                    </div>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Size</div>
+                    <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
+                      {totalSizeBytes > 0 ? formatSize(totalSizeBytes) : '—'}
+                    </div>
+                  </div>
                 </div>
-              )}
 
-              {/* Primary Play CTA */}
-              {downloadedTracks > 0 && (
-                <div className="pt-1">
+                {album.folder_path && (
+                  <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono truncate">
+                    <Folder className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span className="truncate">{album.folder_path}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Row */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {downloadedTracks > 0 && (
                   <button
                     onClick={() => {
                       if (isCurrentAlbumPlaying) {
@@ -439,7 +423,7 @@ export default function AlbumDetails() {
                         playAlbum(album, album.tracks);
                       }
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all active:scale-[0.98]"
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {isCurrentAlbumPlaying ? (
                       <Pause className="w-4 h-4 fill-white" />
@@ -448,8 +432,25 @@ export default function AlbumDetails() {
                     )}
                     {isCurrentAlbumPlaying ? 'Pause Album' : 'Play Album'}
                   </button>
-                </div>
-              )}
+                )}
+                <button
+                  onClick={handleAutoSearch}
+                  disabled={searching}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-white/10 hover:border-cyan-500/40 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                  title="Auto-search release via indexers"
+                >
+                  {searching ? <Loader2 className="w-4 h-4 animate-spin text-cyan-400" /> : <Zap className="w-4 h-4 text-cyan-400" />}
+                  <span>Auto Search</span>
+                </button>
+                <button
+                  onClick={() => setManualSearchOpen(true)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                  title="Interactive Search"
+                >
+                  <Search className="w-4 h-4 text-slate-400" />
+                  <span>Manual</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

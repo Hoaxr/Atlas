@@ -511,7 +511,11 @@ router.get('/up-next', async (req, res) => {
           e.season_number, 
           e.episode_number, 
           e.title as episode_title,
-          e.runtime,
+          COALESCE(
+          NULLIF(e.runtime, 0),
+          NULLIF(s.runtime, 0),
+          (SELECT ROUND(AVG(ep_r.runtime)) FROM episodes ep_r WHERE ep_r.show_id = s.id AND ep_r.runtime > 0)
+        ) as runtime,
           e.watch_progress,
           s.tmdb_id, 
           s.title as show_title, 
@@ -540,7 +544,7 @@ router.get('/up-next', async (req, res) => {
           sf.show_id,
           sf.season_number,
           COUNT(*) as episodes_left,
-          SUM(COALESCE(e2.runtime, ?)) as total_time_left
+          SUM(COALESCE(NULLIF(e2.runtime, 0), NULLIF(s.runtime, 0), ?)) as total_time_left
         FROM ShowFirstUnwatched sf
         JOIN episodes e2 ON e2.show_id = sf.show_id 
         JOIN shows s ON e2.show_id = s.id
@@ -943,7 +947,11 @@ router.get('/this-week', async (req, res) => {
         e.season_number,
         e.episode_number,
         e.title as episode_title,
-        e.runtime,
+        COALESCE(
+          NULLIF(e.runtime, 0),
+          NULLIF(s.runtime, 0),
+          (SELECT ROUND(AVG(ep_r.runtime)) FROM episodes ep_r WHERE ep_r.show_id = s.id AND ep_r.runtime > 0)
+        ) as runtime,
         e.air_date,
         s.tmdb_id,
         s.title as show_title,

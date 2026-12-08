@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Plus, Music2, Check, Loader2, Disc, Mic2 } from 'lucide-react';
+import { Search, Plus, Music2, Check, Loader2, Disc, Mic2, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/api';
 import ModalShell from '../shared/ModalShell';
@@ -120,16 +120,16 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
     >
       <div className="space-y-4">
         {/* Toggle Type Selector */}
-        <div className="flex items-center gap-1 p-1 bg-slate-900/60 rounded-xl border border-white/5 w-fit">
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-950/70 rounded-xl border border-white/10">
           <button
             type="button"
             onClick={() => {
               setSearchType('artist');
               setSelectedItem(null);
             }}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
               searchType === 'artist'
-                ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -142,9 +142,9 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
               setSearchType('album');
               setSelectedItem(null);
             }}
-            className={`px-3 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
               searchType === 'album'
-                ? 'bg-cyan-600 text-white'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
@@ -155,7 +155,7 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
 
         {/* Search input bar */}
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
           <input
             ref={inputRef}
             type="text"
@@ -169,17 +169,30 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
                 ? 'Search artists on MusicBrainz (e.g. Tycho, Daft Punk)...'
                 : 'Search albums on MusicBrainz (e.g. Tycho - Dive, or Random Access Memories)...'
             }
-            className="w-full pl-10 pr-10 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors"
+            className="w-full pl-10 pr-10 py-2.5 bg-slate-950/70 border border-white/10 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-500/15 transition-all"
           />
-          {searching && (
+          {searching ? (
             <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none flex items-center">
               <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" />
             </div>
-          )}
+          ) : query ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setSelectedItem(null);
+                inputRef.current?.focus();
+              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors cursor-pointer"
+              title="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
         </div>
 
         {/* Results list */}
-        <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 -mr-1 custom-scrollbar">
+        <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1 -mr-1 custom-scrollbar">
           {results.map((item) => {
             const isSelected = selectedItem?.mbid === item.mbid;
             const inLib = item.inLibrary;
@@ -190,60 +203,69 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
                 onClick={() => {
                   if (!inLib) setSelectedItem(item);
                 }}
-                className={`flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${
+                className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
                   inLib
-                    ? 'opacity-60 bg-slate-900/40 border-slate-800 cursor-not-allowed'
+                    ? 'opacity-60 bg-slate-950/40 border-white/5 cursor-not-allowed'
                     : isSelected
-                    ? 'bg-cyan-500/10 border-cyan-500/40'
-                    : 'bg-slate-900/60 hover:bg-slate-850/60 border-slate-800 hover:border-slate-700'
+                    ? 'bg-cyan-500/10 border-cyan-400/40 shadow-sm shadow-cyan-500/10 cursor-pointer'
+                    : 'bg-slate-950/50 hover:bg-slate-900/70 border-white/10 hover:border-white/20 cursor-pointer'
                 }`}
               >
-                <div className="flex-1 min-w-0 pr-3">
-                  {searchType === 'artist' ? (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-100 text-sm truncate">
-                          {item.name}
-                        </span>
-                        {item.country && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300 font-mono">
-                            {item.country}
+                <div className="flex items-center gap-3 flex-1 min-w-0 pr-3">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                    isSelected
+                      ? 'bg-cyan-500/15 border-cyan-400/30 text-cyan-300'
+                      : 'bg-slate-900/80 border-white/10 text-slate-400'
+                  }`}>
+                    {searchType === 'artist' ? <Mic2 className="w-4 h-4" /> : <Disc className="w-4 h-4" />}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    {searchType === 'artist' ? (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-100 text-sm truncate">
+                            {item.name}
                           </span>
+                          {item.country && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-300 font-mono border border-white/5">
+                              {item.country}
+                            </span>
+                          )}
+                          {item.type && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/70 text-slate-400 border border-white/5">
+                              {item.type}
+                            </span>
+                          )}
+                        </div>
+                        {item.disambiguation && (
+                          <p className="text-xs text-slate-400 truncate mt-0.5">
+                            {item.disambiguation}
+                          </p>
                         )}
-                        {item.type && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
-                            {item.type}
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-100 text-sm truncate">
+                            {item.title}
                           </span>
-                        )}
-                      </div>
-                      {item.disambiguation && (
+                          {item.year && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-300 font-mono border border-white/5">
+                              {item.year}
+                            </span>
+                          )}
+                          {item.albumType && (
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/20">
+                              {item.albumType}
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-400 truncate mt-0.5">
-                          {item.disambiguation}
+                          by <span className="text-slate-300 font-medium">{item.artistName || 'Unknown'}</span>
                         </p>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-100 text-sm truncate">
-                          {item.title}
-                        </span>
-                        {item.year && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300 font-mono">
-                            {item.year}
-                          </span>
-                        )}
-                        {item.albumType && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/20">
-                            {item.albumType}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-slate-400 truncate mt-0.5">
-                        by <span className="text-slate-300 font-medium">{item.artistName || 'Unknown'}</span>
-                      </p>
-                    </>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 flex-shrink-0">
@@ -256,7 +278,7 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
                       className={`w-5 h-5 rounded-full border flex items-center justify-center transition-colors ${
                         isSelected
                           ? 'border-cyan-400 bg-cyan-500 text-slate-950'
-                          : 'border-slate-600 bg-slate-800/60'
+                          : 'border-slate-600 bg-slate-900/80'
                       }`}
                     >
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
@@ -268,24 +290,38 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
           })}
 
           {!searching && query.trim() && results.length === 0 && (
-            <div className="text-center py-8 text-slate-400 text-sm">
-              No {searchType === 'artist' ? 'artists' : 'albums'} found for "{query}".
+            <div className="flex flex-col items-center justify-center py-8 px-4 rounded-xl border border-white/5 bg-slate-950/35 text-center">
+              <Search className="w-5 h-5 text-slate-500 mb-2" />
+              <p className="text-sm font-medium text-slate-300">
+                No {searchType === 'artist' ? 'artists' : 'albums'} found for "{query}"
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">Try a different spelling or include the artist name.</p>
             </div>
           )}
           {!query.trim() && (
-            <div className="text-center py-8 text-slate-500 text-sm">
-              Type {searchType === 'artist' ? 'an artist name' : 'an album title'} to search MusicBrainz.
+            <div className="flex flex-col items-center justify-center py-8 px-4 rounded-xl border border-dashed border-white/10 bg-slate-950/30 text-center">
+              <div className="w-10 h-10 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-center text-cyan-400/80 mb-2.5">
+                {searchType === 'artist' ? <Mic2 className="w-5 h-5" /> : <Disc className="w-5 h-5" />}
+              </div>
+              <p className="text-sm font-medium text-slate-300">
+                Search MusicBrainz for {searchType === 'artist' ? 'an artist' : 'an album'}
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {searchType === 'artist'
+                  ? 'Results appear automatically as you type.'
+                  : 'Include the artist name for more accurate release matches.'}
+              </p>
             </div>
           )}
         </div>
 
         {/* Action buttons */}
         {selectedItem && (
-          <div className="pt-3 border-t border-slate-800 flex justify-end gap-2">
+          <div className="pt-3 border-t border-white/10 flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -293,7 +329,7 @@ export default function AddArtistModal({ open, onClose, onAdded, initialSearchTy
               type="button"
               onClick={handleAdd}
               disabled={adding}
-              className="px-4 py-2 rounded-lg text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-lg shadow-cyan-500/20 flex items-center gap-1.5 transition-all active:scale-[0.98] disabled:opacity-50 cursor-pointer"
             >
               {adding ? (
                 <>

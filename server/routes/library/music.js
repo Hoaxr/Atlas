@@ -544,12 +544,25 @@ router.get('/artists/:id', async (req, res, next) => {
     // downloaded / expected (including missing tracks).
     backfillExpectedTrackCounts(artist.albums);
 
+    // Count unadded studio albums from MusicBrainz discography (read-only; never inserted or downloaded)
+    let unaddedAlbums = [];
+    if (artist.mbid) {
+      try {
+        const mbArtist = await musicMetadataService.getArtistById(artist.mbid);
+        if (mbArtist?.releaseGroups) {
+          unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, mbArtist.releaseGroups);
+        }
+      } catch { /* ignore metadata lookup failures */ }
+    }
+
     res.json({
       status: 'success',
       data: {
         ...artist,
         image_url: `/api/library/music/artists/${artist.id || artist.mbid}/image?v=${MUSIC_IMAGE_VERSION}`,
         albums,
+        unadded_albums_count: unaddedAlbums.length,
+        unadded_albums: unaddedAlbums,
       }
     });
   } catch (err) { next(err); }

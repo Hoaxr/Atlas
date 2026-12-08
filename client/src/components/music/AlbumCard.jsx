@@ -146,6 +146,37 @@ export default function AlbumCard({
           )}
         </div>
 
+        {/* Track / Disc Count Label (Top-Right) */}
+        {(album.disc_count > 1 || totalTracks > 0) && (
+          <div
+            style={{ top: `${cardScale.cornerOffset}px`, right: `${cardScale.cornerOffset}px` }}
+            className="absolute z-20 pointer-events-none"
+          >
+            <span
+              style={{
+                height: `${cardScale.seasonHeight}px`,
+                paddingLeft: `${cardScale.seasonPaddingX}px`,
+                paddingRight: `${cardScale.seasonPaddingX}px`,
+                gap: `${Math.max(3, Math.round(cardScale.seasonIconSize * 0.3))}px`,
+                fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
+              }}
+              className="inline-flex items-center rounded-lg font-bold bg-slate-900/80 backdrop-blur text-slate-200 border border-white/15 shadow-lg leading-none tabular-nums"
+            >
+              {album.disc_count > 1 ? (
+                <>
+                  <Disc style={{ width: `${cardScale.seasonIconSize}px`, height: `${cardScale.seasonIconSize}px` }} className="text-cyan-400 shrink-0" />
+                  {album.disc_count} Discs
+                </>
+              ) : (
+                <>
+                  <FileAudio style={{ width: `${cardScale.seasonIconSize}px`, height: `${cardScale.seasonIconSize}px` }} className="text-slate-300 shrink-0" />
+                  {downloadedTracks}/{totalTracks}
+                </>
+              )}
+            </span>
+          </div>
+        )}
+
         {/* Hover Overlay with Action Dock (desktop hover devices only) */}
         <div
           className="hidden [@media(hover:hover)]:flex absolute inset-0 bg-slate-950/60 backdrop-blur-[2px] opacity-0 group-hover:opacity-100 transition-opacity duration-200 items-center justify-center z-30 pointer-events-none"
@@ -187,9 +218,13 @@ export default function AlbumCard({
 
         {/* Currently playing badge if audio is playing */}
         {isCurrentAlbumPlaying && (
-          <div className="absolute bottom-2 right-2 z-20 flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-cyan-500 text-slate-950 text-[10px] font-bold shadow-lg">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-950 animate-ping" />
-            Playing
+          <div className="absolute bottom-2 right-2 z-20 inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-950/85 backdrop-blur-md border border-cyan-400/40 text-cyan-300 text-[10px] font-semibold tracking-wide shadow-lg shadow-black/40">
+            <span className="inline-flex items-end gap-[2px] h-2.5" aria-hidden="true">
+              <span className="w-[2px] h-1.5 bg-cyan-400 rounded-full animate-pulse" />
+              <span className="w-[2px] h-2.5 bg-cyan-300 rounded-full animate-pulse [animation-delay:150ms]" />
+              <span className="w-[2px] h-1 bg-cyan-400 rounded-full animate-pulse [animation-delay:300ms]" />
+            </span>
+            <span>Playing</span>
           </div>
         )}
       </div>
@@ -204,39 +239,28 @@ export default function AlbumCard({
             {album.title}
           </h3>
 
-          {subtitleMode === 'artist' ? (
-            <p
-              onClick={(e) => {
-                e.stopPropagation();
-                if (album.artist_id) navigate(`/music/artists/${album.artist_id}`);
-              }}
-              title={album.artist_name}
-              className="text-[11px] sm:text-xs text-slate-400 hover:text-cyan-300 transition-colors truncate mt-0.5 cursor-pointer"
-            >
-              {album.artist_name || 'Unknown Artist'}
-            </p>
-          ) : (
-            <p className="text-[11px] sm:text-xs text-slate-400 truncate mt-0.5 capitalize">
-              {album.album_type || 'Album'}
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-400 font-medium">
-          <span className="tabular-nums">{album.year || ''}</span>
-
-          <div className="flex items-center gap-1.5">
-            {album.disc_count > 1 ? (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-400/90">
-                <Disc className="w-3 h-3" />
-                {album.disc_count} Discs
+          <div className="flex items-center justify-between gap-2 mt-0.5 min-w-0">
+            {subtitleMode === 'artist' ? (
+              <p
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (album.artist_id) navigate(`/music/artists/${album.artist_id}`);
+                }}
+                title={album.artist_name}
+                className="text-[11px] sm:text-xs text-slate-400 hover:text-cyan-300 transition-colors truncate cursor-pointer min-w-0"
+              >
+                {album.artist_name || 'Unknown Artist'}
+              </p>
+            ) : (
+              <p className="text-[11px] sm:text-xs text-slate-400 truncate capitalize min-w-0">
+                {album.album_type || 'Album'}
+              </p>
+            )}
+            {album.year && (
+              <span className="text-[11px] text-slate-400 font-medium tabular-nums shrink-0">
+                {album.year}
               </span>
-            ) : totalTracks > 0 ? (
-              <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 tabular-nums">
-                <FileAudio className="w-3 h-3 text-slate-400" />
-                {`${downloadedTracks}/${totalTracks}`}
-              </span>
-            ) : null}
+            )}
           </div>
         </div>
       </div>
