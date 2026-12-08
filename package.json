@@ -3,8 +3,8 @@
   "version": "1.1.0",
   "private": true,
   "scripts": {
-    "start": "concurrently --kill-others \"npm start --prefix server\" \"npm start --prefix client\"",
-    "dev": "concurrently --kill-others \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "start": "concurrently -n api,web -c cyan,magenta --kill-others \"npm start --prefix server\" \"npm start --prefix client\"",
+    "dev": "concurrently -n api,web -c cyan,magenta --kill-others \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
     "format": "prettier --write .",
     "lint": "npm run lint --prefix server && npm run lint --prefix client",
     "test": "NODE_ENV=test node --test --test-concurrency=1 test/*.test.js",

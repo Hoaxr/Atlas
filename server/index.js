@@ -477,16 +477,24 @@ app.use(helmet({
   },
 }));
 app.use(morgan('dev', {
-  skip: (req, _res) => {
-    const ignoredPaths = [
+  skip: (req, res) => {
+    if (res.statusCode >= 400) return false;
+    if (req.method === 'GET' && res.statusCode === 304) return true;
+    const path = req.path || req.originalUrl.split('?')[0];
+    if (req.method === 'GET' && /\/(cover|image|poster|backdrop)$/.test(path)) return true;
+    const ignoredPrefixes = [
       '/api/settings/clients/test',
       '/api/library/stats',
       '/api/clients/torrents',
       '/api/settings/issues',
       '/api/clients/stats',
-      '/api/library/scan/progress'
+      '/api/library/scan/progress',
+      '/api/library/subtitles/jobs',
+      '/api/requests/pending-count',
+      '/api/watcher/stats',
+      '/api/watcher/sessions',
     ];
-    return ignoredPaths.includes(req.originalUrl);
+    return ignoredPrefixes.some(prefix => path.startsWith(prefix));
   }
 }));
 const parseCorsOrigins = (raw) => {

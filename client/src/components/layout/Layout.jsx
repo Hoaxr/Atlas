@@ -134,7 +134,7 @@ export default function Layout() {
       return 'expanded';
     }
   });
-  const desktopCollapsed = desktopMode === 'icons';
+  const desktopCollapsed = desktopMode !== 'expanded';
   const desktopHidden = desktopMode === 'hidden';
 
   const toggleSidebar = useCallback(() => {
@@ -496,43 +496,48 @@ export default function Layout() {
         />
       )}
 
-      {/* Desktop Round Sidebar Toggle positioned on the intersection of the border lines (hidden when fully closed) */}
-      {!desktopHidden && (
-        <button
-          onClick={toggleSidebar}
-          className={clsx(
-            "hidden lg:flex items-center justify-center absolute top-16 -translate-x-1/2 -translate-y-1/2 z-50 rounded-full transition-all duration-200 cursor-pointer",
-            desktopCollapsed ? "left-[72px]" : "left-64",
-            "w-6 h-6 shadow-md group hover:scale-110",
-            "bg-white dark:bg-[#0c192c] hover:bg-slate-100 dark:hover:bg-[#152744]",
-            "border border-slate-300 dark:border-slate-700/90 hover:border-cyan-500/70 dark:hover:border-cyan-400/70",
-            "text-slate-500 dark:text-slate-400 hover:text-cyan-500 dark:hover:text-cyan-400",
-            "hover:shadow-[0_0_10px_rgba(6,182,212,0.4)]"
-          )}
-          title={desktopCollapsed ? "Hide menu" : "Collapse to icons"}
-          aria-label={desktopCollapsed ? "Hide menu" : "Collapse to icons"}
-        >
-          <ChevronLeft className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
-        </button>
-      )}
+      {/* Desktop Round Sidebar Toggle positioned on the intersection of the border lines */}
+      <button
+        onClick={toggleSidebar}
+        className={clsx(
+          "hidden lg:flex items-center justify-center absolute top-16 -translate-x-1/2 -translate-y-1/2 z-50 rounded-full transition-[left,opacity,transform,border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer",
+          desktopHidden
+            ? "left-0 opacity-0 scale-75 pointer-events-none"
+            : desktopCollapsed
+              ? "left-[72px] opacity-100 scale-100"
+              : "left-64 opacity-100 scale-100",
+          "w-6 h-6 shadow-md group hover:scale-110",
+          "bg-white dark:bg-[#0c192c] hover:bg-slate-100 dark:hover:bg-[#152744]",
+          "border border-slate-300 dark:border-slate-700/90 hover:border-cyan-500/70 dark:hover:border-cyan-400/70",
+          "text-slate-500 dark:text-slate-400 hover:text-cyan-500 dark:hover:text-cyan-400",
+          "hover:shadow-[0_0_10px_rgba(6,182,212,0.4)]"
+        )}
+        title={desktopCollapsed ? "Hide menu" : "Collapse to icons"}
+        aria-label={desktopCollapsed ? "Hide menu" : "Collapse to icons"}
+      >
+        <ChevronLeft className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+      </button>
 
       {/* Sidebar */}
       <aside
         className={clsx(
-          'flex flex-col fixed inset-y-0 left-0 z-50 lg:relative lg:inset-auto lg:z-30 h-full transition-[width,transform,opacity] duration-200 ease-in-out shadow-2xl lg:shadow-none',
+          'flex flex-col shrink-0 fixed inset-y-0 left-0 z-50 lg:relative lg:inset-auto lg:z-30 h-full transition-[width,transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-2xl lg:shadow-none',
           'border-r border-slate-200 dark:border-slate-800/80',
           'bg-slate-50 dark:bg-[#090f1d]',
           // Mobile state
           sidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64',
-          // Desktop state
+          // Desktop state (width-only so CSS width transition animates smoothly)
           desktopHidden
-            ? 'lg:translate-x-0 lg:w-0 lg:min-w-0 lg:max-w-0 lg:border-r-0 lg:overflow-hidden lg:pointer-events-none lg:opacity-0'
+            ? 'lg:translate-x-0 lg:w-0 lg:border-r-0 lg:overflow-hidden lg:pointer-events-none lg:opacity-0'
             : desktopCollapsed
-              ? 'lg:translate-x-0 lg:w-[72px] lg:min-w-[72px] lg:max-w-[72px] lg:opacity-100 lg:pointer-events-auto'
-              : 'lg:translate-x-0 lg:w-64 lg:min-w-[16rem] lg:max-w-[16rem] lg:opacity-100 lg:pointer-events-auto'
+              ? 'lg:translate-x-0 lg:w-[72px] lg:overflow-hidden lg:opacity-100 lg:pointer-events-auto'
+              : 'lg:translate-x-0 lg:w-64 lg:overflow-hidden lg:opacity-100 lg:pointer-events-auto'
         )}
       >
-        <div className="w-full h-full flex flex-col shrink-0 select-none overflow-hidden">
+        <div className={clsx(
+          "w-full h-full flex flex-col shrink-0 select-none overflow-hidden",
+          (desktopCollapsed || desktopHidden) && "lg:min-w-[72px]"
+        )}>
           {/* Sidebar Header */}
           <div className={clsx(
             "h-16 flex items-center shrink-0 w-full",
