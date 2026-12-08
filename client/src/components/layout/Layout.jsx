@@ -613,7 +613,7 @@ export default function Layout() {
                             {isActive && (
                               <div className="absolute inset-0 bg-[#0d274a] rounded-xl border border-[#1b3d68]/60 shadow-sm animate-fade-in-fast">
                                 <div className={clsx(
-                                  "absolute top-2 bottom-2 w-1 bg-[#32a2f6] shadow-[0_0_8px_rgba(50,162,246,0.6)] rounded-full",
+                                  "absolute top-2 bottom-2 w-1 bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)] rounded-full",
                                   desktopCollapsed ? "left-1.5 lg:left-1" : "left-1.5"
                                 )} />
                               </div>
@@ -622,14 +622,14 @@ export default function Layout() {
                               <item.icon className={clsx(
                                 "w-[18px] h-[18px] shrink-0 transition-colors",
                                 isActive
-                                  ? "text-[#33bbf5]"
+                                  ? "text-white"
                                   : "text-[#839eb5] group-hover:text-slate-200"
                               )} />
                               <span className={clsx(
                                 "truncate transition-colors",
                                 desktopCollapsed && "lg:hidden",
                                 isActive
-                                  ? "text-[#33bbf5]"
+                                  ? "text-white"
                                   : "text-[#839eb5] group-hover:text-slate-200"
                               )}>
                                 {item.name}
