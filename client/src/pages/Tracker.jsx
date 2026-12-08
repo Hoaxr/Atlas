@@ -8,7 +8,7 @@ import { cachedTracker, setCachedTracker } from '../lib/libraryCache';
 import toast from 'react-hot-toast';
 import { 
   Clock, Film, Tv, Play, Pause, ChevronRight, ChevronLeft, Trash2, Undo2, 
-  Calendar, CheckCircle2, TrendingUp, Zap, UserX
+  Calendar, CheckCircle2, TrendingUp, Zap
 } from 'lucide-react';
 import { tmdbImgUrl, posterUrl } from '../lib/posterUrl';
 import { formatRuntime } from '../lib/format';
@@ -388,22 +388,6 @@ const Tracker = () => {
     }
   };
 
-  const handleCleanUntracked = async () => {
-    try {
-      const res = await api.post('/tracker/clean-untracked');
-      const count = res.data?.cleaned || 0;
-      if (count > 0) {
-        toast.success(`Removed ${count} entries from other users`);
-      } else {
-        toast.success('No entries from other users found');
-      }
-      await fetchData();
-    } catch (err) {
-      console.error('Failed to clean untracked history', err);
-      toast.error('Failed to clean untracked history');
-    }
-  };
-
   // Group history chronologically by day with summaries
   const groupedHistory = useMemo(() => {
     const todayStr = new Date().toLocaleDateString('en-CA');
@@ -457,19 +441,32 @@ const Tracker = () => {
       <StickyBar visible={stickyVisible} />
       
       {/* ── HERO HEADER ── */}
-      <div ref={headerRef} className="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-900/70 backdrop-blur-sm p-4 sm:p-5">
-        {(activeWatching?.poster || currently?.backdrop) && (
-          <div className="absolute inset-0 z-0 opacity-15 filter blur-3xl scale-110 pointer-events-none">
-            <img
-              src={(activeWatching?.poster || currently?.backdrop)?.startsWith('/api')
-                ? (activeWatching?.poster || currently?.backdrop)
-                : tmdbImgUrl(activeWatching?.poster || currently?.backdrop, 'w1280')}
-              alt=""
-              onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              className="w-full h-full object-cover"
-            />
-          </div>
-        )}
+      <div ref={headerRef} className="glass-panel relative rounded-2xl overflow-hidden border border-white/10 p-4 sm:p-6 shadow-xl">
+        {/* Subtle top highlight */}
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/30 to-transparent pointer-events-none z-20" />
+
+        {/* Cinematic faded backdrop from Now Watching / Latest Watch */}
+        {(activeWatching?.backdrop || activeWatching?.poster || currently?.backdrop || currently?.poster) && (() => {
+          const heroSource = activeWatching?.backdrop || currently?.backdrop || activeWatching?.poster || currently?.poster;
+          const heroItem = activeWatching || currently;
+          const heroSrc = heroSource?.startsWith('/api')
+            ? heroSource
+            : (heroItem?.tmdb_id
+              ? posterUrl(heroItem.type === 'movie' ? 'movies' : 'shows', heroItem.tmdb_id, heroSource)
+              : tmdbImgUrl(heroSource, 'w1280'));
+          return (
+            <div className="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+              <img
+                src={heroSrc}
+                alt=""
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                className="w-full h-full object-cover object-center opacity-35 blur-sm scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/35" />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-slate-950/40" />
+            </div>
+          );
+        })()}
         
         <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div className="space-y-1 max-w-2xl">
@@ -677,25 +674,25 @@ const Tracker = () => {
 
       {/* ── CONTINUE WATCHING / UP NEXT CAROUSEL ── */}
       {upNextEpisodes.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
+        <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
+          <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
             <div className="min-w-0 mr-2">
-              <h2 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
                 <Play className="w-4 h-4 text-cyan-400 fill-cyan-400" /> Continue Watching
               </h2>
-              <p className="text-xs text-slate-400 hidden sm:block">Pick up right where you left off across your library</p>
+              <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Pick up right where you left off across your library</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => scrollContainer('left')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all">
+              <button onClick={() => scrollContainer('left')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <button onClick={() => scrollContainer('right')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all">
+              <button onClick={() => scrollContainer('right')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div ref={scrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-4 pt-1 snap-x">
+          <div ref={scrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1 pt-1 snap-x">
             {upNextEpisodes.map(ep => (
               <AnimatedUpNextCard 
                 key={ep._type === 'episode' ? `up-ep-${ep.episode_id}` : `up-movie-${ep.id}`}
@@ -711,25 +708,25 @@ const Tracker = () => {
 
       {/* ── NEXT 7 DAYS ── */}
       {thisWeekCombined.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
+        <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
+          <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
             <div className="min-w-0 mr-2">
-              <h2 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-cyan-400" /> Next Up
               </h2>
-              <p className="text-xs text-slate-400 hidden sm:block">Releases dropping in the coming week</p>
+              <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Releases dropping in the coming week</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => scrollContainerWeek('left')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all">
+              <button onClick={() => scrollContainerWeek('left')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <button onClick={() => scrollContainerWeek('right')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all">
+              <button onClick={() => scrollContainerWeek('right')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div ref={weekScrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-4 pt-1 snap-x">
+          <div ref={weekScrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1 pt-1 snap-x">
             {thisWeekCombined.map(item => (
               <ThisWeekCard
                 key={item._type === 'episode' ? `wk-ep-${item.episode_id}` : `wk-movie-${item.id}`}
@@ -744,24 +741,11 @@ const Tracker = () => {
       {/* ── WATCH ACTIVITY FEED ── */}
       <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
         <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
-          <div className="min-w-0 mr-2">
+          <div className="min-w-0">
             <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
               <Clock className="w-4 h-4 text-cyan-400" /> Watch Activity Feed
             </h3>
             <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Chronological activity stream of watched movies & episodes</p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={handleCleanUntracked}
-              className="text-xs text-slate-300 hover:text-cyan-400 font-semibold px-3 py-1.5 rounded-xl bg-[#101e31] border border-[#1c2d46] hover:border-cyan-500/30 transition-colors flex items-center gap-1.5 cursor-pointer"
-              title="Remove watch history and progress from other users"
-            >
-              <UserX className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">Clean Other Users</span>
-            </button>
-            <span className="text-[11px] text-slate-400 font-mono bg-[#101e31] px-2.5 py-1 rounded-full border border-[#1c2d46] shrink-0">
-              {history.length} events
-            </span>
           </div>
         </div>
 
