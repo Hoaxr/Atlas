@@ -190,7 +190,13 @@ export default function BookCard({
                   }}
                   style={{ width: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px`, height: `${Math.max(28, Math.round(cardScale.dockBtnSize * 0.8))}px` }}
                   className="rounded-full bg-white/10 hover:bg-white/20 text-slate-100 hover:text-white flex items-center justify-center transition-all duration-150 hover:scale-105 active:scale-95"
-                  title="Search releases"
+                  title={
+                    hasEbook && !hasAudiobook
+                      ? 'Search missing audiobook'
+                      : !hasEbook && hasAudiobook
+                        ? 'Search missing eBook'
+                        : 'Search releases'
+                  }
                 >
                   <Search style={{ width: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px`, height: `${Math.max(12, Math.round(cardScale.dockIconSize * 0.85))}px` }} />
                 </button>
