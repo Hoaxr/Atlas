@@ -7,7 +7,7 @@ import {
 import { useAudioPlayer, useAudioProgress } from '../../context/AudioPlayerContext';
 import { albumCoverUrl } from '../../lib/posterUrl';
 
-export default function MusicPlayerBar() {
+export default function MusicPlayerBar({ sidebarMode = 'expanded' }) {
   const navigate = useNavigate();
   const {
     currentTrack,
@@ -164,8 +164,14 @@ export default function MusicPlayerBar() {
       )}
 
       {/* ── Main Persistent Bottom Player Bar ───────────────────────────────── */}
-      <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-slate-950/80 backdrop-blur-2xl border-t border-white/10 shadow-[0_-8px_30px_rgba(0,0,0,0.6)]">
-        <div className="w-full px-3 sm:px-6 py-2 sm:py-2.5 grid grid-cols-[1fr_auto] sm:flex items-center sm:justify-between gap-x-2 gap-y-1.5 sm:gap-4">
+      <div className={`fixed bottom-0 left-0 right-0 z-40 bg-slate-950/80 backdrop-blur-2xl border-t border-white/10 shadow-[0_-8px_30px_rgba(0,0,0,0.6)] transition-[left] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        sidebarMode === 'hidden'
+          ? 'lg:left-0'
+          : sidebarMode === 'icons'
+            ? 'lg:left-[72px]'
+            : 'lg:left-64'
+      }`}>
+        <div className="w-full sm:h-20 px-3 sm:px-6 py-2 sm:py-0 grid grid-cols-[1fr_auto] sm:flex items-center sm:justify-between gap-x-2 gap-y-1.5 sm:gap-4">
           {/* Left: Track info */}
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 sm:w-1/3">
             <div

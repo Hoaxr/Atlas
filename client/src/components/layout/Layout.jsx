@@ -717,7 +717,7 @@ export default function Layout() {
 
           <div className={clsx(
             "relative shrink-0 flex gap-2 px-3 py-3 border-t border-slate-200 dark:border-slate-800/80",
-            desktopCollapsed ? "justify-end lg:flex-col lg:items-center lg:px-2" : "justify-end"
+            desktopCollapsed ? "justify-end lg:flex-col lg:items-center lg:px-2" : "justify-end items-center lg:h-20"
           )}>
             <a
               href="https://bdekker.nl"
@@ -795,7 +795,7 @@ export default function Layout() {
       <SubtitleJobBanner />
 
       {/* Floating Audio Player for Music */}
-      <MusicPlayerBar />
+      <MusicPlayerBar sidebarMode={desktopMode} />
     </div>
   );
 }
