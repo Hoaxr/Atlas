@@ -442,6 +442,25 @@ const getArtistBio = async (mbid, artistName) => {
 };
 
 // ── Fallback External Album Cover Search (iTunes / Deezer) ───────────────────
+const pickBestAlbumMatch = (results, normArtist, normTitle, getArtist, getTitle) => {
+  if (!Array.isArray(results) || results.length === 0) return null;
+  const artistMatches = results.filter((r) => {
+    const a = normalizeName(getArtist(r));
+    return a && (a.includes(normArtist) || normArtist.includes(a));
+  });
+  if (artistMatches.length === 0) return null;
+
+  // Prefer an exact normalized album title match, then substring match
+  const exactTitle = artistMatches.find((r) => normalizeName(getTitle(r)) === normTitle);
+  if (exactTitle) return exactTitle;
+
+  const partialTitle = artistMatches.find((r) => {
+    const t = normalizeName(getTitle(r));
+    return t && normTitle && (t.includes(normTitle) || normTitle.includes(t));
+  });
+  return partialTitle || null;
+};
+
 const searchExternalAlbumCover = async (artistName, albumTitle) => {
   if (!artistName || !albumTitle) return null;
   const cleanTitle = albumTitle.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\[.*?\]/g, ' ').trim();
@@ -449,22 +468,26 @@ const searchExternalAlbumCover = async (artistName, albumTitle) => {
   const cached = getCached(cacheKey);
   if (cached !== null) return cached === NO_IMAGE ? null : cached;
 
+  const normArtist = normalizeName(artistName);
+  const normTitle = normalizeName(cleanTitle || albumTitle);
+
   // 1. iTunes search (fast, high-quality 600x600, keyless)
   try {
     const res = await axios.get('https://itunes.apple.com/search', {
       params: {
         term: `${artistName} ${cleanTitle || albumTitle}`,
         entity: 'album',
-        limit: 5,
+        limit: 8,
       },
       timeout: 8000,
     });
-    const normArtist = normalizeName(artistName);
-    const results = res.data?.results || [];
-    const match = results.find(r => {
-      const a = normalizeName(r.artistName);
-      return a.includes(normArtist) || normArtist.includes(a);
-    }) || results[0];
+    const match = pickBestAlbumMatch(
+      res.data?.results || [],
+      normArtist,
+      normTitle,
+      (r) => r.artistName,
+      (r) => r.collectionName
+    );
     if (match?.artworkUrl100) {
       const highRes = match.artworkUrl100.replace('100x100bb', '600x600bb');
       setCached(cacheKey, highRes);
@@ -475,12 +498,16 @@ const searchExternalAlbumCover = async (artistName, albumTitle) => {
   // 2. Deezer search fallback
   try {
     const res = await axios.get('https://api.deezer.com/search/album', {
-      params: { q: `${artistName} ${cleanTitle || albumTitle}`, limit: 5 },
+      params: { q: `${artistName} ${cleanTitle || albumTitle}`, limit: 8 },
       timeout: 8000,
     });
-    const results = res.data?.data || [];
-    const normArtist = normalizeName(artistName);
-    const match = results.find(r => normalizeName(r.artist?.name || '').includes(normArtist)) || results[0];
+    const match = pickBestAlbumMatch(
+      res.data?.data || [],
+      normArtist,
+      normTitle,
+      (r) => r.artist?.name || '',
+      (r) => r.title || ''
+    );
     if (match?.cover_xl || match?.cover_big) {
       const url = match.cover_xl || match.cover_big;
       setCached(cacheKey, url);

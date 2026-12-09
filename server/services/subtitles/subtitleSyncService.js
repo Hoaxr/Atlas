@@ -1564,6 +1564,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
       }
       try {
         let replaced = false;
+        let replacementPath = null;
         if (track.lang_code) {
           try {
             if (track.media_type === 'movie') {
@@ -1571,6 +1572,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
               if (movie && movie.file_path && fs.existsSync(movie.file_path)) {
                 const dlRes = await subtitlesService.downloadSubtitlesForMovie(movie, track.lang_code, { force: true });
                 replaced = Boolean(dlRes && dlRes.success);
+                replacementPath = dlRes?.filePath || null;
               }
             } else if (track.media_type === 'episode') {
               const ep = db.prepare('SELECT * FROM episodes WHERE id = ?').get(track.media_id);
@@ -1578,6 +1580,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
               if (ep && show && ep.file_path && fs.existsSync(ep.file_path)) {
                 const dlRes = await subtitlesService.downloadSubtitlesForEpisode(ep, show, track.lang_code, { force: true });
                 replaced = Boolean(dlRes && dlRes.success);
+                replacementPath = dlRes?.filePath || null;
               }
             }
           } catch (dlErr) {
@@ -1588,6 +1591,24 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
         }
 
         if (replaced) {
+          // If the replacement was saved under a different filename (e.g. Movie.en.srt vs Movie.eng.srt),
+          // delete the superseded broken file and its stale subtitle_tracks row so the issue count drops.
+          const isDifferentFile =
+            replacementPath &&
+            track.file_path &&
+            path.resolve(replacementPath) !== path.resolve(track.file_path);
+          if (isDifferentFile) {
+            if (fs.existsSync(track.file_path)) {
+              await fs.promises.unlink(track.file_path).catch(() => { });
+            }
+            db.prepare('DELETE FROM subtitle_tracks WHERE id = ?').run(track.id);
+          } else {
+            db.prepare(`
+              UPDATE subtitle_tracks
+              SET sync_status = 'unknown', updated_at = CURRENT_TIMESTAMP
+              WHERE id = ? AND sync_status IN ('desynced', 'duration_mismatch', 'invalid_timing')
+            `).run(track.id);
+          }
           redownloaded++;
         } else if (track.sync_status === 'invalid_timing') {
           if (track.file_path && fs.existsSync(track.file_path)) {

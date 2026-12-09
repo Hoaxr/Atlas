@@ -5,33 +5,52 @@ import { ThemeProvider } from './lib/ThemeContext';
 import { AudioPlayerProvider, useAudioPlayer } from './context/AudioPlayerContext';
 import ErrorBoundary from './components/shared/ErrorBoundary';
 import Layout from './components/layout/Layout';
-const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'));
-const Discover = lazy(() => import('./pages/Discover'));
-const ShowDetails = lazy(() => import('./pages/ShowDetails'));
-const MovieDetails = lazy(() => import('./pages/MovieDetails'));
-const Tracker = lazy(() => import('./pages/Tracker'));
 import LoadingState from './components/shared/LoadingState';
+import { isChunkLoadError, reloadForStaleChunk } from './lib/chunkReload';
 
-const Settings = lazy(() => import('./pages/Settings'));
-const SystemTasks = lazy(() => import('./pages/SystemTasks'));
-const Downloads = lazy(() => import('./pages/Downloads'));
-const Status = lazy(() => import('./pages/Status'));
-const Calendar = lazy(() => import('./pages/Calendar'));
-const Statistics = lazy(() => import('./pages/Statistics'));
-const MediaHealth = lazy(() => import('./pages/MediaHealth'));
-const CleanupCandidates = lazy(() => import('./pages/CleanupCandidates'));
-const PersonDetails = lazy(() => import('./pages/PersonDetails'));
-const Login = lazy(() => import('./pages/Login'));
-const Setup = lazy(() => import('./pages/Setup'));
-const UserPortal = lazy(() => import('./pages/UserPortal'));
-const Requests = lazy(() => import('./pages/Requests'));
-const Watcher = lazy(() => import('./pages/Watcher'));
-const Music = lazy(() => import('./pages/Music'));
-const ArtistDetails = lazy(() => import('./pages/ArtistDetails'));
-const AlbumDetails = lazy(() => import('./pages/AlbumDetails'));
-const Books = lazy(() => import('./pages/Books'));
-const BookAuthorDetails = lazy(() => import('./pages/BookAuthorDetails'));
-const BookDetails = lazy(() => import('./pages/BookDetails'));
+const lazyWithRetry = (importer) =>
+  lazy(() =>
+    importer().catch((err) => {
+      if (isChunkLoadError(err) && reloadForStaleChunk()) {
+        return new Promise(() => {});
+      }
+      throw err;
+    })
+  );
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    reloadForStaleChunk();
+  });
+}
+
+const Dashboard = lazyWithRetry(() => import('./pages/dashboard/Dashboard'));
+const Discover = lazyWithRetry(() => import('./pages/Discover'));
+const ShowDetails = lazyWithRetry(() => import('./pages/ShowDetails'));
+const MovieDetails = lazyWithRetry(() => import('./pages/MovieDetails'));
+const Tracker = lazyWithRetry(() => import('./pages/Tracker'));
+
+const Settings = lazyWithRetry(() => import('./pages/Settings'));
+const SystemTasks = lazyWithRetry(() => import('./pages/SystemTasks'));
+const Downloads = lazyWithRetry(() => import('./pages/Downloads'));
+const Status = lazyWithRetry(() => import('./pages/Status'));
+const Calendar = lazyWithRetry(() => import('./pages/Calendar'));
+const Statistics = lazyWithRetry(() => import('./pages/Statistics'));
+const MediaHealth = lazyWithRetry(() => import('./pages/MediaHealth'));
+const CleanupCandidates = lazyWithRetry(() => import('./pages/CleanupCandidates'));
+const PersonDetails = lazyWithRetry(() => import('./pages/PersonDetails'));
+const Login = lazyWithRetry(() => import('./pages/Login'));
+const Setup = lazyWithRetry(() => import('./pages/Setup'));
+const UserPortal = lazyWithRetry(() => import('./pages/UserPortal'));
+const Requests = lazyWithRetry(() => import('./pages/Requests'));
+const Watcher = lazyWithRetry(() => import('./pages/Watcher'));
+const Music = lazyWithRetry(() => import('./pages/Music'));
+const ArtistDetails = lazyWithRetry(() => import('./pages/ArtistDetails'));
+const AlbumDetails = lazyWithRetry(() => import('./pages/AlbumDetails'));
+const Books = lazyWithRetry(() => import('./pages/Books'));
+const BookAuthorDetails = lazyWithRetry(() => import('./pages/BookAuthorDetails'));
+const BookDetails = lazyWithRetry(() => import('./pages/BookDetails'));
 
 import ProtectedRoute from './components/layout/ProtectedRoute';
 

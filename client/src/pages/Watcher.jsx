@@ -126,14 +126,6 @@ export default function Watcher() {
             Monitor active streams across your media servers.
           </p>
         </div>
-        {sessions.length > 0 && (
-          <div className="hidden sm:flex items-center gap-2 shrink-0">
-            <span className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#101e31] text-cyan-400 border border-[#1c2d46]">
-              <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-              {sessions.length} {sessions.length === 1 ? 'Stream' : 'Streams'} Active
-            </span>
-          </div>
-        )}
       </div>
 
       <StickyBar visible={stickyVisible}>

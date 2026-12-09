@@ -274,7 +274,11 @@ router.get('/albums/:idOrMbid/cover', async (req, res) => {
         // 3. Fall back to known URL or Cover Art Archive by MBID
         if (!extracted) {
           let coverUrl = null;
-          if (album.cover_path && album.cover_path.startsWith('http')) {
+          if (
+            album.cover_path &&
+            album.cover_path.startsWith('http') &&
+            !album.cover_path.includes('/images/artist/')
+          ) {
             coverUrl = album.cover_path;
           } else if (album.mbid) {
             coverUrl = await musicMetadataService.getAlbumCoverUrl(album.mbid);
@@ -325,6 +329,8 @@ router.post('/albums/:id/refresh-cover', async (req, res, next) => {
         }
       }
     }
+
+    db.prepare('UPDATE music_albums SET cover_path = NULL WHERE id = ?').run(album.id);
 
     let resolvedPath = null;
     const localCover = imageService.findAlbumFolderCover(album.folder_path);

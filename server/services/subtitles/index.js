@@ -327,7 +327,7 @@ const downloadSubtitlesForMovie = async (movie, langCode, options = {}) => {
 
       await syncMovieSubtitles(movie.id, movie.file_path);
       subtitleSyncService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
-      return { success: true, langCode: normLang, provider: downloaded.provider };
+      return { success: true, langCode: normLang, provider: downloaded.provider, filePath: subPath };
     }
     throw new Error(`No valid subtitle found for language "${normLang}" from any provider`);
   });
@@ -426,7 +426,7 @@ const downloadSubtitlesForEpisode = async (episode, show, langCode, options = {}
 
       await syncEpisodeSubtitles(episode.id, episode.file_path);
       subtitleSyncService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
-      return { success: true, langCode: normLang, provider: downloaded.provider };
+      return { success: true, langCode: normLang, provider: downloaded.provider, filePath: subPath };
     }
     throw new Error(`No valid subtitle found for language "${normLang}" from any provider`);
   });
