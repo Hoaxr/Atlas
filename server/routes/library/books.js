@@ -29,6 +29,14 @@ router.get('/search/metadata', async (req, res, next) => {
   }
 });
 
+router.get('/stats', (req, res, next) => {
+  try {
+    res.json({ status: 'success', data: bookLibraryService.getBookStats() });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // ── Authors ──────────────────────────────────────────────────────────────────
 
 router.get('/authors', (req, res, next) => {

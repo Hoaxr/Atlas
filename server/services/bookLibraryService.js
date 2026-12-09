@@ -683,6 +683,26 @@ const deleteAuthor = (id, deleteFiles = false) => {
   return true;
 };
 
+const getBookStats = () => {
+  const authors = db.prepare('SELECT COUNT(*) as count FROM book_authors').get()?.count || 0;
+  const books = db.prepare('SELECT COUNT(*) as count FROM books').get()?.count || 0;
+  const downloadedBooks = db.prepare("SELECT COUNT(*) as count FROM books WHERE status = 'downloaded'").get()?.count || 0;
+  const files = db.prepare("SELECT COUNT(*) as count FROM book_files WHERE status = 'downloaded'").get()?.count || 0;
+  const ebooks = db.prepare("SELECT COUNT(DISTINCT book_id) as count FROM book_files WHERE status = 'downloaded' AND media_kind = 'ebook'").get()?.count || 0;
+  const audiobooks = db.prepare("SELECT COUNT(DISTINCT book_id) as count FROM book_files WHERE status = 'downloaded' AND media_kind = 'audiobook'").get()?.count || 0;
+  const totalSize = db.prepare("SELECT COALESCE(SUM(file_size), 0) as total FROM book_files WHERE status = 'downloaded'").get()?.total || 0;
+
+  return {
+    authors,
+    books,
+    downloadedBooks,
+    files,
+    ebooks,
+    audiobooks,
+    totalSize,
+  };
+};
+
 module.exports = {
   getBookRoots,
   ensureAuthorFolder,
@@ -703,6 +723,7 @@ module.exports = {
   resetBookProgress,
   formatBookFileName,
   getFiles,
+  getBookStats,
   addAuthor,
   addBook,
   deleteBookFile,
