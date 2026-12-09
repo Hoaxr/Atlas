@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Shield, Lock, User, ArrowRight, X, Smartphone, ShieldCheck, KeyRound } from 'lucide-react';
 import api from '../lib/api';
+import { isNativeApp, getServerUrl, clearServerUrl } from '../lib/serverUrl';
 import { customAlert } from '../utils/alerts';
 import PasswordInput from '../components/shared/PasswordInput';
 import AtlasLogo from '../components/common/AtlasLogo';
@@ -499,6 +500,22 @@ export default function Login() {
               )}
             </div>
           </form>
+          )}
+
+          {isNativeApp() && (
+            <div className="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs text-slate-400">
+              <span className="truncate font-mono">{getServerUrl()}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  clearServerUrl();
+                  window.location.reload();
+                }}
+                className="text-cyan-400 hover:text-cyan-300 font-semibold shrink-0 transition-colors"
+              >
+                Change Server
+              </button>
+            </div>
           )}
         </div>
       </div>

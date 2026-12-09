@@ -497,9 +497,13 @@ app.use(morgan('dev', {
     return ignoredPrefixes.some(prefix => path.startsWith(prefix));
   }
 }));
+const NATIVE_APP_ORIGINS = ['capacitor://localhost', 'ionic://localhost', 'http://localhost', 'https://localhost'];
 const parseCorsOrigins = (raw) => {
-  if (!raw) return ['http://localhost:3001'];
-  return raw.split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+  const configured = !raw
+    ? ['http://localhost:3001']
+    : raw.split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+  if (configured.includes('*')) return configured;
+  return [...new Set([...configured, ...NATIVE_APP_ORIGINS])];
 };
 const allowedCorsOrigins = parseCorsOrigins(process.env.CORS_ORIGIN);
 const allowsWildcardCors = allowedCorsOrigins.includes('*');

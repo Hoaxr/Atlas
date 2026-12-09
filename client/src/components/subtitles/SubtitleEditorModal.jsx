@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Search, Save, Download, Trash2, Plus, X, Loader2, Clock, FileText } from 'lucide-react';
 import ModalShell from '../shared/ModalShell';
 import api from '../../lib/api';
+import { withServerUrl } from '../../lib/serverUrl';
 import { customAlert } from '../../utils/alerts';
 
 export default function SubtitleEditorModal({
@@ -114,7 +115,7 @@ export default function SubtitleEditorModal({
   };
 
   const handleDownload = () => {
-    window.open(`/api/library/subtitles/download/${mediaType}/${mediaId}/${encodeURIComponent(filename)}`, '_blank');
+    window.open(withServerUrl(`/api/library/subtitles/download/${mediaType}/${mediaId}/${encodeURIComponent(filename)}`), '_blank');
   };
 
   if (!open) return null;

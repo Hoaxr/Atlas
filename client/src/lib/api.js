@@ -1,11 +1,13 @@
 import axios from 'axios';
+import { getApiBaseUrl } from './serverUrl';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: getApiBaseUrl(),
   timeout: 120000,
 });
 
 api.interceptors.request.use((config) => {
+  config.baseURL = getApiBaseUrl();
   const token = localStorage.getItem('atlas_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

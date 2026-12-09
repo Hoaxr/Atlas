@@ -1,3 +1,5 @@
+import { withServerUrl } from './serverUrl';
+
 // Keep in sync with MUSIC_IMAGE_VERSION in server/routes/library/music.js.
 // Bumping this changes the image URL so browsers drop any previously cached art/placeholder.
 const MUSIC_IMAGE_VERSION = '2';
@@ -22,7 +24,7 @@ export const posterUrl = (type, tmdbId, tmdbPath = null, size = 'w500') => {
     const query = (tmdbPath && typeof tmdbPath === 'string' && tmdbPath.startsWith('/'))
       ? `?path=${encodeURIComponent(tmdbPath)}`
       : '';
-    return `/api/images/${type}/${tmdbId}/poster${query}`;
+    return withServerUrl(`/api/images/${type}/${tmdbId}/poster${query}`);
   }
   // Fallback for items not yet in the library (search results, discover)
   if (tmdbPath) {
@@ -48,7 +50,7 @@ export const posterUrl = (type, tmdbId, tmdbPath = null, size = 'w500') => {
 export const backdropUrl = (type, tmdbId, tmdbPath = null, size = 'w780') => {
   if (tmdbId) {
     const query = tmdbPath ? `?path=${encodeURIComponent(tmdbPath)}` : '';
-    return `/api/images/${type}/${tmdbId}/backdrop${query}`;
+    return withServerUrl(`/api/images/${type}/${tmdbId}/backdrop${query}`);
   }
   if (tmdbPath) {
     return `https://image.tmdb.org/t/p/${size}${tmdbPath}`;
@@ -76,7 +78,7 @@ export const albumCoverUrl = (albumOrIdOrMbid) => {
     ? (albumOrIdOrMbid.id || albumOrIdOrMbid.mbid)
     : albumOrIdOrMbid;
   if (!key) return null;
-  return `/api/library/music/albums/${key}/cover?v=${MUSIC_IMAGE_VERSION}`;
+  return withServerUrl(`/api/library/music/albums/${key}/cover?v=${MUSIC_IMAGE_VERSION}`);
 };
 
 /**
@@ -92,7 +94,7 @@ export const artistImageUrl = (artistOrIdOrMbid) => {
     ? (artistOrIdOrMbid.id || artistOrIdOrMbid.mbid)
     : artistOrIdOrMbid;
   if (!key) return null;
-  return `/api/library/music/artists/${key}/image?v=${MUSIC_IMAGE_VERSION}`;
+  return withServerUrl(`/api/library/music/artists/${key}/image?v=${MUSIC_IMAGE_VERSION}`);
 };
 
 /**
@@ -103,20 +105,20 @@ export const artistImageUrl = (artistOrIdOrMbid) => {
 export const trackStreamUrl = (trackId) => {
   if (!trackId) return null;
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('atlas_token') : null;
-  return token
+  return withServerUrl(token
     ? `/api/library/music/tracks/${trackId}/stream?token=${encodeURIComponent(token)}`
-    : `/api/library/music/tracks/${trackId}/stream`;
+    : `/api/library/music/tracks/${trackId}/stream`);
 };
 
 export const bookCoverUrl = (book) => {
   if (!book) return null;
-  if (book.id) return `/api/library/books/${book.id}/cover`;
+  if (book.id) return withServerUrl(`/api/library/books/${book.id}/cover`);
   return book.cover_url || null;
 };
 
 export const bookAuthorImageUrl = (author) => {
   if (!author) return null;
-  if (author.id) return `/api/library/books/authors/${author.id}/image`;
+  if (author.id) return withServerUrl(`/api/library/books/authors/${author.id}/image`);
   return author.image_url || null;
 };
 
@@ -127,6 +129,6 @@ export const bookFileStreamUrl = (fileId, download = false) => {
   if (token) params.set('token', token);
   if (download) params.set('download', '1');
   const qs = params.toString();
-  return qs ? `/api/library/books/files/${fileId}/stream?${qs}` : `/api/library/books/files/${fileId}/stream`;
+  return withServerUrl(qs ? `/api/library/books/files/${fileId}/stream?${qs}` : `/api/library/books/files/${fileId}/stream`);
 };
 

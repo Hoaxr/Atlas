@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { customAlert } from '../utils/alerts';
+import { getWebSocketUrl, isNativeApp, getServerUrl } from './serverUrl';
 
 // Singleton WebSocket shared across all components
 let sharedWs = null;
@@ -13,13 +14,12 @@ let reconnectDisabled = false;
 const FATAL_CLOSE_CODES = new Set([4001, 4003]);
 
 const connect = () => {
+  if (isNativeApp() && !getServerUrl()) return;
   if (reconnectDisabled) return;
   if (isConnecting && sharedWs?.readyState === WebSocket.CONNECTING) return;
   isConnecting = true;
 
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const host = window.location.host;
-  const url = `${protocol}//${host}/ws`;
+  const url = getWebSocketUrl();
 
   try {
     const ws = new WebSocket(url);

@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Toaster, ToastBar, useToaster, useToasterStore, toast } from 'react-hot-toast';
 import { ThemeProvider } from './lib/ThemeContext';
 import { AudioPlayerProvider, useAudioPlayer } from './context/AudioPlayerContext';
@@ -7,6 +7,7 @@ import ErrorBoundary from './components/shared/ErrorBoundary';
 import Layout from './components/layout/Layout';
 import LoadingState from './components/shared/LoadingState';
 import { isChunkLoadError, reloadForStaleChunk } from './lib/chunkReload';
+import { isNativeApp, getServerUrl } from './lib/serverUrl';
 
 const lazyWithRetry = (importer) =>
   lazy(() =>
@@ -51,6 +52,7 @@ const AlbumDetails = lazyWithRetry(() => import('./pages/AlbumDetails'));
 const Books = lazyWithRetry(() => import('./pages/Books'));
 const BookAuthorDetails = lazyWithRetry(() => import('./pages/BookAuthorDetails'));
 const BookDetails = lazyWithRetry(() => import('./pages/BookDetails'));
+const ServerConnect = lazyWithRetry(() => import('./pages/ServerConnect'));
 
 import ProtectedRoute from './components/layout/ProtectedRoute';
 
@@ -181,11 +183,18 @@ function getDefaultLandingPage() {
 }
 
 function App() {
+  const [hasServer, setHasServer] = useState(() => !isNativeApp() || Boolean(getServerUrl()));
+
   return (
     <ErrorBoundary>
         <ThemeProvider>
           <AudioPlayerProvider>
           <AppToaster />
+          {!hasServer ? (
+            <Suspense fallback={<PageFallback />}>
+              <ServerConnect onConnected={() => setHasServer(true)} />
+            </Suspense>
+          ) : (
           <BrowserRouter>
             <ScrollToTop />
             <Routes>
@@ -224,6 +233,7 @@ function App() {
               </Route>
             </Routes>
           </BrowserRouter>
+          )}
           </AudioPlayerProvider>
         </ThemeProvider>
     </ErrorBoundary>
