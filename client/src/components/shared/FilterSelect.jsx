@@ -151,7 +151,11 @@ export const FilterSelect = memo(function FilterSelect({
             style={{ left: `${menuOffset}px`, maxHeight: `${menuMaxHeight}px` }}
             className="absolute top-full mt-2 w-52 max-w-[calc(100vw-1rem)] bg-[#0d1829]/95 backdrop-blur-md border border-[#1c2d46] rounded-xl shadow-2xl shadow-black/60 z-[60] p-1.5 flex flex-col gap-0.5 overflow-y-auto"
           >
-            {options.map(opt => {
+            {options.length === 0 ? (
+              <div className="px-3 py-2.5 text-xs text-slate-400 text-center">
+                No options available
+              </div>
+            ) : options.map(opt => {
               const isSelected = String(value) === String(opt.value);
               return (
                 <button
@@ -309,7 +313,11 @@ export const MultiFilterSelect = memo(function MultiFilterSelect({
                 </button>
               </div>
             )}
-            {options.map(opt => {
+            {options.length === 0 ? (
+              <div className="px-3 py-2.5 text-xs text-slate-400 text-center">
+                No options available
+              </div>
+            ) : options.map(opt => {
               const optKey = String(opt.value);
               const isSelected = values.some(v => String(v) === optKey);
               return (

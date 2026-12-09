@@ -698,7 +698,16 @@ export default function Layout() {
 
             {/* Subtle Slate/Cyan custom scrollbar */}
             {scrollState.canScroll && (
-              <div className="absolute right-1 top-2 bottom-2 w-1 bg-slate-800/20 dark:bg-white/5 rounded-full pointer-events-none z-30">
+              <div className="absolute right-1 top-2.5 bottom-2.5 w-1 bg-slate-800/20 dark:bg-white/5 rounded-full pointer-events-none z-30">
+                {/* Top animated chevron indicator when more content is above */}
+                {scrollState.thumbTop > 4 && (
+                  <div className="absolute -top-2.5 -left-1 flex justify-center w-3 animate-bounce opacity-80">
+                    <svg className="w-2.5 h-2.5 text-cyan-500/80 dark:text-cyan-400/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="6 15 12 9 18 15" />
+                    </svg>
+                  </div>
+                )}
+
                 <div
                   className={clsx(
                     "w-full rounded-full absolute transition-colors duration-300",
@@ -714,7 +723,7 @@ export default function Layout() {
 
                 {/* Bottom animated chevron indicator when more content is below */}
                 {scrollState.thumbTop + scrollState.thumbHeight < 96 && (
-                  <div className="absolute -bottom-3 -left-1 flex justify-center w-3 animate-bounce opacity-80">
+                  <div className="absolute -bottom-2.5 -left-1 flex justify-center w-3 animate-bounce opacity-80">
                     <svg className="w-2.5 h-2.5 text-cyan-500/80 dark:text-cyan-400/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="6 9 12 15 18 9" />
                     </svg>

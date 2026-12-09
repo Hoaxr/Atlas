@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import StickyBar from '../components/shared/StickyBar';
 import LoadingState from '../components/shared/LoadingState';
+import CustomSelect from '../components/shared/CustomSelect';
 import { useStickyBar } from '../lib/useStickyBar';
 import { customConfirm, customAlert } from '../utils/alerts';
 
@@ -68,7 +69,7 @@ const getTaskCategory = (id) => {
   if (s.startsWith('book_')) return 'books';
   if (s.includes('subtitle') || s.includes('ai_translator')) return 'subtitles';
   if (s === 'search_cycle' || s === 'media_mover') return 'automation';
-  if (s.includes('metadata') || s.includes('simkl') || s.includes('poster') || s.includes('missing_files') || s.includes('orphaned')) return 'library';
+  if (s.includes('metadata') || s.includes('simkl') || s.includes('poster') || s.includes('missing_files') || s.includes('orphaned') || s.includes('disk_audit')) return 'library';
   return 'system';
 };
 
@@ -354,7 +355,19 @@ export default function SystemTasks() {
         <div className="space-y-5">
           {/* Smart Filter & Category Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Mobile dropdown */}
+            <div className="sm:hidden w-full">
+              <CustomSelect
+                value={selectedCategory}
+                onChange={setSelectedCategory}
+                options={TASK_CATEGORIES
+                  .filter((c) => c.id === 'all' || (categoryCounts[c.id] || 0) > 0)
+                  .map((c) => ({ value: c.id, label: `${c.label} (${categoryCounts[c.id] || 0})` }))}
+              />
+            </div>
+
+            {/* Desktop category pills */}
+            <div className="hidden sm:flex flex-wrap items-center gap-2">
               {TASK_CATEGORIES.filter((c) => c.id === 'all' || (categoryCounts[c.id] || 0) > 0).map((cat) => {
                 const active = selectedCategory === cat.id;
                 return (
@@ -362,14 +375,14 @@ export default function SystemTasks() {
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border ${
+                    className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${
                       active
                         ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40 shadow-sm'
                         : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'
                     }`}
                   >
                     {cat.label}
-                    <span className={`ml-1.5 text-[10px] font-mono ${active ? 'text-cyan-300/90' : 'text-slate-500'}`}>
+                    <span className={`ml-2 text-xs font-mono ${active ? 'text-cyan-300/90' : 'text-slate-500'}`}>
                       {categoryCounts[cat.id] || 0}
                     </span>
                   </button>
@@ -402,20 +415,21 @@ export default function SystemTasks() {
             <div key={group.id} className="space-y-2.5">
               {selectedCategory === 'all' && (
                 <div className="flex items-center px-1">
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">
                     {group.label}
                   </h2>
                 </div>
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                {group.items.map(task => {
+                {group.items.map((task, idx) => {
                   const Icon = getTaskIcon(task.id, task.name);
                   const running = isRunning(task);
+                  const isOddLast = group.items.length % 2 === 1 && idx === group.items.length - 1;
                   return (
                     <div
                       key={task.id}
-                      className="glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 hover:border-slate-700/80 transition-all flex flex-col justify-between gap-3 group relative overflow-hidden"
+                      className={`glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 hover:border-slate-700/80 transition-all flex flex-col justify-between gap-3 group relative overflow-hidden ${isOddLast ? 'lg:col-span-2' : ''}`}
                     >
                       {/* Left accent bar */}
                       <div className={`absolute top-0 left-0 w-1 h-full transition-colors ${

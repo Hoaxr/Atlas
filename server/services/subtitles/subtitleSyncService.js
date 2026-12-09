@@ -1721,30 +1721,23 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
  */
 const init = () => {
   const cronExp = '15 4 * * *'; // Daily at 4:15 AM (after database backup)
+  const runSyncAndRepair = async () => {
+    const syncResult = await runLibrarySubtitleSyncCheck();
+    const repairResult = await autoRepairSubtitles({ minConfidence: 0.70 });
+    return { sync: syncResult, repair: repairResult };
+  };
+
   taskRegistry.registerTask(
-    'subtitle_sync_checker',
-    'Subtitle Sync & Integrity Checker',
-    'Scans media library subtitles to verify timing synchronization against video audio and reference tracks.',
+    'subtitle_sync_and_repair',
+    'Subtitle Sync Check & Auto-Repair',
+    'Verifies subtitle timing synchronization and automatically repairs timing offsets, drift, forced flags, and corrupt tracks.',
     cronExp,
-    runLibrarySubtitleSyncCheck
+    runSyncAndRepair
   );
 
-  const job = cron.schedule(cronExp, () => taskRegistry.executeTask('subtitle_sync_checker'));
+  const job = cron.schedule(cronExp, () => taskRegistry.executeTask('subtitle_sync_and_repair'));
   registerJob(job);
-  console.log('[SubtitleSyncService] Registered and scheduled subtitle_sync_checker task.');
-
-  const repairCronExp = '0 5 * * *'; // Daily at 5:00 AM
-  taskRegistry.registerTask(
-    'subtitle_auto_repair',
-    'Subtitle Auto-Repair & Sync Alignment',
-    'Automatically repairs timing offsets, framerate drifts, reclassifies forced subtitles, and replaces desynced/corrupt tracks.',
-    repairCronExp,
-    () => autoRepairSubtitles({ minConfidence: 0.70 })
-  );
-
-  const autoRepairJob = cron.schedule(repairCronExp, () => taskRegistry.executeTask('subtitle_auto_repair'));
-  registerJob(autoRepairJob);
-  console.log('[SubtitleSyncService] Registered and scheduled subtitle_auto_repair task.');
+  console.log('[SubtitleSyncService] Registered and scheduled subtitle_sync_and_repair task.');
 
   // Automatically prune stale rows & reclassify existing low-cue forced subtitles on boot
   pruneStaleSubtitleTracks().catch(err => {

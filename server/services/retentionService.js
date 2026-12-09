@@ -1,7 +1,4 @@
-const cron = require('node-cron');
 const db = require('../config/database');
-const taskRegistry = require('./taskRegistry');
-const { registerJob } = require('../utils/cronRegistry');
 
 // Retention windows in days
 const WINDOWS = [
@@ -25,19 +22,8 @@ const pruneOldRows = () => {
   }
 };
 
-const init = () => {
-  const cronExp = '30 4 * * *'; // Daily at 4:30 AM
-  taskRegistry.registerTask(
-    'retention_prune',
-    'Data Retention Pruning',
-    'Deletes old logs, play history, and indexer stats past their retention windows.',
-    cronExp,
-    pruneOldRows
-  );
-
-  const job = cron.schedule(cronExp, () => taskRegistry.executeTask('retention_prune'));
-  registerJob(job);
-};
+// Pruning now runs right before the daily database_backup task.
+const init = () => {};
 
 module.exports = {
   init,

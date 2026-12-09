@@ -20,16 +20,13 @@ const { parseResolution, isCutoffMet } = require('../utils/mediaParsing');
 
 const DEFAULT_SCHEDULES = {
   search_cycle:           '40 * * * *',    // Hourly at :40
-  refresh_metadata:       '0 3 * * *',     // Daily at 3:00 AM
+  refresh_metadata:       '0 3 * * *',     // Daily at 3:00 AM (includes poster cache warming)
   simkl_watched_sync:     '5 */6 * * *',   // Every 6h at :05
-  missing_files_check:    '45 */6 * * *',  // Every 6h at :45
-  database_backup:        '0 4 * * *',     // Daily at 4:00 AM
+  library_disk_audit:     '45 3 * * *',    // Daily at 3:45 AM (missing files + orphaned files)
+  database_backup:        '0 4 * * *',     // Daily at 4:00 AM (includes retention pruning)
   auto_delete_watched:    '15 5 * * *',    // Daily at 5:15 AM (after subtitle repair)
-  poster_cache_warmer:    '0 2 * * *',     // Daily at 2:00 AM
-  orphaned_files:         '45 3 * * *',    // Daily at 3:45 AM
   music_search_cycle:     '25 * * * *',    // Hourly at :25
-  music_metadata_refresh: '30 3 * * *',    // Daily at 3:30 AM
-  music_new_release_check:'0 1 * * *',     // Daily at 1:00 AM
+  music_metadata_refresh: '30 3 * * *',    // Daily at 3:30 AM (includes new release check)
   music_library_scan:     '20 */12 * * *', // Every 12h at :20
   book_search_cycle:      '15 * * * *',    // Hourly at :15
   book_library_scan:      '35 */12 * * *', // Every 12h at :35
@@ -514,6 +511,7 @@ const runRefreshMetadata = async () => {
   });
 
   console.log(`[Automation] Metadata trickle-refresh complete. Refreshed ${moviesUpdated} movies and ${showsUpdated} shows.`);
+  await runPosterCacheWarmer();
 };
 
 const simklService = require('./simklService');
@@ -773,8 +771,9 @@ const scheduleTask = (taskId, cronExp) => {
 };
 
 const runDatabaseBackup = async () => {
-  console.log('[Automation] Running database backup...');
+  console.log('[Automation] Running retention pruning and database backup...');
   try {
+    require('./retentionService').pruneOldRows();
     // __dirname = server/services — database is at server/data/database.sqlite
     const dbPath = path.join(__dirname, '../data/database.sqlite');
     const backupDir = path.join(__dirname, '../data/backups');
@@ -1064,7 +1063,9 @@ const runMusicMetadataRefresh = async () => {
     LIMIT 5
   `).all();
 
-  if (staleArtists.length === 0) return 'skipped';
+  if (staleArtists.length === 0) {
+    return await runMusicNewReleaseCheck();
+  }
 
   const musicMetadataService = require('./musicMetadataService');
   const musicLibraryService = require('./musicLibraryService');
@@ -1090,6 +1091,8 @@ const runMusicMetadataRefresh = async () => {
       console.warn(`[MusicMetadata] Failed for ${artist.name}: ${err.message}`);
     }
   }
+
+  await runMusicNewReleaseCheck();
 };
 
 // ── Music: New Release Check ──────────────────────────────────────────────────
@@ -1168,19 +1171,21 @@ const runBookLibraryScan = async () => {
   return await require('./bookImportService').scanBookLibrary();
 };
 
+const runLibraryDiskAudit = async () => {
+  await runMissingFilesCheck();
+  return await runOrphanedFileDetector();
+};
+
 const init = () => {
   const tasks = [
     { id: 'search_cycle',           name: 'Missing Movies & Shows Search',  desc: 'Searches for missing monitored movies and episodes and sends them to the download client.', fn: runSearchCycle },
-    { id: 'refresh_metadata',       name: 'Refresh Metadata',               desc: 'Nightly trickle-refresh of metadata to keep posters, overviews, ratings and seasons up to date.', fn: runRefreshMetadata },
+    { id: 'refresh_metadata',       name: 'Refresh Metadata & Posters',     desc: 'Nightly trickle-refresh of metadata and warming of missing poster images.',                 fn: runRefreshMetadata },
     { id: 'simkl_watched_sync',     name: 'Simkl Watched Sync',             desc: 'Syncs watched status from your Simkl account to your local library.',                     fn: runSimklWatchedSync },
-    { id: 'missing_files_check',    name: 'Missing Files Check',            desc: 'Quickly checks library folders and removes items that have been deleted from disk.',       fn: runMissingFilesCheck },
-    { id: 'database_backup',        name: 'Database Backup',                desc: 'Creates a compressed backup of the SQLite database to prevent data loss.',                 fn: runDatabaseBackup },
+    { id: 'library_disk_audit',     name: 'Library Disk Audit',             desc: 'Checks for deleted media files on disk and scans library folders for untracked video files.', fn: runLibraryDiskAudit },
+    { id: 'database_backup',        name: 'Database Backup & Pruning',      desc: 'Prunes expired logs/history and creates a compressed backup of the SQLite database.',      fn: runDatabaseBackup },
     { id: 'auto_delete_watched',    name: 'Auto-Delete Watched',            desc: 'Automatically deletes media a configured number of days after watching.',                  fn: runAutoDeleteWatched },
-    { id: 'poster_cache_warmer',    name: 'Poster Cache Warmer',            desc: 'Proactively downloads missing poster images for all media.',                                fn: runPosterCacheWarmer },
-    { id: 'orphaned_files',         name: 'Orphaned File Detector',         desc: 'Scans library folders for unmanaged video files not tracked in the database.',              fn: runOrphanedFileDetector },
     { id: 'music_search_cycle',     name: 'Music Search Cycle',             desc: 'Searches for missing monitored albums and sends them to the download client.',              fn: runMusicSearchCycle },
-    { id: 'music_metadata_refresh', name: 'Music Metadata Refresh',         desc: 'Refreshes artist and album metadata from MusicBrainz.',                                     fn: runMusicMetadataRefresh },
-    { id: 'music_new_release_check',name: 'Music New Release Check',        desc: 'Checks for new album releases from monitored artists.',                                      fn: runMusicNewReleaseCheck },
+    { id: 'music_metadata_refresh', name: 'Music Metadata & Releases',      desc: 'Refreshes artist/album metadata from MusicBrainz and checks for new monitored releases.',   fn: runMusicMetadataRefresh },
     { id: 'music_library_scan',     name: 'Music Library Scan',             desc: 'Scans configured music library folders, imports new audio tracks, and updates tags.',       fn: runMusicLibraryScan },
     { id: 'book_search_cycle',      name: 'Book Search Cycle',              desc: 'Searches for missing monitored eBooks and audiobooks and sends them to the download client.', fn: runBookSearchCycle },
     { id: 'book_library_scan',      name: 'Book Library Scan',              desc: 'Scans configured book library folders and imports pre-existing eBooks and audiobooks.',      fn: runBookLibraryScan },
