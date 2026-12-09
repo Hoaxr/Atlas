@@ -715,11 +715,11 @@ export default function Statistics() {
                 </button>
               </div>
             </div>
-            <div className="bg-slate-900/50 rounded-xl border border-white/5 overflow-hidden divide-y divide-slate-800/50 max-h-96 overflow-y-auto">
+            <div className="bg-slate-950/55 rounded-xl border border-white/10 overflow-hidden divide-y divide-white/5 max-h-[28rem] overflow-y-auto custom-scrollbar">
               {syncIssuesData.map((sub) => (
-                <div key={sub.id || sub.filename} className="p-3.5 hover:bg-slate-800/30 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div key={sub.id || sub.filename} className="px-4 py-3 hover:bg-white/[0.03] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 min-w-0">
                       <button
                         onClick={() => {
                           setSyncIssuesModal(false);
@@ -727,16 +727,17 @@ export default function Statistics() {
                             navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`);
                           }
                         }}
-                        className="font-medium text-slate-200 hover:text-cyan-400 transition-colors text-left truncate cursor-pointer"
+                        className="text-sm font-semibold text-slate-100 hover:text-cyan-400 transition-colors text-left truncate min-w-0 cursor-pointer"
+                        title={sub.media_title || sub.title || sub.filename}
                       >
                         {sub.media_title || sub.title || sub.filename}
                       </button>
-                      <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 uppercase font-bold text-[10px] shrink-0">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 uppercase font-bold text-[10px] shrink-0">
                         {sub.lang_code}
                       </span>
                     </div>
                     {sub.sync_details && (
-                      <p className="text-[11px] text-slate-500 mt-1.5 italic">
+                      <p className="text-xs text-slate-500 mt-1 truncate">
                         {(() => {
                           try {
                             if (typeof sub.sync_details === 'string' && sub.sync_details.startsWith('{')) {
@@ -754,29 +755,29 @@ export default function Statistics() {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-col items-end gap-2 shrink-0 self-end sm:self-auto">
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                     {sub.sync_status === 'duration_mismatch' && (
-                      <span className="px-2 py-0.5 rounded border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
+                      <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
                         Runtime / Cut Mismatch
                       </span>
                     )}
                     {sub.sync_status === 'drift_detected' && (
-                      <span className="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
+                      <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
                         Framerate Drift
                       </span>
                     )}
                     {sub.sync_status === 'desynced' && (
-                      <span className="px-2 py-0.5 rounded border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
+                      <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
                         Audio Desync
                       </span>
                     )}
                     {sub.sync_status === 'offset_detected' && (
-                      <span className="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
+                      <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold tabular-nums">
                         Offset: {sub.sync_offset > 0 ? `+${sub.sync_offset}s` : `${sub.sync_offset}s`}
                       </span>
                     )}
                     {sub.sync_status === 'invalid_timing' && (
-                      <span className="px-2 py-0.5 rounded border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
+                      <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
                         Invalid Timing
                       </span>
                     )}
@@ -785,7 +786,7 @@ export default function Statistics() {
                         <button
                           onClick={() => handleTranslateSub(sub)}
                           disabled={actionLoadingFile === sub.filename}
-                          className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
                           title="AI translate full track from English"
                         >
                           {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
@@ -805,7 +806,7 @@ export default function Statistics() {
                             setSyncIssuesModal(false);
                             navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`);
                           }}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition-colors cursor-pointer"
+                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 transition-colors cursor-pointer"
                           title="View media item"
                         >
                           <Eye className="w-3.5 h-3.5" />

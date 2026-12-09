@@ -159,71 +159,94 @@ export default function MediaHealth() {
   };
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto pb-12">
-      <StickyBar isVisible={stickyVisible}>
+    <div className="space-y-5 sm:space-y-6 pb-12">
+      <StickyBar visible={stickyVisible}>
         <div className="flex items-center gap-2">
-          <Activity className="w-5 h-5 text-emerald-400" />
+          <Activity className="w-5 h-5 text-cyan-400" />
           <h1 className="font-semibold text-slate-200">Media Health</h1>
         </div>
       </StickyBar>
-      <div ref={headerRef} className="pt-2 mb-6">
-        <h1 className="text-2xl font-bold text-slate-100 flex items-center gap-2">
-          <Activity className="w-6 h-6 text-emerald-400" />
-          Media Health Dashboard
-        </h1>
-        <p className="text-slate-400 mt-1">Self-healing status and library completeness</p>
+
+      <div ref={headerRef} className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2.5 sm:gap-3 !mb-0">
+            <Activity className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
+            <span className="truncate">Media Health</span>
+          </h1>
+          <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
+            Self-healing status, quality cutoffs, and subtitle sync verification.
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
         {/* Movies */}
-        <div className="glass-panel rounded-2xl p-6 border border-emerald-500/10">
-          <h2 className="text-xl font-bold text-slate-200 mb-6 flex items-center gap-2">
-            Movies Health
-          </h2>
-          
-          <div className="flex items-center justify-between mb-8">
-            <div className="space-y-1">
-              <div className="text-4xl font-black text-emerald-400">{movieHealthScore}%</div>
-              <div className="text-sm text-slate-400 uppercase tracking-widest font-semibold">Perfect Score</div>
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl shadow-black/30">
+          <div className="flex items-start justify-between gap-4 mb-5">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-100">Movies Health</h2>
+              <div className="flex items-baseline gap-2.5 mt-2">
+                <span className="text-3xl sm:text-4xl font-black text-emerald-400 tabular-nums">{movieHealthScore}%</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {movieCounts.cutoffMet} / {totalMovies} at cutoff
+                </span>
+              </div>
             </div>
-            <ShieldCheck className="w-12 h-12 text-emerald-500/30" />
+            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-6 h-6 text-emerald-400" />
+            </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="w-full h-1.5 rounded-full bg-slate-950/80 overflow-hidden mb-5 border border-white/5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-500"
+              style={{ width: `${movieHealthScore}%` }}
+            />
+          </div>
+
+          <div className="space-y-2.5">
             {/* Cutoff Met */}
-            <div className="bg-slate-800/40 rounded-xl border border-white/5">
-              <button 
+            <div className="bg-slate-950/55 rounded-xl border border-white/10">
+              <button
                 onClick={() => toggleSection('movies-met')}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors rounded-xl"
+                className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors rounded-xl cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400"></div>
-                  <span className="text-slate-300 font-medium flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Cutoff Met
-                    {movieCounts.cutoffMet > 0 && <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full">{movieCounts.cutoffMet}</span>}
+                    {movieCounts.cutoffMet > 0 && (
+                      <span className="text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                        {movieCounts.cutoffMet}
+                      </span>
+                    )}
                   </span>
                 </div>
-                {expandedSection === 'movies-met' ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
+                {expandedSection === 'movies-met' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
               {expandedSection === 'movies-met' && (
                 <HealthList items={movies.cutoffMet || []} emptyMessage="No movies have met their cutoff profile." type="movie" color="emerald" />
               )}
             </div>
-            
+
             {/* Upgradable */}
-            <div className="bg-slate-800/40 rounded-xl border border-white/5">
-              <button 
+            <div className="bg-slate-950/55 rounded-xl border border-white/10">
+              <button
                 onClick={() => toggleSection('movies-unmet')}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors rounded-xl"
+                className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors rounded-xl cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-amber-400"></div>
-                  <span className="text-slate-300 font-medium flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-amber-400" />
+                  <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Upgradable (Cutoff Unmet)
-                    {movieCounts.cutoffUnmet > 0 && <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full">{movieCounts.cutoffUnmet}</span>}
+                    {movieCounts.cutoffUnmet > 0 && (
+                      <span className="text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                        {movieCounts.cutoffUnmet}
+                      </span>
+                    )}
                   </span>
                 </div>
-                {expandedSection === 'movies-unmet' ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
+                {expandedSection === 'movies-unmet' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
               {expandedSection === 'movies-unmet' && (
                 <HealthList items={movies.cutoffUnmet || []} emptyMessage="All downloaded movies meet their cutoff!" type="movie" color="amber" />
@@ -231,19 +254,23 @@ export default function MediaHealth() {
             </div>
 
             {/* Missing */}
-            <div className="bg-slate-800/40 rounded-xl border border-white/5">
-              <button 
+            <div className="bg-slate-950/55 rounded-xl border border-white/10">
+              <button
                 onClick={() => toggleSection('movies-missing')}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors rounded-xl"
+                className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors rounded-xl cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-rose-400"></div>
-                  <span className="text-slate-300 font-medium flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-rose-400" />
+                  <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Missing Files
-                    {movieCounts.missing > 0 && <span className="text-xs bg-rose-500/20 text-rose-400 px-2 py-0.5 rounded-full">{movieCounts.missing}</span>}
+                    {movieCounts.missing > 0 && (
+                      <span className="text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                        {movieCounts.missing}
+                      </span>
+                    )}
                   </span>
                 </div>
-                {expandedSection === 'movies-missing' ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
+                {expandedSection === 'movies-missing' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
               {expandedSection === 'movies-missing' && (
                 <HealthList items={movies.missing || []} emptyMessage="No movies are missing files." type="movie" color="rose" />
@@ -253,54 +280,72 @@ export default function MediaHealth() {
         </div>
 
         {/* TV Shows */}
-        <div className="glass-panel rounded-2xl p-6 border border-purple-500/10">
-          <h2 className="text-xl font-bold text-slate-200 mb-6 flex items-center gap-2">
-            TV Shows Health (Episodes)
-          </h2>
-          
-          <div className="flex items-center justify-between mb-8">
-            <div className="space-y-1">
-              <div className="text-4xl font-black text-purple-400">{epHealthScore}%</div>
-              <div className="text-sm text-slate-400 uppercase tracking-widest font-semibold">Perfect Score</div>
+        <div className="bg-slate-900/75 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl shadow-black/30">
+          <div className="flex items-start justify-between gap-4 mb-5">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-100">TV Shows Health (Episodes)</h2>
+              <div className="flex items-baseline gap-2.5 mt-2">
+                <span className="text-3xl sm:text-4xl font-black text-cyan-400 tabular-nums">{epHealthScore}%</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  {epCounts.cutoffMet} / {totalEps} at cutoff
+                </span>
+              </div>
             </div>
-            <ShieldCheck className="w-12 h-12 text-purple-500/30" />
+            <div className="w-11 h-11 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-6 h-6 text-cyan-400" />
+            </div>
           </div>
 
-          <div className="space-y-3">
+          <div className="w-full h-1.5 rounded-full bg-slate-950/80 overflow-hidden mb-5 border border-white/5">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-500 transition-all duration-500"
+              style={{ width: `${epHealthScore}%` }}
+            />
+          </div>
+
+          <div className="space-y-2.5">
             {/* Cutoff Met */}
-            <div className="bg-slate-800/40 rounded-xl border border-white/5">
-              <button 
+            <div className="bg-slate-950/55 rounded-xl border border-white/10">
+              <button
                 onClick={() => toggleSection('eps-met')}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors rounded-xl"
+                className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors rounded-xl cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-purple-400"></div>
-                  <span className="text-slate-300 font-medium flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-cyan-400" />
+                  <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Cutoff Met
-                    {epCounts.cutoffMet > 0 && <span className="text-xs bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded-full">{epCounts.cutoffMet}</span>}
+                    {epCounts.cutoffMet > 0 && (
+                      <span className="text-xs font-semibold bg-cyan-500/15 text-cyan-400 border border-cyan-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                        {epCounts.cutoffMet}
+                      </span>
+                    )}
                   </span>
                 </div>
-                {expandedSection === 'eps-met' ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
+                {expandedSection === 'eps-met' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
               {expandedSection === 'eps-met' && (
                 <HealthList items={episodes.cutoffMet || []} emptyMessage="No episodes have met their cutoff profile." type="episode" color="purple" />
               )}
             </div>
-            
+
             {/* Upgradable */}
-            <div className="bg-slate-800/40 rounded-xl border border-white/5">
-              <button 
+            <div className="bg-slate-950/55 rounded-xl border border-white/10">
+              <button
                 onClick={() => toggleSection('eps-unmet')}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors rounded-xl"
+                className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors rounded-xl cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-amber-400"></div>
-                  <span className="text-slate-300 font-medium flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-amber-400" />
+                  <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Upgradable (Cutoff Unmet)
-                    {epCounts.cutoffUnmet > 0 && <span className="text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full">{epCounts.cutoffUnmet}</span>}
+                    {epCounts.cutoffUnmet > 0 && (
+                      <span className="text-xs font-semibold bg-amber-500/15 text-amber-400 border border-amber-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                        {epCounts.cutoffUnmet}
+                      </span>
+                    )}
                   </span>
                 </div>
-                {expandedSection === 'eps-unmet' ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
+                {expandedSection === 'eps-unmet' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
               {expandedSection === 'eps-unmet' && (
                 <HealthList items={episodes.cutoffUnmet || []} emptyMessage="All downloaded episodes meet their cutoff!" type="episode" color="amber" />
@@ -308,19 +353,23 @@ export default function MediaHealth() {
             </div>
 
             {/* Missing */}
-            <div className="bg-slate-800/40 rounded-xl border border-white/5">
-              <button 
+            <div className="bg-slate-950/55 rounded-xl border border-white/10">
+              <button
                 onClick={() => toggleSection('eps-missing')}
-                className="w-full flex items-center justify-between p-3 hover:bg-white/5 transition-colors rounded-xl"
+                className="w-full flex items-center justify-between p-3 hover:bg-white/[0.03] transition-colors rounded-xl cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full bg-rose-400"></div>
-                  <span className="text-slate-300 font-medium flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-rose-400" />
+                  <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Missing Files
-                    {epCounts.missing > 0 && <span className="text-xs bg-rose-500/20 text-rose-400 px-2 py-0.5 rounded-full">{epCounts.missing}</span>}
+                    {epCounts.missing > 0 && (
+                      <span className="text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/25 px-2 py-0.5 rounded-md tabular-nums">
+                        {epCounts.missing}
+                      </span>
+                    )}
                   </span>
                 </div>
-                {expandedSection === 'eps-missing' ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
+                {expandedSection === 'eps-missing' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
               {expandedSection === 'eps-missing' && (
                 <HealthList items={episodes.missing || []} emptyMessage="No episodes are missing files." type="episode" color="rose" />
@@ -330,14 +379,14 @@ export default function MediaHealth() {
         </div>
 
         {/* Subtitle Synchronization Health */}
-        <div className="md:col-span-2 glass-panel rounded-2xl p-6 border border-pink-500/10">
-          <div className="flex items-center justify-between mb-6">
+        <div className="lg:col-span-2 bg-slate-900/75 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl shadow-black/30">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-pink-500/10 border border-pink-500/30 flex items-center justify-center text-pink-400">
+              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0">
                 <Languages className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-xl font-bold text-slate-200">
+                <h2 className="text-base sm:text-lg font-bold text-slate-100">
                   Subtitle Synchronization Health
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
@@ -346,42 +395,40 @@ export default function MediaHealth() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${
-                subtitleIssues.length === 0
-                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-              }`}>
-                {subtitleIssues.length === 0 ? 'All Subtitles Synced' : `${subtitleIssues.length} Sync Issue${subtitleIssues.length > 1 ? 's' : ''}`}
-              </span>
-            </div>
+            <span className={`px-3 py-1 text-xs font-semibold rounded-lg border tabular-nums ${
+              subtitleIssues.length === 0
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+            }`}>
+              {subtitleIssues.length === 0 ? 'All Subtitles Synced' : `${subtitleIssues.length} Sync Issue${subtitleIssues.length > 1 ? 's' : ''}`}
+            </span>
           </div>
 
           {subtitleIssues.length === 0 ? (
-            <div className="p-5 text-center text-slate-400 text-sm bg-slate-900/30 rounded-xl border border-white/5 flex items-center justify-center gap-2.5">
+            <div className="p-6 text-center text-slate-400 text-sm bg-slate-950/50 rounded-xl border border-white/10 flex items-center justify-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-400" />
               <span>No subtitle synchronization anomalies detected across library</span>
             </div>
           ) : (
-            <div className="bg-slate-800/40 rounded-xl border border-white/5 overflow-hidden">
-              <ul className="divide-y divide-slate-800/50 max-h-96 overflow-y-auto">
+            <div className="bg-slate-950/55 rounded-xl border border-white/10 overflow-hidden">
+              <ul className="divide-y divide-white/5 max-h-[28rem] overflow-y-auto custom-scrollbar">
                 {subtitleIssues.map((sub) => (
-                  <li key={sub.id || sub.filename} className="p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-3 hover:bg-slate-800/50 transition-colors">
-                    <div className="min-w-0 flex-1 pr-2">
+                  <li key={sub.id || sub.filename} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <button
                           onClick={() => navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`)}
-                          className="font-medium text-slate-200 truncate hover:text-pink-400 hover:underline text-left cursor-pointer transition-colors"
+                          className="text-sm font-semibold text-slate-100 truncate hover:text-cyan-400 text-left cursor-pointer transition-colors"
                           title={sub.title}
                         >
                           {sub.title}
                         </button>
-                        <span className="px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-300 border border-pink-500/30 uppercase font-bold text-[10px] shrink-0">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 uppercase font-bold text-[10px] shrink-0">
                           {sub.lang_code}
                         </span>
                       </div>
                       {sub.sync_details && (
-                        <p className="text-[11px] text-slate-500 mt-1.5 italic">
+                        <p className="text-xs text-slate-500 mt-1 truncate">
                           {(() => {
                             try {
                               if (typeof sub.sync_details === 'string' && sub.sync_details.startsWith('{')) {
@@ -399,24 +446,24 @@ export default function MediaHealth() {
                         </p>
                       )}
                     </div>
-                    <div className="flex flex-col items-end gap-2 shrink-0 self-end sm:self-auto">
+                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                       {sub.sync_status === 'offset_detected' && (
-                        <span className="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold tabular-nums">
                           Offset: {sub.sync_offset > 0 ? `+${sub.sync_offset}s` : `${sub.sync_offset}s`}
                         </span>
                       )}
                       {sub.sync_status === 'drift_detected' && (
-                        <span className="px-2 py-0.5 rounded border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
                           Framerate Drift
                         </span>
                       )}
                       {sub.sync_status === 'duration_mismatch' && (
-                        <span className="px-2 py-0.5 rounded border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
                           Runtime / Cut Mismatch
                         </span>
                       )}
                       {sub.sync_status === 'desynced' && (
-                        <span className="px-2 py-0.5 rounded border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
                           Speech Desync
                         </span>
                       )}
@@ -425,7 +472,7 @@ export default function MediaHealth() {
                           <button
                             onClick={() => handleTranslateSub(sub)}
                             disabled={actionLoadingFile === sub.filename}
-                            className="p-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                            className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
                             title="AI translate full track from English"
                           >
                             {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
@@ -441,7 +488,7 @@ export default function MediaHealth() {
                         </button>
                         <button
                           onClick={() => navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`)}
-                          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition-colors shrink-0 cursor-pointer"
+                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 transition-colors shrink-0 cursor-pointer"
                           title="View media item"
                         >
                           <Eye className="w-3.5 h-3.5" />
