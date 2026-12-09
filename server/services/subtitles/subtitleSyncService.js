@@ -1451,7 +1451,69 @@ const reclassifyForcedSubtitles = async () => {
 };
 
 /**
+ * Removes stale subtitle_tracks rows left behind after media deletion,
+ * removed files on disk, or prior replacement downloads saved under a different filename.
+ */
+const pruneStaleSubtitleTracks = async () => {
+  let pruned = 0;
+
+  // 1. Orphaned tracks whose movie/episode was deleted
+  pruned += db.prepare(`
+    DELETE FROM subtitle_tracks
+    WHERE media_type = 'movie' AND media_id NOT IN (SELECT id FROM movies)
+  `).run().changes;
+  pruned += db.prepare(`
+    DELETE FROM subtitle_tracks
+    WHERE media_type = 'episode' AND media_id NOT IN (SELECT id FROM episodes)
+  `).run().changes;
+
+  // 2. Flagged non-embedded tracks whose file is gone while the parent folder still exists (guards against unmounted NAS)
+  const externalRows = db.prepare(`
+    SELECT id, file_path
+    FROM subtitle_tracks
+    WHERE (track_type IS NULL OR track_type != 'embedded')
+      AND file_path IS NOT NULL
+      AND sync_status IN ('desynced', 'offset_detected', 'drift_detected', 'duration_mismatch', 'invalid_timing')
+  `).all();
+  const deleteById = db.prepare('DELETE FROM subtitle_tracks WHERE id = ?');
+  for (const row of externalRows) {
+    try {
+      if (!fs.existsSync(row.file_path) && fs.existsSync(path.dirname(row.file_path))) {
+        pruned += deleteById.run(row.id).changes;
+      }
+    } catch { /* ignore fs errors */ }
+  }
+
+  // 3. Old broken non-forced rows superseded by a newer in_sync/unknown row for the same (media_type, media_id, lang_code)
+  pruned += db.prepare(`
+    DELETE FROM subtitle_tracks
+    WHERE (is_forced IS NULL OR is_forced = 0)
+      AND sync_status IN ('desynced', 'offset_detected', 'drift_detected', 'duration_mismatch', 'invalid_timing')
+      AND EXISTS (
+        SELECT 1 FROM subtitle_tracks newer
+        WHERE newer.media_type = subtitle_tracks.media_type
+          AND newer.media_id = subtitle_tracks.media_id
+          AND newer.lang_code = subtitle_tracks.lang_code
+          AND newer.id != subtitle_tracks.id
+          AND (newer.is_forced IS NULL OR newer.is_forced = 0)
+          AND newer.sync_status IN ('in_sync', 'unknown')
+          AND (
+            newer.updated_at > subtitle_tracks.updated_at
+            OR (newer.updated_at = subtitle_tracks.updated_at AND newer.id > subtitle_tracks.id)
+          )
+      )
+  `).run().changes;
+
+  if (pruned > 0) {
+    console.log(`[SubtitleSyncService] Pruned ${pruned} stale/superseded subtitle_tracks rows.`);
+    try { require('../../routes/library/system').invalidateStatsCache(); } catch { /* ignore */ }
+  }
+  return pruned;
+};
+
+/**
  * Automatically repairs high-confidence subtitle issues across the library:
+ * 0. Prunes orphaned, missing-on-disk, or superseded subtitle_tracks rows.
  * 1. Reclassifies low-cue forced subtitles (<65 cues) -> in_sync.
  * 2. High-confidence constant offset issues (sync_confidence >= minConfidence, |sync_offset| >= 0.2s) -> applyOffsetRepair.
  * 3. High-confidence framerate drift issues (sync_confidence >= minConfidence, |sync_drift| >= 0.0002) -> applyDriftRepair.
@@ -1465,6 +1527,15 @@ const reclassifyForcedSubtitles = async () => {
  */
 const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRedownloads = 50 } = {}) => {
   console.log(`[SubtitleSyncService] Starting Subtitle Auto-Repair (minConfidence: ${minConfidence}, dryRun: ${dryRun})...`);
+
+  // Step 0: Prune stale/superseded subtitle_tracks rows
+  if (!dryRun) {
+    try {
+      await pruneStaleSubtitleTracks();
+    } catch (err) {
+      console.warn('[SubtitleSyncService] Auto-repair prune error:', err.message);
+    }
+  }
 
   // Step 1: Reclassify forced tracks
   let reclassified = 0;
@@ -1675,7 +1746,10 @@ const init = () => {
   registerJob(autoRepairJob);
   console.log('[SubtitleSyncService] Registered and scheduled subtitle_auto_repair task.');
 
-  // Automatically reclassify existing low-cue forced subtitles on boot
+  // Automatically prune stale rows & reclassify existing low-cue forced subtitles on boot
+  pruneStaleSubtitleTracks().catch(err => {
+    console.warn('[SubtitleSyncService] Stale track pruning failed on boot:', err.message);
+  });
   reclassifyForcedSubtitles().catch(err => {
     console.warn('[SubtitleSyncService] Auto-reclassification failed on boot:', err.message);
   });

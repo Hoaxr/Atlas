@@ -95,6 +95,18 @@ const recordSubtitleTrack = ({ mediaType, mediaId, filePath, langCode, format = 
       cueCount,
       fileHash
     );
+    // If a non-forced replacement was recorded under a new filename, clear older broken rows for the same language
+    if (!meta.isForced) {
+      db.prepare(`
+        DELETE FROM subtitle_tracks
+        WHERE media_type = ?
+          AND media_id = ?
+          AND lang_code = ?
+          AND filename != ?
+          AND (is_forced IS NULL OR is_forced = 0)
+          AND sync_status IN ('desynced', 'offset_detected', 'drift_detected', 'duration_mismatch', 'invalid_timing')
+      `).run(mediaType, mediaId, normLang, filename);
+    }
     try { require('../../routes/library/system').invalidateStatsCache(); } catch { /* ignore */ }
   } catch (err) {
     console.warn(`[SubtitleService] Failed to record subtitle_tracks entry:`, err.message);
