@@ -34,7 +34,7 @@ jobs:
 
       - name: Sync Capacitor iOS project
         working-directory: client
-        run: npx cap sync ios
+        run: npx --yes @capacitor/cli@^9.1.0 sync ios
 
       - name: Build unsigned iOS archive
         working-directory: client/ios/App
