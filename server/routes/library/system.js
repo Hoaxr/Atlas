@@ -1197,6 +1197,36 @@ router.post('/cleanup-junk', requireAdmin, async (req, res, next) => {
   }
 });
 
+router.post('/rename', requireAdmin, (req, res, next) => {
+  try {
+    const type = String(req.body?.type || 'all').toLowerCase();
+    const handlers = {
+      movies: () => require('../../services/mediaManagementService').renameExistingMovies(),
+      shows: () => require('../../services/mediaManagementService').renameExistingEpisodes(),
+      music: () => require('../../services/musicImportService').renameExistingMusicTracks(),
+      books: () => require('../../services/bookImportService').renameBookFiles(),
+    };
+
+    if (type !== 'all' && !handlers[type]) {
+      return res.status(400).json({ error: `Unsupported rename type: ${type}` });
+    }
+
+    const targets = type === 'all' ? Object.keys(handlers) : [type];
+    let renamed = 0;
+    const details = {};
+    for (const key of targets) {
+      const result = handlers[key]();
+      const count = result?.renamed || 0;
+      details[key] = count;
+      renamed += count;
+    }
+
+    res.json({ status: 'success', renamed, details });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.invalidateStatsCache = invalidateStatsCache;
 
 module.exports = router;

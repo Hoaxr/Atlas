@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink, RotateCcw } from 'lucide-react';
+import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink, RotateCcw, ChevronLeft, ChevronRight, Folder } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
+import DeleteMediaModal from '../components/shared/DeleteMediaModal';
 import { formatSize } from '../lib/format';
 
 const formatAudioTime = (secs) => {
@@ -45,8 +46,27 @@ export default function BookDetails() {
   const [loading, setLoading] = useState(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [readerFile, setReaderFile] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingBook, setDeletingBook] = useState(false);
+  const [deleteFileTarget, setDeleteFileTarget] = useState(null);
+  const [deletingFile, setDeletingFile] = useState(false);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
+  const [siblingIds, setSiblingIds] = useState([]);
   const { playTrack, currentTrack, isPlaying, togglePlay } = useAudioPlayer();
+
+  useEffect(() => {
+    api.get('/library/books')
+      .then((res) => {
+        if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+          setSiblingIds(res.data.data.map((b) => b.id));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const currentBookIdx = siblingIds.indexOf(Number(id));
+  const prevBookId = currentBookIdx > 0 ? siblingIds[currentBookIdx - 1] : null;
+  const nextBookId = currentBookIdx >= 0 && currentBookIdx < siblingIds.length - 1 ? siblingIds[currentBookIdx + 1] : null;
 
   const fetchBook = useCallback(async () => {
     try {
@@ -121,15 +141,35 @@ export default function BookDetails() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!book) return;
-    if (!window.confirm(`Remove "${book.title}" from your library?`)) return;
+  const handleDelete = async (deleteFiles) => {
+    if (!book || deletingBook) return;
+    setDeletingBook(true);
     try {
-      await api.delete(`/library/books/${book.id}`);
+      await api.delete(`/library/books/${book.id}?deleteFiles=${deleteFiles}`);
       toast.success('Book removed');
       navigate('/books');
     } catch {
       toast.error('Failed to remove book');
+    } finally {
+      setDeletingBook(false);
+      setDeleteModalOpen(false);
+    }
+  };
+
+  const handleConfirmDeleteFile = async () => {
+    if (!deleteFileTarget || deletingFile) return;
+    setDeletingFile(true);
+    try {
+      const res = await api.delete(`/library/books/files/${deleteFileTarget.id}`);
+      if (res.data?.status === 'success') {
+        setBook(res.data.data);
+        toast.success('File deleted');
+      }
+    } catch {
+      toast.error('Failed to delete file');
+    } finally {
+      setDeletingFile(false);
+      setDeleteFileTarget(null);
     }
   };
 
@@ -194,14 +234,22 @@ export default function BookDetails() {
     playTrack(queue[startIdx], queue);
   };
 
+  const totalBookSize = (book.files || []).reduce((sum, f) => sum + (Number(f.file_size) || 0), 0);
   const coverSrc = bookCoverUrl(book);
   const isAudioActive = firstAudio && currentTrack?.book_id === book.id;
   const ebookPct = Math.round(ebookProgress?.progress_percent || 0);
   const audioPct = Math.round(audiobookProgress?.overall_percent ?? audiobookProgress?.progress_percent ?? 0);
+  const fileFormats = [...new Set((book.files || []).map((f) => (f.format || '').toUpperCase()).filter(Boolean))];
   const primaryFormatLabel =
-    primaryReadableFile?.format ||
-    firstAudio?.format ||
-    (book.book_type || 'eBook').toUpperCase();
+    fileFormats.length > 0
+      ? fileFormats.join(' / ')
+      : (book.book_type || 'eBook').toUpperCase();
+  const bookTypeLabel =
+    readableFiles.length > 0 && audioFiles.length > 0
+      ? 'EBOOK & AUDIO'
+      : audioFiles.length > 0 && readableFiles.length === 0
+        ? 'AUDIOBOOK'
+        : (book.book_type || 'ebook');
   const statusLabel = isDownloaded ? 'Downloaded' : book.status === 'downloading' ? 'Downloading' : 'Missing';
   const statusColorClass = isDownloaded
     ? 'text-emerald-400'
@@ -246,24 +294,42 @@ export default function BookDetails() {
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
 
-          {/* Mobile Delete Button */}
-          <button
-            onClick={handleDelete}
-            className="md:hidden p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
-            title="Remove book"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Mobile Delete Button */}
+            <button
+              onClick={() => setDeleteModalOpen(true)}
+              className="md:hidden p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20 cursor-pointer"
+              title="Remove book"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => prevBookId && navigate(`/books/${prevBookId}`)}
+              disabled={!prevBookId}
+              className="p-2 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              title="Previous book"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => nextBookId && navigate(`/books/${nextBookId}`)}
+              disabled={!nextBookId}
+              className="p-2 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              title="Next book"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
-        {/* ── Main Card (Matches MovieDetails) ── */}
+        {/* ── Main Card ── */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-xl shadow-xl shadow-black/50 p-4 sm:p-6 lg:p-7">
-          <div className="flex flex-col md:flex-row gap-6 lg:gap-8 items-start">
+          <div className="flex flex-col md:flex-row gap-6 lg:gap-8 items-stretch">
 
-            {/* ─── Left: Poster Column ─── */}
-            <div className="w-full max-w-[260px] mx-auto md:max-w-none md:w-[240px] lg:w-[270px] shrink-0 flex flex-col gap-3">
-              {/* Cover Art */}
-              <div className="relative group rounded-lg overflow-hidden shadow-lg border border-slate-800 aspect-[2/3] bg-slate-950">
+            {/* ─── Left: Cover Art ─── */}
+            <div className="w-full max-w-[230px] mx-auto md:max-w-none md:w-[210px] lg:w-[230px] shrink-0">
+              <div className="relative group rounded-xl overflow-hidden shadow-lg border border-slate-800 aspect-[2/3] bg-slate-950">
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center text-slate-500">
                   <BookOpen className="w-10 h-10 text-slate-600 mb-2" />
                   <span className="text-xs text-slate-400 font-medium line-clamp-2">{book.title}</span>
@@ -288,350 +354,355 @@ export default function BookDetails() {
                   </a>
                 )}
               </div>
-
-              {/* Format, Status & Primary Search/Action Card */}
-              <div className="bg-slate-900/45 border border-white/10 rounded-2xl p-2.5 space-y-2.5">
-                <div className="grid grid-cols-2 divide-x divide-white/10 py-1">
-                  <div className="flex flex-col items-center justify-center px-2">
-                    <div className="flex items-center justify-center h-5">
-                      <span className="text-sm font-bold text-white leading-none uppercase">{primaryFormatLabel}</span>
-                    </div>
-                    <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold mt-1">Format</p>
-                  </div>
-                  <div className="flex flex-col items-center justify-center px-2">
-                    <div className="flex items-center justify-center h-5">
-                      <span className={`text-xs font-bold leading-none ${statusColorClass}`}>
-                        {statusLabel}
-                      </span>
-                    </div>
-                    <p className="text-[9px] text-slate-500 uppercase tracking-wider font-semibold mt-1">Status</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2">
-                  <button
-                    onClick={() => setSearchOpen(true)}
-                    className="flex items-center justify-center gap-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold py-2 px-3 rounded-xl shadow-lg shadow-cyan-500/20 active:scale-[0.98] transition-all text-xs"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    <span>Search Releases</span>
-                  </button>
-                </div>
-              </div>
             </div>
 
             {/* ─── Right: Content Column ─── */}
-            <div className="flex-1 min-w-0 w-full flex flex-col">
-              {/* Title Row */}
-              <div className="flex items-start justify-between gap-3 mb-2 w-full">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start gap-2.5 sm:gap-3">
-                    <button
-                      onClick={handleToggleMonitor}
-                      className="shrink-0 mt-0.5 hover:scale-110 transition-transform"
-                      title={book.monitored ? 'Monitored' : 'Unmonitored'}
-                    >
-                      {book.monitored ? (
-                        <Bookmark className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 fill-cyan-400" />
-                      ) : (
-                        <BookmarkMinus className="w-6 h-6 sm:w-7 sm:h-7 text-slate-500" />
+            <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                {/* Title Row */}
+                <div className="flex items-start justify-between gap-3 w-full">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                      <button
+                        onClick={handleToggleMonitor}
+                        className="inline-flex items-center justify-center shrink-0 hover:scale-110 transition-transform cursor-pointer"
+                        title={book.monitored ? 'Monitored' : 'Unmonitored'}
+                      >
+                        {book.monitored ? (
+                          <Bookmark className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 fill-cyan-400" />
+                        ) : (
+                          <BookmarkMinus className="w-6 h-6 sm:w-7 sm:h-7 text-slate-500" />
+                        )}
+                      </button>
+                      <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight leading-tight break-words min-w-0 flex-1 !mb-0">
+                        {book.title}
+                      </h1>
+                    </div>
+
+                    {/* Meta Details Line: Author, Year, Type */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-xs sm:text-sm text-slate-400">
+                      {book.author_name && (
+                        <button
+                          onClick={() => navigate(`/books/authors/${book.author_id}`)}
+                          className="font-semibold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+                        >
+                          {book.author_name}
+                        </button>
                       )}
-                    </button>
-                    <h1 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight leading-tight break-words min-w-0 flex-1 !mb-0">
-                      {book.title}
-                    </h1>
+                      {book.release_year && (
+                        <>
+                          <span className="text-slate-600 font-bold">•</span>
+                          <span className="font-semibold text-slate-300 tabular-nums">{book.release_year}</span>
+                        </>
+                      )}
+                      <span className="text-slate-600 font-bold">•</span>
+                      <span className="px-2 py-0.5 border border-white/10 bg-slate-800/80 rounded text-[10px] sm:text-xs font-bold text-slate-200 uppercase">
+                        {bookTypeLabel}
+                      </span>
+                    </div>
+
+                    {/* Genres text */}
+                    {genres.length > 0 && (
+                      <p className="text-xs text-slate-400/80 mt-1.5 font-medium tracking-wide">
+                        {genres.slice(0, 6).join(' · ')}
+                      </p>
+                    )}
                   </div>
 
-                  {/* Meta Details Line: Author, Year, Pages, Type */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2 text-xs sm:text-sm text-slate-400">
-                    {book.author_name && (
+                  {/* Action Icons (Desktop) */}
+                  <div className="hidden md:flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => setDeleteModalOpen(true)}
+                      className="p-2.5 bg-rose-500/10 hover:bg-rose-500/20 rounded-xl transition-colors text-rose-400 border border-rose-500/20 hover:border-rose-500/30 cursor-pointer"
+                      title="Remove book"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Overview */}
+                {book.overview && (
+                  <div>
+                    <div className={`space-y-2 text-slate-300 text-sm leading-relaxed ${!isOverviewExpanded ? 'line-clamp-3' : ''}`}>
+                      {formatBookOverview(book.overview).map((para, idx) => (
+                        <p key={idx} className="!mb-0">{para}</p>
+                      ))}
+                    </div>
+                    {book.overview.length > 160 && (
                       <button
-                        onClick={() => navigate(`/books/authors/${book.author_id}`)}
-                        className="font-semibold text-cyan-400 hover:text-cyan-300 transition-colors"
+                        onClick={() => setIsOverviewExpanded(!isOverviewExpanded)}
+                        className="text-xs font-semibold text-cyan-400 hover:text-cyan-300 mt-1 inline-flex items-center gap-1 transition-colors cursor-pointer"
                       >
-                        {book.author_name}
+                        {isOverviewExpanded ? 'Show less' : 'Show more'}
                       </button>
                     )}
-                    {book.release_year && (
-                      <>
-                        <span className="text-slate-600 font-bold">•</span>
-                        <span className="font-semibold text-slate-300 tabular-nums">{book.release_year}</span>
-                      </>
-                    )}
-                    {book.page_count && (
-                      <>
-                        <span className="text-slate-600 font-bold">•</span>
-                        <span className="tabular-nums">{book.page_count} pages</span>
-                      </>
-                    )}
-                    <span className="text-slate-600 font-bold">•</span>
-                    <span className="px-1.5 py-0.5 border border-slate-600/70 bg-slate-800/40 rounded text-[10px] sm:text-xs font-bold text-slate-300 uppercase">
-                      {book.book_type || 'ebook'}
-                    </span>
                   </div>
-
-                  {/* Genres text */}
-                  {genres.length > 0 && (
-                    <p className="text-xs text-slate-400/80 mt-1.5 font-medium tracking-wide">
-                      {genres.slice(0, 6).join(' · ')}
-                    </p>
-                  )}
-                </div>
-
-                {/* Action Icons (Desktop) */}
-                <div className="hidden md:flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={handleDelete}
-                    className="p-2.5 bg-red-500/10 hover:bg-red-500/20 rounded-xl transition-colors text-red-400 border border-red-500/20 hover:border-red-500/30"
-                    title="Remove book"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                )}
               </div>
 
-              {/* Overview */}
-              {book.overview ? (
-                <div className="mt-2 mb-4">
-                  <div className={`space-y-2.5 text-slate-300 text-sm sm:text-[15px] leading-relaxed ${!isOverviewExpanded ? 'line-clamp-4 sm:line-clamp-none' : ''}`}>
-                    {formatBookOverview(book.overview).map((para, idx) => (
-                      <p key={idx} className="!mb-0">{para}</p>
-                    ))}
+              {/* Compact Stats Strip & Progress */}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Status</div>
+                    <div className={`mt-0.5 text-xs sm:text-sm font-bold ${statusColorClass}`}>
+                      {statusLabel}
+                    </div>
                   </div>
-                  {book.overview.length > 160 && (
-                    <button
-                      onClick={() => setIsOverviewExpanded(!isOverviewExpanded)}
-                      className="sm:hidden text-xs font-semibold text-cyan-400 hover:text-cyan-300 mt-1 inline-flex items-center gap-1 transition-colors"
-                    >
-                      {isOverviewExpanded ? 'Show less' : 'Show more'}
-                    </button>
-                  )}
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Format</div>
+                    <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-100 uppercase truncate">
+                      {primaryFormatLabel}
+                    </div>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Size</div>
+                    <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
+                      {totalBookSize > 0 ? formatSize(totalBookSize) : '—'}
+                    </div>
+                  </div>
+                  <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      {book.page_count ? 'Pages' : 'Files'}
+                    </div>
+                    <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-100 tabular-nums">
+                      {book.page_count ? book.page_count : (book.files || []).length}
+                    </div>
+                  </div>
                 </div>
-              ) : (
-                <p className="text-slate-500 italic text-sm leading-relaxed mt-2 mb-4">
-                  No description available.
-                </p>
-              )}
 
-              {/* Reading & Listening Progress Bars */}
-              {(ebookProgress || audiobookProgress) && (
-                <div className="space-y-2.5 p-3 sm:p-3.5 rounded-xl bg-slate-950/60 border border-white/10 mb-4">
-                  {ebookProgress && (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-emerald-300 flex items-center gap-1.5">
-                          <BookOpen className="w-3.5 h-3.5" />
-                          eBook Progress
-                          {ebookProgress.total_chapters > 0 && (
-                            <span className="text-slate-400 font-normal">
-                              · Ch. {ebookProgress.chapter_index + 1}/{ebookProgress.total_chapters}
-                            </span>
-                          )}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-200 tabular-nums">{ebookPct}%</span>
-                          <button
-                            type="button"
-                            onClick={() => handleResetProgress('ebook')}
-                            title="Reset reading progress"
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>Reset</span>
-                          </button>
+                {/* Reading & Listening Progress Bars */}
+                {(primaryReadableFile || firstAudio || ebookProgress || audiobookProgress) && (
+                  <div className="space-y-2.5 p-3 rounded-xl bg-slate-950/55 border border-white/10">
+                    {(primaryReadableFile || ebookProgress) && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                            <BookOpen className="w-3.5 h-3.5" />
+                            eBook Progress
+                            {ebookProgress?.total_chapters > 0 && (
+                              <span className="text-slate-400 font-normal">
+                                · Ch. {ebookProgress.chapter_index + 1}/{ebookProgress.total_chapters}
+                              </span>
+                            )}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-200 tabular-nums">{ebookPct}%</span>
+                            {ebookProgress && ebookPct > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetProgress('ebook')}
+                                title="Reset reading progress"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Reset</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(0, ebookProgress?.progress_percent || 0))}%` }}
+                          />
                         </div>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
-                          style={{ width: `${Math.min(100, Math.max(0, ebookProgress.progress_percent || 0))}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
+                    )}
 
-                  {audiobookProgress && (
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-indigo-300 flex items-center gap-1.5">
-                          <Headphones className="w-3.5 h-3.5" />
-                          Audiobook Progress
-                          {audiobookProgress.total_parts > 1 && (
-                            <span className="text-slate-400 font-normal">
-                              · Part {audiobookProgress.part_index}/{audiobookProgress.total_parts}
-                            </span>
-                          )}
-                          {audiobookProgress.position_seconds > 0 && (
-                            <span className="text-slate-400 font-normal tabular-nums hidden sm:inline">
-                              · {formatAudioTime(audiobookProgress.position_seconds)}
-                              {audiobookProgress.duration_seconds > 0 ? ` / ${formatAudioTime(audiobookProgress.duration_seconds)}` : ''}
-                            </span>
-                          )}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-200 tabular-nums">{audioPct}%</span>
-                          <button
-                            type="button"
-                            onClick={() => handleResetProgress('audiobook')}
-                            title="Reset listening progress"
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>Reset</span>
-                          </button>
+                    {(firstAudio || audiobookProgress) && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-indigo-300 flex items-center gap-1.5">
+                            <Headphones className="w-3.5 h-3.5" />
+                            Audiobook Progress
+                            {audiobookProgress?.total_parts > 1 && (
+                              <span className="text-slate-400 font-normal">
+                                · Part {audiobookProgress.part_index}/{audiobookProgress.total_parts}
+                              </span>
+                            )}
+                            {audiobookProgress?.position_seconds > 0 && (
+                              <span className="text-slate-400 font-normal tabular-nums hidden sm:inline">
+                                · {formatAudioTime(audiobookProgress.position_seconds)}
+                                {audiobookProgress.duration_seconds > 0 ? ` / ${formatAudioTime(audiobookProgress.duration_seconds)}` : ''}
+                              </span>
+                            )}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-200 tabular-nums">{audioPct}%</span>
+                            {audiobookProgress && (audioPct > 0 || (audiobookProgress.position_seconds || 0) > 0) && (
+                              <button
+                                type="button"
+                                onClick={() => handleResetProgress('audiobook')}
+                                title="Reset listening progress"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Reset</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300"
+                            style={{ width: `${Math.min(100, Math.max(0, audiobookProgress?.overall_percent ?? audiobookProgress?.progress_percent ?? 0))}%` }}
+                          />
                         </div>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all duration-300"
-                          style={{ width: `${Math.min(100, Math.max(0, audiobookProgress.overall_percent ?? audiobookProgress.progress_percent ?? 0))}%` }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
+              </div>
 
-              {/* Read / Listen Quick Actions */}
-              {(primaryReadableFile || firstAudio) && (
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                  {primaryReadableFile && (
-                    <button
-                      onClick={() => setReaderFile(primaryReadableFile)}
-                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98]"
-                    >
-                      <BookOpen className="w-4 h-4" />
-                      {ebookPct > 0 ? `Continue Reading (${ebookPct}%)` : `Read ${primaryReadableFile.format}`}
-                    </button>
-                  )}
-                  {firstAudio && (
-                    <button
-                      onClick={() => {
-                        if (isAudioActive) {
-                          togglePlay();
-                          return;
-                        }
-                        startAudiobook();
-                      }}
-                      className="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow-lg shadow-indigo-500/20 transition-all active:scale-[0.98]"
-                    >
-                      {isAudioActive && isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                      {isAudioActive && isPlaying
-                        ? 'Pause Audiobook'
-                        : (audioPct > 0 || (audiobookProgress?.position_seconds || 0) > 0)
-                          ? `Continue Listening (${audioPct > 0 ? `${audioPct}%` : formatAudioTime(audiobookProgress.position_seconds)})`
-                          : 'Listen'}
-                    </button>
-                  )}
-                </div>
-              )}
+              {/* Unified Action Row */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                {primaryReadableFile && (
+                  <button
+                    onClick={() => setReaderFile(primaryReadableFile)}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition-all active:scale-[0.98] cursor-pointer"
+                  >
+                    <BookOpen className="w-4 h-4" />
+                    <span>Read</span>
+                  </button>
+                )}
+                {firstAudio && (
+                  <button
+                    onClick={() => {
+                      if (isAudioActive) {
+                        togglePlay();
+                        return;
+                      }
+                      startAudiobook();
+                    }}
+                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all active:scale-[0.98] cursor-pointer"
+                  >
+                    {isAudioActive && isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    <span>{isAudioActive && isPlaying ? 'Pause' : 'Listen'}</span>
+                  </button>
+                )}
+                <button
+                  onClick={() => setSearchOpen(true)}
+                  className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-white/10 hover:border-cyan-500/40 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <Search className="w-4 h-4 text-cyan-400" />
+                  <span>Search Releases</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* ── Files Card ── */}
+        {/* ── Files Card (Matches AlbumDetails Tracklist) ── */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-xl overflow-hidden shadow-xl shadow-black/50">
-          <div className="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider">Files ({(book.files || []).length})</h2>
+          <div className="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+              <Folder className="w-4 h-4 text-cyan-400" />
+              Files ({(book.files || []).length})
+            </h2>
+            {totalBookSize > 0 && (
+              <span className="text-xs text-slate-400 tabular-nums">{formatSize(totalBookSize)} total</span>
+            )}
           </div>
           {(book.files || []).length === 0 ? (
             <p className="text-sm text-slate-500 p-6 text-center">No files imported yet. Use Search Releases to grab an eBook or audiobook.</p>
           ) : (
-            <div className="divide-y divide-white/5">
-              {book.files.map((f) => {
-                const fileProg = progressByFileId[f.id];
-                const filePct = Math.round(fileProg?.progress_percent || 0);
-                const hasFileStarted = filePct > 0 || (fileProg?.position_seconds || 0) > 0;
-                return (
-                  <div key={f.id} className="px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-slate-800/40">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      {f.media_kind === 'audiobook' ? <Headphones className="w-4 h-4 text-cyan-400 shrink-0" /> : <BookOpen className="w-4 h-4 text-cyan-400 shrink-0" />}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium text-slate-200 truncate">{f.file_path?.split('/').pop()}</p>
-                        <p className="text-xs text-slate-400">
-                          {f.format} · {formatSize(f.file_size)}
-                          {f.bitrate ? ` · ${f.bitrate} kbps` : ''}
-                          {hasFileStarted && (
-                            <span className="text-cyan-400 font-semibold">
-                              {' · '}
-                              {filePct}%
-                              {f.media_kind === 'audiobook' && fileProg?.position_seconds > 0
-                                ? ` (${formatAudioTime(fileProg.position_seconds)})`
-                                : f.media_kind === 'ebook' && fileProg?.total_chapters > 0
-                                  ? ` (Ch. ${fileProg.chapter_index + 1}/${fileProg.total_chapters})`
-                                  : ''}
-                            </span>
-                          )}
-                        </p>
-                        {hasFileStarted && (
-                          <div className="w-full max-w-xs h-1 rounded-full bg-slate-800 overflow-hidden mt-1.5">
-                            <div
-                              className={`h-full rounded-full ${f.media_kind === 'audiobook' ? 'bg-indigo-400' : 'bg-emerald-400'}`}
-                              style={{ width: `${Math.min(100, Math.max(filePct, fileProg?.progress_percent || 0, 1))}%` }}
-                            />
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 justify-end">
-                      {['EPUB', 'PDF'].includes((f.format || '').toUpperCase()) && (
-                        <button
-                          type="button"
-                          onClick={() => setReaderFile(f)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-semibold"
-                        >
-                          <BookOpen className="w-3.5 h-3.5" /> {filePct > 0 ? 'Continue' : 'Read'}
-                        </button>
-                      )}
-                      {f.media_kind === 'audiobook' && (() => {
-                        const isThisPlaying = currentTrack?.id === `book-file-${f.id}`;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isThisPlaying) {
-                                togglePlay();
-                                return;
-                              }
-                              startAudiobook(f.id);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 text-xs font-semibold"
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-950/35">
+                    <th className="py-2.5 pl-4 sm:pl-6 pr-2 w-10">Type</th>
+                    <th className="py-2.5 px-3">File</th>
+                    <th className="hidden sm:table-cell py-2.5 px-3">Format</th>
+                    <th className="hidden md:table-cell py-2.5 px-3">Pages / Duration</th>
+                    <th className="py-2.5 px-3 text-right">Size</th>
+                    <th className="py-2.5 pl-3 pr-4 sm:pr-6 text-right w-24">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {book.files.map((f) => {
+                    const fileProg = progressByFileId[f.id];
+                    const filePct = Math.round(fileProg?.progress_percent || 0);
+                    const hasFileStarted = filePct > 0 || (fileProg?.position_seconds || 0) > 0;
+                    const fileName = f.file_path?.split('/').pop() || 'File';
+                    const isAudio = f.media_kind === 'audiobook';
+                    return (
+                      <tr key={f.id} className="hover:bg-white/[0.03] transition-colors group">
+                        <td className="py-3 pl-4 sm:pl-6 pr-2">
+                          <div
+                            className="w-8 h-8 rounded-lg bg-slate-950/60 border border-white/10 flex items-center justify-center text-cyan-400"
+                            title={isAudio ? 'Audiobook' : 'eBook'}
                           >
-                            {isThisPlaying && isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                            {isThisPlaying && isPlaying ? 'Pause' : hasFileStarted ? 'Continue' : 'Play'}
-                          </button>
-                        );
-                      })()}
-                      <a
-                        href={bookFileStreamUrl(f.id, true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 text-xs font-semibold shrink-0"
-                      >
-                        <Download className="w-3.5 h-3.5" /> Download
-                      </a>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const fileName = f.file_path?.split('/').pop() || 'this file';
-                          if (!window.confirm(`Delete "${fileName}" from disk and library?`)) return;
-                          try {
-                            const res = await api.delete(`/library/books/files/${f.id}`);
-                            if (res.data?.status === 'success') {
-                              setBook(res.data.data);
-                              toast.success('File deleted');
-                            }
-                          } catch {
-                            toast.error('Failed to delete file');
-                          }
-                        }}
-                        className="inline-flex items-center justify-center p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors shrink-0"
-                        title="Delete file"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                            {isAudio ? <Headphones className="w-4 h-4" /> : <BookOpen className="w-4 h-4" />}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 min-w-0 max-w-[200px] sm:max-w-md">
+                          <div className="text-sm font-medium text-slate-200 truncate" title={fileName}>
+                            {fileName}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 sm:hidden">
+                            <span className="font-mono uppercase">{f.format}</span>
+                            {f.bitrate ? <span>· {f.bitrate} kbps</span> : null}
+                          </div>
+                          {hasFileStarted && (
+                            <div className="text-[11px] text-cyan-400 font-semibold mt-0.5 tabular-nums">
+                              {filePct}%
+                              {isAudio && fileProg?.position_seconds > 0
+                                ? ` · ${formatAudioTime(fileProg.position_seconds)}`
+                                : !isAudio && fileProg?.total_chapters > 0
+                                  ? ` · Ch. ${fileProg.chapter_index + 1}/${fileProg.total_chapters}`
+                                  : ''}
+                            </div>
+                          )}
+                        </td>
+                        <td className="hidden sm:table-cell py-3 px-3">
+                          <span className="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 text-[11px] font-bold font-mono uppercase">
+                            {f.format || '—'}
+                          </span>
+                        </td>
+                        <td className="hidden md:table-cell py-3 px-3 text-xs text-slate-400 tabular-nums">
+                          {isAudio
+                            ? (f.bitrate && f.duration
+                                ? `${formatAudioTime(f.duration)} · ${f.bitrate} kbps`
+                                : f.duration
+                                  ? formatAudioTime(f.duration)
+                                  : f.bitrate
+                                    ? `${f.bitrate} kbps`
+                                    : '—')
+                            : (f.page_count || book.page_count
+                                ? `${f.page_count || book.page_count} pages`
+                                : fileProg?.total_chapters > 0
+                                  ? `${fileProg.total_chapters} chapters`
+                                  : '—')}
+                        </td>
+                        <td className="py-3 px-3 text-xs text-slate-300 font-medium text-right tabular-nums whitespace-nowrap">
+                          {formatSize(f.file_size)}
+                        </td>
+                        <td className="py-3 pl-3 pr-4 sm:pr-6">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <a
+                              href={bookFileStreamUrl(f.id, true)}
+                              className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 inline-flex items-center justify-center transition-colors"
+                              title="Download file"
+                            >
+                              <Download className="w-4 h-4" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteFileTarget({ id: f.id, name: fileName })}
+                              className="w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 inline-flex items-center justify-center transition-colors cursor-pointer"
+                              title="Delete file"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -649,6 +720,30 @@ export default function BookDetails() {
           }}
         />
       )}
+
+      <DeleteMediaModal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleDelete}
+        title={`Delete ${book.title}`}
+        itemName={book.title}
+        description="This will remove this book and its reading progress from your library."
+        deleteFilesLabel="Also delete all book files from disk"
+        confirmLabel="Delete Book"
+        deleting={deletingBook}
+      />
+
+      <DeleteMediaModal
+        open={Boolean(deleteFileTarget)}
+        onClose={() => setDeleteFileTarget(null)}
+        onConfirm={handleConfirmDeleteFile}
+        title="Delete File"
+        itemName={deleteFileTarget?.name || ''}
+        description="This will permanently delete the file from disk and remove it from your library."
+        showDeleteFiles={false}
+        confirmLabel="Delete File"
+        deleting={deletingFile}
+      />
       <BookReaderModal
         open={!!readerFile}
         onClose={() => setReaderFile(null)}

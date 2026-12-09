@@ -683,10 +683,10 @@ const Tracker = () => {
               <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Pick up right where you left off across your library</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => scrollContainer('left')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainer('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <button onClick={() => scrollContainer('right')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainer('right')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -717,10 +717,10 @@ const Tracker = () => {
               <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Releases dropping in the coming week</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => scrollContainerWeek('left')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainerWeek('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <button onClick={() => scrollContainerWeek('right')} className="p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainerWeek('right')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>

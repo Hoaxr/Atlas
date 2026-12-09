@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft, Disc, Search, Play, Pause, Trash2, Bookmark, BookmarkMinus,
   CheckCircle2, AlertCircle, FileAudio,
-  Folder, Loader2, RefreshCw, ExternalLink, Zap
+  Folder, Loader2, RefreshCw, ExternalLink, Zap, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -28,6 +28,21 @@ export default function AlbumDetails() {
 
   // Modals
   const [manualSearchOpen, setManualSearchOpen] = useState(false);
+  const [siblingIds, setSiblingIds] = useState([]);
+
+  useEffect(() => {
+    api.get('/library/music/albums')
+      .then((res) => {
+        if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+          setSiblingIds(res.data.data.map((a) => a.id));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const currentAlbumIdx = siblingIds.indexOf(Number(id));
+  const prevAlbumId = currentAlbumIdx > 0 ? siblingIds[currentAlbumIdx - 1] : null;
+  const nextAlbumId = currentAlbumIdx >= 0 && currentAlbumIdx < siblingIds.length - 1 ? siblingIds[currentAlbumIdx + 1] : null;
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -212,34 +227,53 @@ export default function AlbumDetails() {
             <span className="truncate max-w-[200px] sm:max-w-none">{album.artist_name ? `Back to ${album.artist_name}` : 'Back to Albums'}</span>
           </button>
 
-          {/* Mobile Refresh & Delete Icons */}
-          <div className="flex items-center gap-1.5 md:hidden">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Mobile Refresh & Delete Icons */}
+            <div className="flex items-center gap-1.5 md:hidden">
+              <button
+                onClick={async () => {
+                  if (refreshingCover) return;
+                  setRefreshingCover(true);
+                  try {
+                    await api.post(`/library/music/albums/${album.id}/refresh-cover`);
+                    setCoverBust(Date.now());
+                    toast.success('Album artwork refreshed');
+                  } catch {
+                    toast.error('Failed to refresh artwork');
+                  } finally {
+                    setRefreshingCover(false);
+                  }
+                }}
+                disabled={refreshingCover}
+                className="p-2 bg-slate-900/80 hover:bg-slate-800 rounded-lg transition-colors text-slate-300 hover:text-cyan-400 disabled:opacity-40 border border-slate-800"
+                title="Refresh Artwork"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshingCover ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                onClick={() => setDeleteModalOpen(true)}
+                className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
+                title="Delete Album"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+
             <button
-              onClick={async () => {
-                if (refreshingCover) return;
-                setRefreshingCover(true);
-                try {
-                  await api.post(`/library/music/albums/${album.id}/refresh-cover`);
-                  setCoverBust(Date.now());
-                  toast.success('Album artwork refreshed');
-                } catch {
-                  toast.error('Failed to refresh artwork');
-                } finally {
-                  setRefreshingCover(false);
-                }
-              }}
-              disabled={refreshingCover}
-              className="p-2 bg-slate-900/80 hover:bg-slate-800 rounded-lg transition-colors text-slate-300 hover:text-cyan-400 disabled:opacity-40 border border-slate-800"
-              title="Refresh Artwork"
+              onClick={() => prevAlbumId && navigate(`/music/albums/${prevAlbumId}`)}
+              disabled={!prevAlbumId}
+              className="p-2 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              title="Previous album"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshingCover ? 'animate-spin' : ''}`} />
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setDeleteModalOpen(true)}
-              className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
-              title="Delete Album"
+              onClick={() => nextAlbumId && navigate(`/music/albums/${nextAlbumId}`)}
+              disabled={!nextAlbumId}
+              className="p-2 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              title="Next album"
             >
-              <Trash2 className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -279,10 +313,10 @@ export default function AlbumDetails() {
             <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
               <div className="flex items-start justify-between gap-3 w-full">
                 <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex items-start gap-2.5 sm:gap-3">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
                     <button
                       onClick={handleToggleMonitor}
-                      className="shrink-0 mt-0.5 hover:scale-110 transition-transform"
+                      className="inline-flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
                       title={album.monitored ? 'Monitored (click to unmonitor)' : 'Unmonitored (click to monitor)'}
                     >
                       {album.monitored ? (

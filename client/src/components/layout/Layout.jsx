@@ -289,11 +289,20 @@ export default function Layout() {
       if (
         data.type === 'MOVIE_ADDED' ||
         data.type === 'SHOW_ADDED' ||
+        data.type === 'MOVIE_IMPORTED' ||
+        data.type === 'EPISODE_IMPORTED' ||
         (data.message && data.message.toLowerCase().includes('scan complete'))
       ) {
         setCachedMovies(null);
         setCachedShows(null);
         invalidateLibraryIndex();
+      }
+      if (
+        data.type === 'MOVIE_IMPORTED' ||
+        data.type === 'EPISODE_IMPORTED' ||
+        data.type === 'SUBTITLE_UPDATED'
+      ) {
+        window.dispatchEvent(new CustomEvent('atlas:media-updated', { detail: data }));
       }
       // Layout push from server — replaces 3s polling
       if (data.type === 'LAYOUT_UPDATE' && data.data) {

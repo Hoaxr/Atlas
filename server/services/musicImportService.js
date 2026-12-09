@@ -591,10 +591,44 @@ const importMusicDownload = async (downloadPath, downloadName) => {
   return result;
 };
 
+const renameExistingMusicTracks = () => {
+  const config = musicLibraryService.getMusicNamingConfig();
+  const tracks = db
+    .prepare("SELECT id, title, track_number, file_path FROM music_tracks WHERE file_path IS NOT NULL AND file_path != ''")
+    .all();
+  const updatePath = db.prepare('UPDATE music_tracks SET file_path = ? WHERE id = ?');
+  let renamed = 0;
+
+  for (const track of tracks) {
+    if (!fs.existsSync(track.file_path)) continue;
+    const parsed = path.parse(track.file_path);
+    const destName = formatTrackFilename(
+      { trackNumber: track.track_number, title: track.title || parsed.name },
+      parsed.ext,
+      config
+    );
+    if (!destName) continue;
+
+    const destPath = path.join(parsed.dir, destName);
+    if (path.resolve(track.file_path) === path.resolve(destPath) || fs.existsSync(destPath)) continue;
+
+    try {
+      fs.renameSync(track.file_path, destPath);
+      updatePath.run(destPath, track.id);
+      renamed++;
+    } catch (err) {
+      console.warn(`[MusicImport] Failed to rename track #${track.id}:`, err.message);
+    }
+  }
+
+  return { renamed };
+};
+
 module.exports = {
   importMusicDownload,
   findAllAudioFiles,
   readAudioTags,
   matchAlbumFromFolder,
   isIgnoredMusicDir,
+  renameExistingMusicTracks,
 };

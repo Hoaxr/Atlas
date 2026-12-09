@@ -409,6 +409,13 @@ router.put('/quality-profiles/:id', (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+router.post('/rename', (req, res, next) => {
+  try {
+    const result = bookImportService.renameBookFiles(req.body?.bookId ? parseInt(req.body.bookId, 10) : null);
+    res.json({ status: 'success', data: result });
+  } catch (err) { next(err); }
+});
+
 router.delete('/quality-profiles/:id', (req, res, next) => {
   try {
     db.prepare('DELETE FROM book_quality_profiles WHERE id = ?').run(req.params.id);

@@ -1015,9 +1015,10 @@ const importMovie = async (torrent, movie) => {
           return row ? JSON.parse(row.value) : ['en'];
         } catch { return ['en']; }
       })();
+      const uniqueLangs = [...new Set(providerLangs.map((l) => String(l).trim().toLowerCase()).filter(Boolean))];
       const freshMovie = db.prepare('SELECT * FROM movies WHERE id = ?').get(movie.id);
-      for (const langCode of providerLangs) {
-        subtitleService.downloadSubtitlesForMovie(freshMovie, langCode, { force: isRedownload }).catch(e =>
+      for (const langCode of uniqueLangs) {
+        subtitleService.downloadSubtitlesForMovie(freshMovie, langCode, { force: isRedownload, skipTargetLangs: uniqueLangs }).catch(e =>
           console.log(`[MediaManagement] Subtitle fetch (${langCode}) for ${movie.title}: ${e.message}`)
         );
       }
@@ -1059,6 +1060,8 @@ const importMovie = async (torrent, movie) => {
     } catch (resErr) {
       console.error(`[MediaManagement] Failed to detect metadata for ${movie.title}:`, resErr.message);
     }
+
+    eventBus.emit({ type: 'MOVIE_IMPORTED', movieId: movie.id });
 
     // Refresh TMDB metadata in DB
     try {
@@ -1362,10 +1365,11 @@ const importEpisode = async (torrent, episode) => {
           return row ? JSON.parse(row.value) : ['en'];
         } catch { return ['en']; }
       })();
+      const uniqueLangs = [...new Set(providerLangs.map((l) => String(l).trim().toLowerCase()).filter(Boolean))];
       const freshEpisode = db.prepare('SELECT * FROM episodes WHERE id = ?').get(episode.id);
       const show = db.prepare('SELECT * FROM shows WHERE id = ?').get(episode.show_id);
-      for (const langCode of providerLangs) {
-        subtitleService.downloadSubtitlesForEpisode(freshEpisode, show, langCode, { force: isRedownload }).catch(e =>
+      for (const langCode of uniqueLangs) {
+        subtitleService.downloadSubtitlesForEpisode(freshEpisode, show, langCode, { force: isRedownload, skipTargetLangs: uniqueLangs }).catch(e =>
           console.log(`[MediaManagement] Subtitle fetch (${langCode}) for ${episode.show_title} ${formattedSE}: ${e.message}`)
         );
       }
@@ -1407,6 +1411,8 @@ const importEpisode = async (torrent, episode) => {
     } catch (resErr) {
       console.error(`[MediaManagement] Failed to detect metadata for episode:`, resErr.message);
     }
+
+    eventBus.emit({ type: 'EPISODE_IMPORTED', episodeId: episode.id, showId: episode.show_id });
 
     // Refresh TMDB metadata in DB
     try {
@@ -1592,6 +1598,109 @@ const init = () => {
   console.log('[MediaManagement] Post-processing scheduler initialized.');
 };
 
+const renameCompanionSubtitles = (dir, oldBase, newBase, mediaType, mediaId) => {
+  try {
+    const entries = fs.readdirSync(dir);
+    const updateSub = db.prepare(
+      'UPDATE subtitle_tracks SET filename = ?, file_path = ?, updated_at = CURRENT_TIMESTAMP WHERE media_type = ? AND media_id = ? AND filename = ?'
+    );
+    for (const entry of entries) {
+      if (!isSubtitleFile(entry)) continue;
+      if (path.parse(entry).name !== oldBase && !entry.startsWith(`${oldBase}.`)) continue;
+      const newSubName = `${newBase}${entry.slice(oldBase.length)}`;
+      const oldSubPath = path.join(dir, entry);
+      const newSubPath = path.join(dir, newSubName);
+      if (path.resolve(oldSubPath) === path.resolve(newSubPath)) continue;
+      if (fs.existsSync(newSubPath) || !fs.existsSync(oldSubPath)) continue;
+      try {
+        fs.renameSync(oldSubPath, newSubPath);
+        updateSub.run(newSubName, newSubPath, mediaType, mediaId, entry);
+      } catch (err) {
+        console.warn(`[MediaManagement] Failed to rename subtitle "${entry}":`, err.message);
+      }
+    }
+  } catch (err) {
+    console.warn(`[MediaManagement] Failed to scan companion subtitles in "${dir}":`, err.message);
+  }
+};
+
+const renameExistingMovies = () => {
+  const config = getNamingConfig();
+  const movies = db
+    .prepare("SELECT id, title, year, file_path FROM movies WHERE file_path IS NOT NULL AND file_path != ''")
+    .all();
+  const updatePath = db.prepare('UPDATE movies SET file_path = ? WHERE id = ?');
+  let renamed = 0;
+
+  for (const movie of movies) {
+    if (!fs.existsSync(movie.file_path)) continue;
+    const parsed = path.parse(movie.file_path);
+    const rawName = config.standardMovieFormat
+      .replace(/{Movie Title}/gi, movie.title || 'Unknown')
+      .replace(/{Release Year}/gi, movie.year || '');
+    const newBase = sanitizeTitle(rawName, config).trim();
+    if (!newBase) continue;
+
+    const destPath = path.join(parsed.dir, `${newBase}${parsed.ext}`);
+    if (path.resolve(movie.file_path) === path.resolve(destPath) || fs.existsSync(destPath)) continue;
+
+    try {
+      fs.renameSync(movie.file_path, destPath);
+      updatePath.run(destPath, movie.id);
+      renameCompanionSubtitles(parsed.dir, parsed.name, newBase, 'movie', movie.id);
+      renamed++;
+    } catch (err) {
+      console.warn(`[MediaManagement] Failed to rename movie #${movie.id}:`, err.message);
+    }
+  }
+
+  return { renamed };
+};
+
+const renameExistingEpisodes = () => {
+  const config = getNamingConfig();
+  const episodes = db
+    .prepare(`
+      SELECT e.id, e.season_number, e.episode_number, e.title AS episode_title, e.file_path,
+             s.title AS show_title, s.year AS show_year
+      FROM episodes e
+      JOIN shows s ON e.show_id = s.id
+      WHERE e.file_path IS NOT NULL AND e.file_path != ''
+    `)
+    .all();
+  const updatePath = db.prepare('UPDATE episodes SET file_path = ? WHERE id = ?');
+  let renamed = 0;
+
+  for (const ep of episodes) {
+    if (!fs.existsSync(ep.file_path)) continue;
+    const parsed = path.parse(ep.file_path);
+    const sNum = String(ep.season_number ?? 0).padStart(2, '0');
+    const eNum = String(ep.episode_number ?? 0).padStart(2, '0');
+    const rawName = config.standardEpisodeFormat
+      .replace(/{Show Title}|{Series Title}/gi, ep.show_title || 'Unknown')
+      .replace(/{Release Year}/gi, ep.show_year || '')
+      .replace(/{Season}/gi, sNum)
+      .replace(/{Episode}/gi, eNum)
+      .replace(/{Episode Title}/gi, ep.episode_title || 'Episode');
+    const newBase = sanitizeTitle(rawName, config).trim();
+    if (!newBase) continue;
+
+    const destPath = path.join(parsed.dir, `${newBase}${parsed.ext}`);
+    if (path.resolve(ep.file_path) === path.resolve(destPath) || fs.existsSync(destPath)) continue;
+
+    try {
+      fs.renameSync(ep.file_path, destPath);
+      updatePath.run(destPath, ep.id);
+      renameCompanionSubtitles(parsed.dir, parsed.name, newBase, 'episode', ep.id);
+      renamed++;
+    } catch (err) {
+      console.warn(`[MediaManagement] Failed to rename episode #${ep.id}:`, err.message);
+    }
+  }
+
+  return { renamed };
+};
+
 module.exports = {
   init,
   runMediaManagement,
@@ -1601,5 +1710,7 @@ module.exports = {
   resetDownloadsNotInClient,
   matchMovieToTorrent,
   matchEpisodeToTorrent,
-  matchSeasonPackToTorrent
+  matchSeasonPackToTorrent,
+  renameExistingMovies,
+  renameExistingEpisodes
 };

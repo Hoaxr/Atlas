@@ -5,9 +5,9 @@ import api from '../lib/api';
 import { formatSize, parseResolution, parseCodec, parseAudio, LANG_NAME } from '../lib/format';
 import { useSettings } from '../lib/useSettings';
 import { useTMDBDetails } from '../lib/useTMDBDetails';
-import { ArrowLeft, HardDrive, PlayCircle, ChevronLeft, ChevronRight, Bookmark, BookmarkMinus, Star, X, RefreshCw, Loader2, Film, Tv, Trash2, Globe, Eye, Volume2 } from 'lucide-react';
+import { ArrowLeft, HardDrive, PlayCircle, ChevronLeft, ChevronRight, Bookmark, BookmarkMinus, Star, RefreshCw, Loader2, Film, Tv, Trash2, Globe, Eye, Volume2 } from 'lucide-react';
 import { customAlert, customConfirm } from '../utils/alerts';
-import { useOutsideClick } from '../lib/useOutsideClick';
+import DeleteMediaModal from '../components/shared/DeleteMediaModal';
 import TrailerModal from '../components/TrailerModal';
 import ManualSearchModal from '../components/ManualSearchModal';
 import EpisodeDetailsModal from '../components/EpisodeDetailsModal';
@@ -38,10 +38,8 @@ export default function ShowDetails() {
   const [updatingQuality, setUpdatingQuality] = useState(false);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
-  const deleteMenuRef = useOutsideClick(() => setDeleteMenuOpen(false), deleteMenuOpen);
-  const [mobileDeleteMenuOpen, setMobileDeleteMenuOpen] = useState(false);
-  const mobileDeleteMenuRef = useOutsideClick(() => setMobileDeleteMenuOpen(false), mobileDeleteMenuOpen);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
   const [subManagerEpisode, setSubManagerEpisode] = useState(null);
 
@@ -112,20 +110,30 @@ export default function ShowDetails() {
   useEffect(() => {
     setDetailsModalEpisode(null);
     setSubManagerEpisode(null);
-    setDeleteMenuOpen(false);
-    setMobileDeleteMenuOpen(false);
+    setDeleteModalOpen(false);
     setIsOverviewExpanded(false);
     fetchShowData(false);
   }, [fetchShowData]);
 
+  useEffect(() => {
+    const handler = (e) => {
+      const detail = e.detail;
+      if (!detail) return;
+      const showId = Number(id);
+      if (
+        (detail.type === 'EPISODE_IMPORTED' && detail.showId === showId) ||
+        (detail.type === 'SUBTITLE_UPDATED' && detail.mediaType === 'episode')
+      ) {
+        fetchShowData(true);
+      }
+    };
+    window.addEventListener('atlas:media-updated', handler);
+    return () => window.removeEventListener('atlas:media-updated', handler);
+  }, [id, fetchShowData]);
+
   const handleDeleteShow = useCallback(async (deleteFiles) => {
-    setDeleteMenuOpen(false);
-    setMobileDeleteMenuOpen(false);
-    if (!show) return;
-    const confirmed = deleteFiles
-      ? await customConfirm(`Delete "${show.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Show + Files', type: 'warning', confirmText: 'Delete Files' })
-      : await customConfirm(`Remove "${show.title}" from your library? Files on disk will be kept.`);
-    if (!confirmed) return;
+    if (!show || deleting) return;
+    setDeleting(true);
     try {
       await api.delete(`/library/shows/${show.id}?deleteFiles=${deleteFiles}`);
       setCachedShows(null);
@@ -134,8 +142,11 @@ export default function ShowDetails() {
       navigate('/shows');
     } catch (err) {
       customAlert(err.response?.data?.message || 'Failed to remove show.', 'error');
+    } finally {
+      setDeleting(false);
+      setDeleteModalOpen(false);
     }
-  }, [show, navigate]);
+  }, [show, deleting, navigate]);
 
   const refreshAll = useCallback(async () => {
     setIsRefreshing(true);
@@ -264,7 +275,18 @@ export default function ShowDetails() {
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/70 to-slate-950/95" />
-        </motion.div>
+          <DeleteMediaModal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleDeleteShow}
+        title={`Delete ${show?.title || 'Show'}`}
+        itemName={show?.title || 'this show'}
+        description="This will remove the show, all episodes, and metadata from your library."
+        deleteFilesLabel="Also delete all episode files from disk"
+        confirmLabel="Delete Show"
+        deleting={deleting}
+      />
+    </motion.div>
       ) : (
         <div className="fixed inset-0 z-0 bg-slate-950" />
       )}
@@ -294,43 +316,13 @@ export default function ShowDetails() {
             >
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
-            <div ref={mobileDeleteMenuRef} className="relative">
-              <button
-                onClick={() => setMobileDeleteMenuOpen(!mobileDeleteMenuOpen)}
-                className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
-                title="Delete show"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-              {mobileDeleteMenuOpen && (
-                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-60 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl shadow-black/60 z-50 overflow-hidden">
-                  <div className="px-4 py-2.5 border-b border-slate-800">
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteShow(true)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10 transition-colors text-left"
-                  >
-                    <Trash2 className="w-4 h-4 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-xs">Delete + Files</p>
-                      <p className="text-[11px] text-slate-500">Remove from library and delete files</p>
-                    </div>
-                  </button>
-                  <div className="border-t border-slate-800" />
-                  <button
-                    onClick={() => handleDeleteShow(false)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800/60 transition-colors text-left"
-                  >
-                    <X className="w-4 h-4 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-xs">Remove Only</p>
-                      <p className="text-[11px] text-slate-500">Remove from library, keep files</p>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
+            <button
+              onClick={() => setDeleteModalOpen(true)}
+              className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20 cursor-pointer"
+              title="Delete show"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -475,7 +467,7 @@ export default function ShowDetails() {
               {/* Title Row */}
               <div className="flex items-start justify-between gap-3 mb-2 w-full">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-start gap-2.5 sm:gap-3">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
                     <button 
                       onClick={async () => {
                         try {
@@ -488,7 +480,7 @@ export default function ShowDetails() {
                           customAlert('Failed to toggle monitor status', 'error');
                         }
                       }}
-                      className="shrink-0 mt-0.5 hover:scale-110 transition-transform"
+                      className="inline-flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
                       title={show.monitored ? "Monitored" : "Unmonitored"}
                     >
                       {show.monitored ? (
@@ -546,43 +538,13 @@ export default function ShowDetails() {
                   >
                     <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                   </button>
-                  <div ref={deleteMenuRef} className="relative">
-                    <button
-                      onClick={() => setDeleteMenuOpen(!deleteMenuOpen)}
-                      className="p-2.5 bg-red-500/10 hover:bg-red-500/20 rounded-xl transition-colors text-red-400 border border-red-500/20 hover:border-red-500/30"
-                      title="Delete show"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    {deleteMenuOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-60 bg-slate-800 border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden backdrop-blur-xl">
-                        <div className="px-4 py-3 border-b border-white/5">
-                          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
-                        </div>
-                        <button
-                          onClick={() => handleDeleteShow(true)}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors text-left"
-                        >
-                          <Trash2 className="w-4 h-4 shrink-0" />
-                          <div>
-                            <p className="font-semibold">Delete + Files</p>
-                            <p className="text-xs text-slate-500">Remove from library and delete files</p>
-                          </div>
-                        </button>
-                        <div className="border-t border-white/5" />
-                        <button
-                          onClick={() => handleDeleteShow(false)}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition-colors text-left"
-                        >
-                          <X className="w-4 h-4 shrink-0" />
-                          <div>
-                            <p className="font-semibold">Remove Only</p>
-                            <p className="text-xs text-slate-500">Remove from library, keep files</p>
-                          </div>
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="p-2.5 bg-red-500/10 hover:bg-red-500/20 rounded-xl transition-colors text-red-400 border border-red-500/20 hover:border-red-500/30 cursor-pointer"
+                    title="Delete show"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
@@ -1014,6 +976,17 @@ export default function ShowDetails() {
           }}
         />
       )}
+      <DeleteMediaModal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleDeleteShow}
+        title={`Delete ${show?.title || 'Show'}`}
+        itemName={show?.title || 'this show'}
+        description="This will remove the show, all episodes, and metadata from your library."
+        deleteFilesLabel="Also delete all episode files from disk"
+        confirmLabel="Delete Show"
+        deleting={deleting}
+      />
     </motion.div>
     </div>
   );

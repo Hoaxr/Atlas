@@ -25,7 +25,26 @@ const sanitizeName = (name) => {
 const getBookNamingConfig = () => ({
   authorFolder: getSetting('bookAuthorFolderFormat') || '{Author Name}',
   bookFolder: getSetting('bookFolderFormat') || '{Book Title} ({Year})',
+  bookFile: getSetting('bookFileFormat') || '{Book Title}',
 });
+
+/**
+ * Formats a clean destination filename for an imported eBook or audiobook file.
+ */
+const formatBookFileName = (book, author, ext, partNumber = null, totalPartsOfExt = 1) => {
+  const cfg = getBookNamingConfig();
+  const base = sanitizeName(
+    cfg.bookFile
+      .replace(/{Author Name}/gi, author?.name || 'Unknown Author')
+      .replace(/{Book Title}/gi, book?.title || 'Unknown Book')
+      .replace(/{Year}/gi, book?.release_year || 'Unknown')
+  ) || sanitizeName(book?.title) || `book-${book?.id || 'file'}`;
+
+  const suffix = totalPartsOfExt > 1 && partNumber
+    ? ` - Part ${String(partNumber).padStart(2, '0')}`
+    : '';
+  return `${base}${suffix}${ext}`;
+};
 
 const getBookRoots = () =>
   db.prepare("SELECT path FROM library_paths WHERE type = 'books'").all().map((r) => r.path);
@@ -682,6 +701,7 @@ module.exports = {
   getBookProgress,
   upsertBookProgress,
   resetBookProgress,
+  formatBookFileName,
   getFiles,
   addAuthor,
   addBook,

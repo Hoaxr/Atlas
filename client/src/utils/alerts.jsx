@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 
 const icons = {
@@ -70,9 +71,15 @@ export const customAlert = (message, type = 'success', duration = 4000) => {
 export const customConfirm = (message, opts = {}) => {
   return new Promise((resolve) => {
     const hasThird = !!opts.thirdOptionText;
-    toast.custom((t) => (
-      <div className={`${t.visible ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-4 opacity-0 scale-95'} transform transition-all duration-300 pointer-events-auto mt-[20vh]`}>
-        <div className="bg-slate-900/95 backdrop-blur-xl border border-slate-700/50 rounded-2xl shadow-2xl shadow-black/50 w-[min(400px,calc(100vw-32px))] overflow-hidden">
+    toast.custom((t) => createPortal(
+      <div
+        onClick={() => { toast.dismiss(t.id); resolve(false); }}
+        className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm transition-opacity duration-200 ${t.visible ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`bg-slate-900/95 backdrop-blur-xl border border-slate-700/50 rounded-2xl shadow-2xl shadow-black/50 w-[min(400px,calc(100vw-32px))] overflow-hidden transition-all duration-200 ${t.visible ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}
+        >
           {/* Header with close */}
           <div className="flex items-start justify-between px-5 pt-5 pb-2">
             <div className="flex items-center gap-3">
@@ -119,7 +126,8 @@ export const customConfirm = (message, opts = {}) => {
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body
     ), { duration: Infinity, position: 'top-center' });
   });
 };

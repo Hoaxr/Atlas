@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { HelpCircle, FileText, X, Tag, Film, Tv, Music, BookOpen, ShieldCheck, FolderOutput, Copy, Check } from 'lucide-react';
+import { HelpCircle, FileText, X, Tag, Film, Tv, Music, BookOpen, ShieldCheck, FolderOutput, Copy, Check, RefreshCw } from 'lucide-react';
+import api from '../../lib/api';
 import CustomSelect from '../../components/shared/CustomSelect';
+import Button from '../../components/shared/Button';
 import { SettingsSection, SettingsHeader, SettingsGroup, SettingsLabel, SettingsHelper } from '../../components/settings/layout';
 import ToggleRow from '../../components/shared/ToggleRow';
+import { customAlert, customConfirm } from '../../utils/alerts';
 
 const TagsModal = ({ title, tags, onClose }) => {
   const [copiedTag, setCopiedTag] = useState(null);
@@ -115,6 +118,43 @@ const LivePreview = ({ path }) => (
 
 export default function NamingTab({ settings, setSettings }) {
   const [modalType, setModalType] = useState(null);
+  const [renamingType, setRenamingType] = useState(null);
+
+  const handleRenameExisting = async (type, label) => {
+    const confirmed = await customConfirm(
+      `Rename all existing ${label} files on disk to match the saved naming format?\n\nMake sure you have saved any naming changes first.`
+    );
+    if (!confirmed) return;
+
+    setRenamingType(type);
+    try {
+      const res = await api.post('/library/rename', { type });
+      const renamed = res.data?.renamed ?? 0;
+      if (renamed > 0) {
+        customAlert(`Renamed ${renamed} ${label} file${renamed === 1 ? '' : 's'}.`, 'success');
+      } else {
+        customAlert(`All ${label} files already match the saved naming format.`, 'success');
+      }
+    } catch (err) {
+      customAlert(err.response?.data?.error || `Failed to rename ${label} files.`, 'error');
+    } finally {
+      setRenamingType(null);
+    }
+  };
+
+  const renderRenameButton = (type, label) => (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      loading={renamingType === type}
+      disabled={renamingType !== null}
+      onClick={() => handleRenameExisting(type, label)}
+      icon={RefreshCw}
+    >
+      Rename Existing Files
+    </Button>
+  );
 
   const previewShow = 'Breaking Bad';
 
@@ -155,6 +195,10 @@ export default function NamingTab({ settings, setSettings }) {
   const previewBookFolder = (settings?.bookFolderFormat || '{Book Title} ({Year})')
     .replace(/{Book Title}/gi, 'The Way of Kings')
     .replace(/{Year}/gi, '2010');
+  const previewBookFile = (settings?.bookFileFormat || '{Book Title}')
+    .replace(/{Author Name}/gi, 'Brandon Sanderson')
+    .replace(/{Book Title}/gi, 'The Way of Kings')
+    .replace(/{Year}/gi, '2010') + '.epub';
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
@@ -207,7 +251,9 @@ export default function NamingTab({ settings, setSettings }) {
           title="Movie Naming"
           icon={Film}
           description="Configure how Atlas renames your movie files using custom format tags."
-        />
+        >
+          {renderRenameButton('movies', 'movie')}
+        </SettingsHeader>
 
         <div className="space-y-4">
           <ToggleRow
@@ -238,7 +284,9 @@ export default function NamingTab({ settings, setSettings }) {
           title="Episode Naming"
           icon={Tv}
           description="Configure how Atlas renames your TV episode files using custom format tags."
-        />
+        >
+          {renderRenameButton('shows', 'episode')}
+        </SettingsHeader>
 
         <div className="space-y-4">
           <ToggleRow
@@ -277,7 +325,9 @@ export default function NamingTab({ settings, setSettings }) {
           title="Audio Naming"
           icon={Music}
           description="Configure how Atlas formats and organizes your music library files."
-        />
+        >
+          {renderRenameButton('music', 'music track')}
+        </SettingsHeader>
 
         <div className="space-y-4">
           <SettingsGroup>
@@ -316,7 +366,9 @@ export default function NamingTab({ settings, setSettings }) {
           title="Book Naming"
           icon={BookOpen}
           description="Configure how Atlas organizes your eBooks and audiobooks."
-        />
+        >
+          {renderRenameButton('books', 'book')}
+        </SettingsHeader>
 
         <div className="space-y-4">
           <SettingsGroup>
@@ -335,9 +387,17 @@ export default function NamingTab({ settings, setSettings }) {
               onChange={e => setSettings({ ...settings, bookFolderFormat: e.target.value })}
               onHelp={() => setModalType('book')}
             />
+
+            <FormatInput
+              label="Book File Format"
+              value={settings.bookFileFormat}
+              placeholder="{Book Title}"
+              onChange={e => setSettings({ ...settings, bookFileFormat: e.target.value })}
+              onHelp={() => setModalType('book')}
+            />
           </SettingsGroup>
 
-          <LivePreview path={`/data/books/${previewBookAuthor}/${previewBookFolder}/`} />
+          <LivePreview path={`/data/books/${previewBookAuthor}/${previewBookFolder}/${previewBookFile}`} />
         </div>
       </SettingsSection>
 

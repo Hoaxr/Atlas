@@ -108,6 +108,7 @@ const recordSubtitleTrack = ({ mediaType, mediaId, filePath, langCode, format = 
       `).run(mediaType, mediaId, normLang, filename);
     }
     try { require('../../routes/library/system').invalidateStatsCache(); } catch { /* ignore */ }
+    eventBus.emit({ type: 'SUBTITLE_UPDATED', mediaType, mediaId });
   } catch (err) {
     console.warn(`[SubtitleService] Failed to record subtitle_tracks entry:`, err.message);
   }
@@ -286,9 +287,11 @@ const downloadSubtitlesForMovie = async (movie, langCode, options = {}) => {
           const preferNative = db.prepare("SELECT value FROM settings WHERE key = 'preferNativeBeforeTranslate'").get();
           const isPreferNative = preferNative ? preferNative.value === 'true' : true;
 
+          const skipTargetLangs = new Set((options.skipTargetLangs || []).map((l) => sanitizeLangCode(l)));
+
           for (const lang of targetLangs) {
             const tCode = LANG_TO_CODE[lang] || sanitizeLangCode(lang);
-            if (!tCode || tCode === 'en') continue;
+            if (!tCode || tCode === 'en' || skipTargetLangs.has(tCode)) continue;
             if (!options.force && langFileExists(parsedPath.dir, parsedPath.name, tCode)) continue;
 
             if (isPreferNative) {
@@ -385,9 +388,11 @@ const downloadSubtitlesForEpisode = async (episode, show, langCode, options = {}
           const preferNative = db.prepare("SELECT value FROM settings WHERE key = 'preferNativeBeforeTranslate'").get();
           const isPreferNative = preferNative ? preferNative.value === 'true' : true;
 
+          const skipTargetLangs = new Set((options.skipTargetLangs || []).map((l) => sanitizeLangCode(l)));
+
           for (const lang of targetLangs) {
             const tCode = LANG_TO_CODE[lang] || sanitizeLangCode(lang);
-            if (!tCode || tCode === 'en') continue;
+            if (!tCode || tCode === 'en' || skipTargetLangs.has(tCode)) continue;
             if (!options.force && langFileExists(parsedPath.dir, parsedPath.name, tCode)) continue;
 
             if (isPreferNative) {

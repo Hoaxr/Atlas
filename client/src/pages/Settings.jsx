@@ -121,6 +121,7 @@ export default function Settings() {
     musicTrackFileFormat: '{TrackNumber:00} - {Track Title}',
     bookAuthorFolderFormat: '{Author Name}',
     bookFolderFormat: '{Book Title} ({Year})',
+    bookFileFormat: '{Book Title}',
     writeMusicMetadata: 'true',
     musicMonitorNewReleases: 'true',
     separatorStyle: 'space',
@@ -384,6 +385,7 @@ export default function Settings() {
           musicTrackFileFormat: res.data.data.musicTrackFileFormat || '{TrackNumber:00} - {Track Title}',
           bookAuthorFolderFormat: res.data.data.bookAuthorFolderFormat || '{Author Name}',
           bookFolderFormat: res.data.data.bookFolderFormat || '{Book Title} ({Year})',
+          bookFileFormat: res.data.data.bookFileFormat || '{Book Title}',
           writeMusicMetadata: String(res.data.data.writeMusicMetadata ?? true),
           musicMonitorNewReleases: String(res.data.data.musicMonitorNewReleases ?? true),
           removeCompletedDownloads: res.data.data.removeCompletedDownloads ?? false,
@@ -499,9 +501,11 @@ export default function Settings() {
         musicAlbumFolderFormat: settings.musicAlbumFolderFormat,
         musicTrackFileFormat: settings.musicTrackFileFormat,
         bookAuthorFolderFormat: settings.bookAuthorFolderFormat,
-        bookFolderFormat: settings.bookFolderFormat
+        bookFolderFormat: settings.bookFolderFormat,
+        bookFileFormat: settings.bookFileFormat
       });
       invalidateSettingsCache();
+      api.post('/library/books/rename').catch(() => {});
       customAlert('Naming settings saved!', 'success');
     } catch {
       customAlert('Failed to save naming settings.', 'error');

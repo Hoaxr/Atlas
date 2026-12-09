@@ -87,30 +87,74 @@ const moveOrCopyFile = (src, dest) => {
 /**
  * Import downloaded eBook / Audiobook files into a book's library folder.
  */
+const normalizeBookMatch = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/**
+ * When a download pack contains multiple books (e.g. an author collection),
+ * keep only the files whose filename or subfolder matches the target book title.
+ * If no file explicitly mentions the title (e.g. "01.mp3" inside a titled root folder),
+ * keep all files so multi-part audiobooks still import intact.
+ */
+const filterMatchingBookFiles = (files, bookTitle, sourcePath) => {
+  if (!Array.isArray(files) || files.length <= 1 || !bookTitle) return files;
+  const normTitle = normalizeBookMatch(bookTitle);
+  if (normTitle.length < 3) return files;
+
+  const baseSource = sourcePath ? path.resolve(sourcePath) : '';
+  const matching = files.filter((f) => {
+    const fileName = normalizeBookMatch(path.basename(f, path.extname(f)));
+    if (fileName.includes(normTitle)) return true;
+
+    const relDir = baseSource ? path.relative(baseSource, path.dirname(path.resolve(f))) : '';
+    if (relDir && !relDir.startsWith('..')) {
+      const normRelDir = normalizeBookMatch(relDir);
+      if (normRelDir.includes(normTitle)) return true;
+    }
+    return false;
+  });
+
+  return matching.length > 0 ? matching : files;
+};
+
 const importBookDownload = async (bookId, sourcePath) => {
   const book = db.prepare('SELECT * FROM books WHERE id = ?').get(bookId);
   if (!book) throw new Error(`Book ${bookId} not found`);
   const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(book.author_id);
   if (!author) throw new Error(`Author ${book.author_id} not found`);
 
-  const files = collectBookFiles(sourcePath);
-  if (files.length === 0) {
+  const allFiles = collectBookFiles(sourcePath);
+  if (allFiles.length === 0) {
     throw new Error(`No supported book/audiobook files found in ${sourcePath}`);
   }
+  const files = filterMatchingBookFiles(allFiles, book.title, sourcePath);
 
   const destDir = bookLibraryService.ensureBookFolder(book, author);
   if (!destDir) {
     throw new Error('No Books library root folder configured in Settings -> Library Management');
   }
 
+  const extTotals = new Map();
+  for (const f of files) {
+    const e = path.extname(f).toLowerCase();
+    extTotals.set(e, (extTotals.get(e) || 0) + 1);
+  }
+  const extSeen = new Map();
+
   const imported = [];
   for (let i = 0; i < files.length; i++) {
     const src = files[i];
     const ext = path.extname(src).toLowerCase();
     const mediaKind = classifyBookFile(src);
-    const destName = files.length === 1
-      ? `${book.title.replace(/[<>:"/\\|?*]/g, '').trim()}${ext}`
-      : path.basename(src);
+    const totalOfExt = extTotals.get(ext) || 1;
+    const partOfExt = (extSeen.get(ext) || 0) + 1;
+    extSeen.set(ext, partOfExt);
+
+    const destName = bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt);
     const destPath = path.join(destDir, destName);
 
     if (path.resolve(src) !== path.resolve(destPath)) {
@@ -289,8 +333,63 @@ const scanBookLibrary = async () => {
     addedBooks,
     addedFiles,
     removedFiles,
+    renamedFiles: renameBookFiles().renamed,
     message: `Book scan complete: ${scannedFiles} file(s) scanned, ${addedFiles} added, ${removedFiles} removed`,
   };
+};
+
+/**
+ * Renames existing downloaded book/audiobook files on disk to match current Book Naming settings.
+ */
+const renameBookFiles = (targetBookId = null) => {
+  const roots = bookLibraryService.getBookRoots().filter((r) => r && fs.existsSync(r));
+  if (roots.length === 0) return { renamed: 0 };
+
+  const books = targetBookId
+    ? db.prepare('SELECT * FROM books WHERE id = ?').all(targetBookId)
+    : db.prepare('SELECT * FROM books').all();
+
+  let renamed = 0;
+  const updatePath = db.prepare('UPDATE book_files SET file_path = ? WHERE id = ?');
+
+  for (const book of books) {
+    const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(book.author_id);
+    if (!author) continue;
+    const files = db.prepare('SELECT * FROM book_files WHERE book_id = ? ORDER BY part_number ASC, id ASC').all(book.id);
+    if (files.length === 0) continue;
+
+    const extTotals = new Map();
+    for (const f of files) {
+      const e = path.extname(f.file_path || '').toLowerCase();
+      extTotals.set(e, (extTotals.get(e) || 0) + 1);
+    }
+    const extSeen = new Map();
+
+    for (const f of files) {
+      if (!f.file_path || !fs.existsSync(f.file_path)) continue;
+      const ext = path.extname(f.file_path).toLowerCase();
+      const totalOfExt = extTotals.get(ext) || 1;
+      const partOfExt = (extSeen.get(ext) || 0) + 1;
+      extSeen.set(ext, partOfExt);
+
+      const destDir = path.dirname(f.file_path);
+      const destName = bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt);
+      const destPath = path.join(destDir, destName);
+
+      if (path.resolve(f.file_path) === path.resolve(destPath)) continue;
+      if (fs.existsSync(destPath)) continue;
+
+      try {
+        moveOrCopyFile(f.file_path, destPath);
+        updatePath.run(destPath, f.id);
+        renamed++;
+      } catch (err) {
+        console.warn(`[BookImport] Failed to rename ${f.file_path}:`, err.message);
+      }
+    }
+  }
+
+  return { renamed };
 };
 
 module.exports = {
@@ -301,4 +400,5 @@ module.exports = {
   collectBookFiles,
   importBookDownload,
   scanBookLibrary,
+  renameBookFiles,
 };

@@ -44,6 +44,21 @@ export default function ArtistDetails() {
   const [missingModalOpen, setMissingModalOpen] = useState(false);
   const [addingAlbumMbid, setAddingAlbumMbid] = useState(null);
   const [isBioExpanded, setIsBioExpanded] = useState(false);
+  const [siblingIds, setSiblingIds] = useState([]);
+
+  useEffect(() => {
+    api.get('/library/music/artists')
+      .then((res) => {
+        if (res.data?.status === 'success' && Array.isArray(res.data.data)) {
+          setSiblingIds(res.data.data.map((a) => a.id));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const currentArtistIdx = siblingIds.indexOf(Number(id));
+  const prevArtistId = currentArtistIdx > 0 ? siblingIds[currentArtistIdx - 1] : null;
+  const nextArtistId = currentArtistIdx >= 0 && currentArtistIdx < siblingIds.length - 1 ? siblingIds[currentArtistIdx + 1] : null;
 
   const fetchArtist = useCallback(async () => {
     try {
@@ -394,22 +409,41 @@ export default function ArtistDetails() {
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
 
-          {/* Mobile Refresh & Delete Icons */}
-          <div className="flex items-center gap-1.5 md:hidden">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Mobile Refresh & Delete Icons */}
+            <div className="flex items-center gap-1.5 md:hidden">
+              <button
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="p-2 bg-slate-900/80 hover:bg-slate-800 rounded-lg transition-colors text-slate-300 hover:text-cyan-400 disabled:opacity-40 border border-slate-800"
+                title="Refresh metadata from MusicBrainz"
+              >
+                <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                onClick={() => setDeleteModalOpen(true)}
+                className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
+                title="Delete Artist"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+
             <button
-              onClick={handleRefresh}
-              disabled={refreshing}
-              className="p-2 bg-slate-900/80 hover:bg-slate-800 rounded-lg transition-colors text-slate-300 hover:text-cyan-400 disabled:opacity-40 border border-slate-800"
-              title="Refresh metadata from MusicBrainz"
+              onClick={() => prevArtistId && navigate(`/music/artists/${prevArtistId}`)}
+              disabled={!prevArtistId}
+              className="p-2 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              title="Previous artist"
             >
-              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+              <ChevronLeft className="w-4 h-4" />
             </button>
             <button
-              onClick={() => setDeleteModalOpen(true)}
-              className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
-              title="Delete Artist"
+              onClick={() => nextArtistId && navigate(`/music/artists/${nextArtistId}`)}
+              disabled={!nextArtistId}
+              className="p-2 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg border border-slate-800 hover:border-slate-700 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              title="Next artist"
             >
-              <Trash2 className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -455,10 +489,10 @@ export default function ArtistDetails() {
                 {/* Title Row */}
                 <div className="flex items-start justify-between gap-3 w-full">
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start gap-2.5 sm:gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
                       <button
                         onClick={handleToggleMonitor}
-                        className="shrink-0 mt-0.5 hover:scale-110 transition-transform cursor-pointer"
+                        className="inline-flex items-center justify-center shrink-0 hover:scale-110 transition-transform cursor-pointer"
                         title={artist.monitored ? 'Monitored' : 'Unmonitored'}
                       >
                         {artist.monitored ? (
@@ -692,14 +726,14 @@ export default function ArtistDetails() {
               <div className="hidden sm:flex items-center gap-2">
                 <button
                   onClick={() => handleScroll('left')}
-                  className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/5 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/10 transition-colors cursor-pointer"
                   title="Scroll left"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => handleScroll('right')}
-                  className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/5 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-white/10 transition-colors cursor-pointer"
                   title="Scroll right"
                 >
                   <ChevronRight className="w-4 h-4" />

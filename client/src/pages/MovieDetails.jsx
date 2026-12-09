@@ -13,7 +13,7 @@ import {
   Folder, Zap, Trash2, HardDrive, Globe, Eye, Volume2
 } from 'lucide-react';
 import { customAlert, customConfirm } from '../utils/alerts';
-import { useOutsideClick } from '../lib/useOutsideClick';
+import DeleteMediaModal from '../components/shared/DeleteMediaModal';
 import { posterUrl, backdropUrl, tmdbImgUrl } from '../lib/posterUrl';
 
 import TrailerModal from '../components/TrailerModal';
@@ -60,10 +60,8 @@ export default function MovieDetails() {
   const [subManagerOpen, setSubManagerOpen] = useState(false);
 
   const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
-  const [deleteMenuOpen, setDeleteMenuOpen] = useState(false);
-  const deleteMenuRef = useOutsideClick(() => setDeleteMenuOpen(false), deleteMenuOpen);
-  const [mobileDeleteMenuOpen, setMobileDeleteMenuOpen] = useState(false);
-  const mobileDeleteMenuRef = useOutsideClick(() => setMobileDeleteMenuOpen(false), mobileDeleteMenuOpen);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Prev/next navigation
   const [siblingIds, setSiblingIds] = useState([]);
@@ -121,16 +119,27 @@ export default function MovieDetails() {
     }
   }, [id, navigate]);
 
+  useEffect(() => {
+    const handler = (e) => {
+      const detail = e.detail;
+      if (!detail) return;
+      const movieId = Number(id);
+      if (
+        (detail.type === 'MOVIE_IMPORTED' && detail.movieId === movieId) ||
+        (detail.type === 'SUBTITLE_UPDATED' && detail.mediaType === 'movie' && detail.mediaId === movieId)
+      ) {
+        fetchMovieData(true);
+      }
+    };
+    window.addEventListener('atlas:media-updated', handler);
+    return () => window.removeEventListener('atlas:media-updated', handler);
+  }, [id, fetchMovieData]);
+
   const toggleFiles = () => setFilesExpanded(prev => !prev);
 
   const handleDeleteMovie = async (deleteFiles) => {
-    setDeleteMenuOpen(false);
-    setMobileDeleteMenuOpen(false);
-    if (!movie) return;
-    const confirmed = deleteFiles
-      ? await customConfirm(`Delete "${movie.title}" and permanently delete its files from disk?\n\nThis cannot be undone.`, { title: 'Delete Movie + Files', type: 'warning', confirmText: 'Delete Files' })
-      : await customConfirm(`Remove "${movie.title}" from your library? Files on disk will be kept.`);
-    if (!confirmed) return;
+    if (!movie || deleting) return;
+    setDeleting(true);
     try {
       await api.delete(`/library/movies/${movie.id}?deleteFiles=${deleteFiles}`);
       setCachedMovies(null);
@@ -139,13 +148,15 @@ export default function MovieDetails() {
       navigate('/movies');
     } catch (err) {
       customAlert(err.response?.data?.message || 'Failed to remove movie.', 'error');
+    } finally {
+      setDeleting(false);
+      setDeleteModalOpen(false);
     }
   };
 
   useEffect(() => {
     setFilesExpanded(false);
-    setDeleteMenuOpen(false);
-    setMobileDeleteMenuOpen(false);
+    setDeleteModalOpen(false);
     setSearchModalOpen(false);
     setRemapModalOpen(false);
     setSubSearchModal({ open: false, code: '', label: '' });
@@ -358,43 +369,13 @@ export default function MovieDetails() {
             >
               <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             </button>
-            <div ref={mobileDeleteMenuRef} className="relative">
-              <button
-                onClick={() => setMobileDeleteMenuOpen(!mobileDeleteMenuOpen)}
-                className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20"
-                title="Delete movie"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-              {mobileDeleteMenuOpen && (
-                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 w-60 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl shadow-black/60 z-50 overflow-hidden">
-                  <div className="px-4 py-2.5 border-b border-slate-800">
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
-                  </div>
-                  <button
-                    onClick={() => handleDeleteMovie(true)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-rose-400 hover:bg-rose-500/10 transition-colors text-left"
-                  >
-                    <Trash2 className="w-4 h-4 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-xs">Delete + Files</p>
-                      <p className="text-[11px] text-slate-500">Remove from library and delete files</p>
-                    </div>
-                  </button>
-                  <div className="border-t border-slate-800" />
-                  <button
-                    onClick={() => handleDeleteMovie(false)}
-                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800/60 transition-colors text-left"
-                  >
-                    <X className="w-4 h-4 shrink-0" />
-                    <div>
-                      <p className="font-semibold text-xs">Remove Only</p>
-                      <p className="text-[11px] text-slate-500">Remove from library, keep files</p>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
+            <button
+              onClick={() => setDeleteModalOpen(true)}
+              className="p-2 bg-rose-500/10 hover:bg-rose-500/20 rounded-lg transition-colors text-rose-400 border border-rose-500/20 cursor-pointer"
+              title="Delete movie"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
@@ -575,7 +556,7 @@ export default function MovieDetails() {
               {/* Title Row */}
               <div className="flex items-start justify-between gap-3 mb-2 w-full">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-start gap-2.5 sm:gap-3">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
                     <button 
                       onClick={async () => {
                         try {
@@ -588,7 +569,7 @@ export default function MovieDetails() {
                           customAlert('Failed to toggle monitor status', 'error');
                         }
                       }}
-                      className="shrink-0 mt-0.5 hover:scale-110 transition-transform"
+                      className="inline-flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
                       title={movie.monitored ? "Monitored" : "Unmonitored"}
                     >
                       {movie.monitored ? (
@@ -638,43 +619,13 @@ export default function MovieDetails() {
                   >
                     <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
                   </button>
-                  <div ref={deleteMenuRef} className="relative">
-                    <button
-                      onClick={() => setDeleteMenuOpen(!deleteMenuOpen)}
-                      className="p-2.5 bg-red-500/10 hover:bg-red-500/20 rounded-xl transition-colors text-red-400 border border-red-500/20 hover:border-red-500/30"
-                      title="Delete movie"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    {deleteMenuOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-60 bg-slate-800 border border-white/10 rounded-2xl shadow-2xl z-50 overflow-hidden backdrop-blur-xl">
-                        <div className="px-4 py-3 border-b border-white/5">
-                          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Remove from Library</p>
-                        </div>
-                        <button
-                          onClick={() => handleDeleteMovie(true)}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-red-500/10 transition-colors text-left"
-                        >
-                          <Trash2 className="w-4 h-4 shrink-0" />
-                          <div>
-                            <p className="font-semibold">Delete + Files</p>
-                            <p className="text-xs text-slate-500">Remove from library and delete files</p>
-                          </div>
-                        </button>
-                        <div className="border-t border-white/5" />
-                        <button
-                          onClick={() => handleDeleteMovie(false)}
-                          className="w-full flex items-center gap-3 px-4 py-3 text-sm text-slate-300 hover:bg-white/5 transition-colors text-left"
-                        >
-                          <X className="w-4 h-4 shrink-0" />
-                          <div>
-                            <p className="font-semibold">Remove Only</p>
-                            <p className="text-xs text-slate-500">Remove from library, keep files</p>
-                          </div>
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="p-2.5 bg-red-500/10 hover:bg-red-500/20 rounded-xl transition-colors text-red-400 border border-red-500/20 hover:border-red-500/30 cursor-pointer"
+                    title="Delete movie"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
@@ -1289,6 +1240,18 @@ export default function MovieDetails() {
         onOpenSubSearch={() => {
           setSubSearchModal({ open: true, code: 'en', label: 'English' });
         }}
+      />
+
+      <DeleteMediaModal
+        open={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={handleDeleteMovie}
+        title={`Delete ${movie?.title || 'Movie'}`}
+        itemName={movie?.title || 'this movie'}
+        description="This will remove the movie and its metadata from your library."
+        deleteFilesLabel="Also delete all video files from disk"
+        confirmLabel="Delete Movie"
+        deleting={deleting}
       />
     </div>
   );
