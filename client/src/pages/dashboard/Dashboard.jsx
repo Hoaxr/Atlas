@@ -1767,7 +1767,7 @@ export default function Dashboard() {
             ) : (
               <>
                 <p>No {viewMode === 'movies' ? 'movies' : 'TV shows'} in your library yet.</p>
-                <p className="text-sm mt-1 mb-5">Add them from the Discover page or scan your NAS in Settings.</p>
+                <p className="text-sm mt-1 mb-5">Add them from the Discover page or scan your library in Settings.</p>
                 <button
                   onClick={() => navigate('/discover')}
                   className="flex items-center gap-2 px-5 py-2.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 rounded-xl text-sm font-bold transition-all hover:scale-105"
