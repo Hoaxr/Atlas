@@ -667,15 +667,18 @@ const refreshArtist = async (artistId) => {
   );
 
   const cacheKey = artist.mbid || `artist_${artist.id}`;
-  if (!fs.existsSync(imageService.artistImagePath(cacheKey))) {
-    try {
-      const imageUrl = await musicMetadataService.getArtistImageUrl(artist.mbid, artist.name);
-      if (imageUrl) {
-        await imageService.ensureArtistImage(cacheKey, imageUrl);
-        db.prepare('UPDATE music_artists SET image_path = ? WHERE id = ?').run(imageUrl, artist.id);
+  const cachedImgPath = imageService.artistImagePath(cacheKey);
+  try {
+    musicMetadataService.clearCache(artist.mbid);
+    const imageUrl = await musicMetadataService.getArtistImageUrl(artist.mbid, artist.name);
+    if (imageUrl) {
+      if (fs.existsSync(cachedImgPath)) {
+        try { fs.unlinkSync(cachedImgPath); } catch { /* ignore */ }
       }
-    } catch { /* ignore */ }
-  }
+      await imageService.ensureArtistImage(cacheKey, imageUrl);
+      db.prepare('UPDATE music_artists SET image_path = ? WHERE id = ?').run(imageUrl, artist.id);
+    }
+  } catch { /* ignore */ }
 
   if (fresh.releaseGroups?.length > 0) {
     await syncArtistAlbums(artist.id, fresh.releaseGroups);

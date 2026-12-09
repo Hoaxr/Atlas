@@ -377,7 +377,7 @@ const broadcastTorrentsUpdate = async (targetWs = null) => {
     const rawTorrents = torrents.status === 'fulfilled' ? torrents.value : [];
     try {
       const hideCompleted = db.prepare('SELECT value FROM settings WHERE key = ?').get('hideCompletedDownloads');
-      if (!hideCompleted || hideCompleted.value !== 'false') {
+      if (hideCompleted && hideCompleted.value === 'true') {
         _cachedTorrents = rawTorrents.filter(t => t.progress < 100 && t.state !== 'stalledUP' && t.state !== 'uploading');
       } else {
         _cachedTorrents = rawTorrents;

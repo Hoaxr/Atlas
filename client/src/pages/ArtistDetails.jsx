@@ -24,6 +24,7 @@ export default function ArtistDetails() {
   const [artist, setArtist] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [imageBust, setImageBust] = useState(0);
   const [searchingMissing, setSearchingMissing] = useState(false);
   const [searchingAlbum, setSearchingAlbum] = useState(false);
 
@@ -103,6 +104,7 @@ export default function ArtistDetails() {
       const res = await api.post(`/library/music/artists/${id}/refresh`);
       if (res.data.status === 'success') {
         toast.success('Artist refreshed with latest MusicBrainz data');
+        setImageBust(Date.now());
         await fetchArtist();
       }
     } catch (err) {
@@ -284,7 +286,10 @@ export default function ArtistDetails() {
     );
   }
 
-  const artistImg = artist.image_url || artistImageUrl(artist);
+  const baseArtistImg = artist.image_url || artistImageUrl(artist);
+  const artistImg = baseArtistImg
+    ? `${baseArtistImg}${imageBust ? `${baseArtistImg.includes('?') ? '&' : '?'}t=${imageBust}` : ''}`
+    : null;
   const totalAlbumsCount = artist.albums?.length || 0;
   const downloadedAlbumsCount = (artist.albums || []).filter((a) => {
     const d = Number(a.downloaded_tracks || 0);

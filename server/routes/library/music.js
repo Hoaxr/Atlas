@@ -33,8 +33,9 @@ const serveImage = (res, filePath) => {
     if (!isInImageDir && !isLibraryContained) {
       return res.status(403).json({ status: 'error', message: 'Access denied: File outside authorized image and library paths' });
     }
-    // Real art: allow a short cache window; ETag/Last-Modified still enable revalidation.
-    return res.sendFile(resolved, { maxAge: '1h' });
+    // Revalidate via ETag/Last-Modified so refreshed artwork updates immediately without stale cache
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(resolved, { maxAge: 0 });
   }
   // The placeholder must never be cached. If it is, a temporarily-missing cover stays
   // "broken" in the browser for the whole max-age window even after real art appears.

@@ -127,7 +127,7 @@ export default function Settings() {
     separatorStyle: 'space',
     removeCompletedDownloads: false,
     deleteTorrentFiles: false,
-    hideCompletedDownloads: true,
+    hideCompletedDownloads: false,
     downloadPathMapping: ['', ''],
     autoDeleteWatchedDays: '',
     plexUrl: '',
@@ -390,7 +390,7 @@ export default function Settings() {
           musicMonitorNewReleases: String(res.data.data.musicMonitorNewReleases ?? true),
           removeCompletedDownloads: res.data.data.removeCompletedDownloads ?? false,
           deleteTorrentFiles: res.data.data.deleteTorrentFiles ?? false,
-          hideCompletedDownloads: res.data.data.hideCompletedDownloads ?? true,
+          hideCompletedDownloads: res.data.data.hideCompletedDownloads ?? false,
           downloadPathMapping: Array.isArray(res.data.data.downloadPathMapping) ? res.data.data.downloadPathMapping : ['', ''],
           defaultQualityProfileId: res.data.data.defaultQualityProfileId || null,
           disabledMenuItems: Array.isArray(res.data.data.disabledMenuItems) ? res.data.data.disabledMenuItems : [],
@@ -926,7 +926,7 @@ export default function Settings() {
 
       {/* Bottom Fixed Bar */}
       {['general', 'security', 'connections', 'indexers', 'clients', 'naming', 'subtitles', 'library'].includes(activeTab) && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#101b2b]/95 backdrop-blur-md border-t border-slate-800/80 p-3">
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#101b2b]/95 backdrop-blur-md border-t border-slate-800/80 px-3 py-3 lg:h-20 flex items-center">
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-end">
             <button
               onClick={handleSave}

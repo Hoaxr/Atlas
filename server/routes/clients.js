@@ -19,7 +19,7 @@ router.get('/torrents', async (req, res, next) => {
     
     const db = require('../config/database');
     const hideCompleted = db.prepare('SELECT value FROM settings WHERE key = ?').get('hideCompletedDownloads');
-    if (!hideCompleted || hideCompleted.value !== 'false') {
+    if (hideCompleted && hideCompleted.value === 'true') {
       // Default is true, so filter out if it's not explicitly false
       torrents = torrents.filter(t => t.progress < 100 && t.state !== 'stalledUP' && t.state !== 'uploading');
     }

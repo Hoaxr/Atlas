@@ -35,9 +35,17 @@ export default function Music() {
   // Audio player hook
   const { playTrack, playAlbum, currentTrack, isPlaying, togglePlay } = useAudioPlayer();
 
-  // Tab: 'albums' | 'artists' | 'tracks'
-  const activeTab = searchParams.get('tab') || 'albums';
-  const setTab = (t) => setSearchParams({ tab: t });
+  // Tab: 'albums' | 'artists' | 'tracks' (persisted in localStorage)
+  const validTabs = ['albums', 'artists', 'tracks'];
+  const urlTab = searchParams.get('tab');
+  const savedTab = localStorage.getItem('atlas_music_tab');
+  const activeTab = validTabs.includes(urlTab)
+    ? urlTab
+    : (validTabs.includes(savedTab) ? savedTab : 'albums');
+  const setTab = (t) => {
+    localStorage.setItem('atlas_music_tab', t);
+    setSearchParams({ tab: t });
+  };
 
   // Data states
   const [artists, setArtists] = useState(() => cachedMusic?.artists || []);

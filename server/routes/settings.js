@@ -54,7 +54,7 @@ router.get('/', (req, res, next) => {
     // Download Client Preferences
     const removeCompletedDownloads = getSetting('removeCompletedDownloads') === 'true'; // default false
     const deleteTorrentFiles = getSetting('deleteTorrentFiles') === 'true'; // default false
-    const hideCompletedDownloads = getSetting('hideCompletedDownloads') !== 'false'; // default true
+    const hideCompletedDownloads = getSetting('hideCompletedDownloads') === 'true'; // default false
     
     let downloadPathMapping = ['', ''];
     try { downloadPathMapping = JSON.parse(getSetting('downloadPathMapping') || '["", ""]'); } catch { /* ignore */ }

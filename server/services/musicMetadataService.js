@@ -373,16 +373,36 @@ const getArtistImageUrl = async (mbid, artistName) => {
     } catch { /* provider unavailable — fall through */ }
   }
 
-  // 2. Deezer name search (keyless). Require an exact normalized name match so
-  //    we never show the wrong artist's photo.
+  // 2. MusicBrainz URL relations -> direct Deezer artist link (exact by MBID, no name ambiguity)
+  if (!url && mbid) {
+    try {
+      const mbRes = await throttledGet(`${MB_BASE}/artist/${mbid}`, { inc: 'url-rels' });
+      const rels = mbRes?.relations || [];
+      for (const rel of rels) {
+        const resUrl = rel?.url?.resource || '';
+        const deezerMatch = resUrl.match(/deezer\.com\/(?:[a-z]{2}\/)?artist\/(\d+)/i);
+        if (deezerMatch) {
+          const dzRes = await axios.get(`${DEEZER_BASE}/artist/${deezerMatch[1]}`, { timeout: 10000 });
+          url = dzRes.data?.picture_xl || dzRes.data?.picture_big || null;
+          if (url) break;
+        }
+      }
+    } catch { /* fall through */ }
+  }
+
+  // 3. Deezer name search (keyless). Require an exact normalized name match and
+  //    pick the most popular artist (highest nb_fan) so namesakes don't win.
   if (!url && artistName) {
     try {
       const res = await axios.get(`${DEEZER_BASE}/search/artist`, {
-        params: { q: artistName, limit: 5 },
+        params: { q: artistName, limit: 15 },
         timeout: 15000,
       });
       const target = normalizeName(artistName);
-      const match = (res.data?.data || []).find(a => normalizeName(a.name) === target);
+      const matches = (res.data?.data || [])
+        .filter(a => normalizeName(a.name) === target)
+        .sort((a, b) => (b.nb_fan || 0) - (a.nb_fan || 0));
+      const match = matches[0];
       url = match?.picture_xl || match?.picture_big || null;
     } catch { /* ignore */ }
   }
