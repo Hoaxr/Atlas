@@ -12,8 +12,9 @@ Atlas features a comprehensive subtitle management engine located in `server/ser
   - Forced subtitle reclassification (`reclassifyForcedSubtitles`): Reclassifies low-cue duration mismatch tracks (<= 15% duration ratio) to forced subtitles, eliminating false-positive sync alerts.
   - Extracts embedded text tracks (SRT/ASS/VTT) using `ffmpeg`.
   - Normalizes language codes using ISO 639-1 (`en`, `nl`, `de`, etc.).
-- **Scheduled Auto-Repair Task** (`server/services/taskRegistry.js`):
-  - Background task `subtitle_auto_repair` automatically runs health checks, reclassifies forced subtitles, and repairs confident drift/offset issues.
+- **Scheduled Sync & Auto-Repair Task** (`subtitleSyncService.js` / `taskRegistry.js`):
+  - Background task `subtitle_sync_and_repair` (`04:15` daily) runs sync verification, reclassifies forced subtitles, and repairs confident drift/offset issues.
+  - `subtitle_downloader` (`50 */6 * * *`) downloads missing subtitles and `ai_translator` (`55 */12 * * *`) runs AI translation.
 - **Companion Subtitle Importer** (`mediaManagementService.js`):
   - Ingests sidecar subtitle files (`.srt`, `.sub`, `.ass`, `.vtt`) accompanying downloads.
   - Handles forced subtitles naming: `{MediaName}.{lang}.forced.srt`.

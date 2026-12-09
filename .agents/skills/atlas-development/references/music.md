@@ -13,4 +13,7 @@ Atlas manages music collections across artists, albums, and individual audio tra
    - Matches against `music_artists` and `music_albums` tables.
    - Moves/hardlinks audio files into library: `{MusicRoot}/{Artist}/{Album}/{Track Number} - {Track Title}.{ext}`.
    - Recalculates artist status (`downloaded` if all monitored albums present, `monitored` otherwise).
-4. **Metadata**: MusicBrainz / Deezer for discographies, cover artwork, and release dates.
+4. **Metadata & Artwork (`musicMetadataService.js`)**:
+   - Artist photos: TheAudioDB by MBID → MusicBrainz `url-rels` direct Deezer artist link → Deezer name search sorted by `nb_fan` descending.
+   - Album covers: local folder cover / embedded audio art → Cover Art Archive by MBID → iTunes / Deezer fallback.
+   - Bulk rename: `renameExistingMusicTracks()` renames existing tracks on disk to match `musicTrackFileFormat`.

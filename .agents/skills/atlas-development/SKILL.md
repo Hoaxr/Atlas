@@ -22,7 +22,7 @@ Atlas is a self-hosted media management and automation platform:
 - **External Integrations**:
   - **Indexers**: Prowlarr / Torznab / Jackett (`indexerService.js`).
   - **Download Clients**: qBittorrent, Deluge, Transmission, rTorrent, NZBGet, SABnzbd (`downloadClientService.js`).
-  - **Metadata**: TMDB (Movies & TV), MusicBrainz / Deezer (Music).
+  - **Metadata**: TMDB (Movies & TV), MusicBrainz / TheAudioDB / Deezer (Music), OpenLibrary (Books).
   - **Subtitles**: OpenSubtitles, Subdl, Bazarr compatibility (`subtitles/`).
   - **Activity & Tracking**: Simkl, Watch history tracker (`watcherService.js`).
 
@@ -38,7 +38,9 @@ Atlas is a self-hosted media management and automation platform:
 | `server/services/automationService.js` | Automated search cycle, backoff, metadata refresh, missing files check |
 | `server/services/schedulerLogic.js` | Backoff multiplier, search priority scoring, expiration logic |
 | `server/services/downloadClientService.js` | Multi-client orchestration, client adapters, malware quarantine |
-| `server/services/musicImportService.js` | Music audio tag extraction, track matching, and directory organization |
+| `server/services/musicImportService.js` | Music audio tag extraction, track matching, bulk rename, and directory organization |
+| `server/services/bookLibraryService.js` | Book/author CRUD, reading/listening progress, status computation, and naming formatters |
+| `server/services/bookImportService.js` | Book/audiobook download import, library scan, and bulk file renaming |
 | `server/services/cleanupWorker.js` | Safe disk cleanup candidates, franchise protection algorithms |
 | `server/utils/fileUtils.js` | File extension checkers, safety checks (`isDangerousFile`), safe deletion |
 | `test/` | Node test runner suite (`npm test`) covering security, media parsing, tracker, etc. |
@@ -60,6 +62,7 @@ Atlas is a self-hosted media management and automation platform:
    - **Episodes**: `matchEpisodeToTorrent` (handles multi-episode ranges, dot-delimited scene names, `01x02`).
    - **Season Packs**: `matchSeasonPackToTorrent` (multi-season ranges, complete series).
    - **Music**: `musicImportService.importMusicDownload` (audio files, tags).
+   - **Books**: `bookImportService.importBookDownload` (eBooks & audiobooks, multi-part handling).
 4. Imports video/audio files via **hardlinking** (or atomic fallback copy if cross-device `EXDEV`).
 5. Updates database record (`status = 'downloaded'`, `file_path`, `folder_path`).
 6. Optionally removes completed torrent from client if `removeCompletedDownloads` is enabled.
@@ -75,6 +78,7 @@ Atlas is a self-hosted media management and automation platform:
 - **Shows**: `'monitored'`, `'unmonitored'`, `'downloading'`, `'downloaded'`
 - **Episodes**: `'monitored'`, `'unmonitored'`, `'missing'`, `'downloading'`, `'downloaded'`
 - **Music Albums & Artists**: `'monitored'`, `'unmonitored'`, `'downloading'`, `'downloaded'`
+- **Books & Book Authors**: `'monitored'`, `'unmonitored'`, `'downloading'`, `'downloaded'` (`book_files.media_kind`: `'ebook' | 'audiobook'`)
 
 ### Critical Invariants
 1. **Show Monitored Inheritance**:
@@ -115,10 +119,15 @@ npm test
 node --test test/security.test.js
 node --test test/subtitles.test.js
 node --test test/tracker.test.js
+node --test test/books.test.js
+
+# Lint and production build
+npm run lint --prefix server && npm run lint --prefix client && npm run build --prefix client
 ```
 
 ### Checks before committing:
 - [ ] `npm test` runs with 0 failures.
+- [ ] Server & client lint + client Vite build pass with 0 errors.
 - [ ] No unhandled Promise rejections.
 - [ ] SQLite queries handle NULL values gracefully (e.g. `COALESCE`, `NULLIF`).
 

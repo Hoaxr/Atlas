@@ -14,8 +14,9 @@
 - Response Structure: Standard JSON payloads `{ success: true, data: ... }` or array lists.
 
 ## Key Views (`client/src/pages/`)
-- `Movies.jsx` / `MovieDetail.jsx`: Movie library, poster grid, manual search modal, quality upgrade triggers.
-- `Series.jsx` / `ShowDetail.jsx`: TV series library, season expansion, episode list, monitored toggles.
-- `Downloads.jsx`: Active queue from download clients, pause/resume/delete actions, download speed graphs.
-- `Activity.jsx`: Recent events, history of imported releases, failed searches.
-- `Settings.jsx`: Indexers (Prowlarr), Download Clients, Media Management naming tokens, quality profiles, library paths.
+- `dashboard/Dashboard.jsx` / `MovieDetails.jsx` / `ShowDetails.jsx`: Library grid/table views, detail pages, manual search, quality upgrades, and `DeleteMediaModal.jsx`.
+- `Music.jsx` / `ArtistDetails.jsx` / `AlbumDetails.jsx`: Music library (persisted Albums/Artists/Tracks tabs), missing album views, and audio player integration.
+- `Books.jsx` / `BookDetails.jsx` / `BookAuthorDetails.jsx`: eBook & audiobook library, built-in EPUB reader, and audiobook player.
+- `Tracker.jsx` / `Statistics.jsx` / `SystemTasks.jsx`: Watch history/continue watching, collection stats (Movies/TV/Music/Books), and scheduled task manager.
+- `Downloads.jsx`: Active queue from download clients, pause/resume/delete actions.
+- `Settings.jsx` (`settings/NamingTab.jsx`, etc.): Indexers (Prowlarr), Download Clients, Media Naming templates + bulk file rename, quality profiles, library paths.
