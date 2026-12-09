@@ -493,7 +493,7 @@ export default function Layout() {
   }, [sidebarOpen]);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-[#0a1320]" style={{ height: '100dvh', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-[#0a1320]" style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} />}
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       {/* Mobile overlay — sits above the header (z-40) but below the sidebar (z-50)
@@ -529,6 +529,7 @@ export default function Layout() {
 
       {/* Sidebar */}
       <aside
+        style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }}
         className={clsx(
           'flex flex-col shrink-0 fixed inset-y-0 left-0 z-50 lg:relative lg:inset-auto lg:z-30 h-full transition-[width,transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-2xl lg:shadow-none',
           'border-r border-slate-200 dark:border-slate-800/80',
