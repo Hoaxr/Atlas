@@ -820,7 +820,7 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
             await downloadClientService.addTorrent(bestPack.link, 'tv');
             db.prepare(`
               UPDATE episodes 
-              SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) 
+              SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) 
               WHERE show_id = ? AND season_number = ? AND (status IN ('monitored', 'missing')) AND monitored = 1
             `).run(bestPack.title, req.params.id, seasonNum);
             sentCount++;
@@ -838,7 +838,7 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
               if (results && results.length > 0) {
                 const bestResult = results.sort((a, b) => (b.seeders || 0) - (a.seeders || 0))[0];
                 await downloadClientService.addTorrent(bestResult.link, 'tv');
-                db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(bestResult.title, ep.id);
+                db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(bestResult.title, ep.id);
                 sentCount++;
               }
             } catch (e) {
@@ -879,13 +879,13 @@ router.post('/shows/:id/download', async (req, res, next) => {
     if (seasonNumber && !isNaN(seasonNumber)) {
       db.prepare(`
         UPDATE episodes 
-        SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) 
+        SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) 
         WHERE show_id = ? AND season_number = ? AND (status IN ('monitored', 'missing')) AND monitored = 1
       `).run(req.body.title || null, req.params.id, seasonNumber);
     } else {
       db.prepare(`
         UPDATE episodes 
-        SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) 
+        SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) 
         WHERE show_id = ? AND (status IN ('monitored', 'missing')) AND monitored = 1
       `).run(req.body.title || null, req.params.id);
     }
@@ -927,7 +927,7 @@ router.post('/shows/:id/seasons/:season/download', async (req, res, next) => {
     // Mark every episode in the season as downloading so the whole pack is
     // tracked and imported once it finishes. Already-downloaded episodes are
     // overwritten by the new pack.
-    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE show_id = ? AND season_number = ?").run(req.body.title || null, req.params.id, seasonNumber);
+    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE show_id = ? AND season_number = ?").run(req.body.title || null, req.params.id, seasonNumber);
     db.prepare("UPDATE shows SET status = 'downloading' WHERE id = ?").run(req.params.id);
     
     res.json({ status: 'success', message: `Season ${seasonNumber} pack sent to download client` });
@@ -975,7 +975,7 @@ router.post('/shows', async (req, res, next) => {
                 if (results && results.length > 0) {
                   const bestResult = results[0];
                   await downloadClientService.addTorrent(bestResult.link, 'tv');
-                  db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(bestResult.title || null, ep.id);
+                  db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(bestResult.title || null, ep.id);
                   sentCount++;
                 } else {
                   // Fallback: Season pack if single episode search yielded no results
@@ -983,7 +983,7 @@ router.post('/shows', async (req, res, next) => {
                   if (seasonPacks && seasonPacks.length > 0) {
                     const bestPack = seasonPacks[0];
                     await downloadClientService.addTorrent(bestPack.link, 'tv');
-                    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing')")
+                    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing')")
                       .run(bestPack.title || null, show.id, ep.season_number);
                     sentCount++;
                   }
@@ -1223,7 +1223,7 @@ router.post('/episodes/:id/auto-search', async (req, res, next) => {
     const bestResult = results.sort((a, b) => b.seeders - a.seeders)[0];
     
     await downloadClientService.addTorrent(bestResult.link, 'tv');
-    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(bestResult.title, req.params.id);
+    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(bestResult.title, req.params.id);
     
     res.json({ status: 'success', message: 'Best result sent to download client', data: bestResult });
   } catch (err) {
@@ -1248,7 +1248,7 @@ router.post('/episodes/:id/download', async (req, res, next) => {
     }
 
     await downloadClientService.addTorrent(torrentUrl, 'tv');
-    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(req.body.title || null, req.params.id);
+    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(req.body.title || null, req.params.id);
     const ep = db.prepare('SELECT show_id FROM episodes WHERE id = ?').get(req.params.id);
     if (ep) {
       db.prepare("UPDATE shows SET status = 'downloading' WHERE id = ?").run(ep.show_id);
@@ -1386,7 +1386,7 @@ router.post('/episodes/:id/grab', async (req, res, next) => {
     const { link, title } = req.body;
     if (!link) return res.status(400).json({ status: 'error', message: 'link is required' });
     await downloadClientService.addTorrent(link, 'tv');
-    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(title || null, req.params.id);
+    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(title || null, req.params.id);
     const ep = db.prepare('SELECT show_id FROM episodes WHERE id = ?').get(req.params.id);
     if (ep) {
       db.prepare("UPDATE shows SET status = 'downloading' WHERE id = ?").run(ep.show_id);

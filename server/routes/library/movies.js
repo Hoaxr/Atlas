@@ -408,7 +408,7 @@ router.post('/:id/download', async (req, res, next) => {
     }
     
     await downloadClientService.addTorrent(torrentUrl, 'movie');
-    db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(req.body.title || null, req.params.id);
+    db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(req.body.title || null, req.params.id);
     
     res.json({ status: 'success', message: 'Sent to download client' });
   } catch (err) {
@@ -433,7 +433,7 @@ router.post('/:id/auto-search', async (req, res, next) => {
 
     const bestResult = results[0];
     await downloadClientService.addTorrent(bestResult.link, 'movie');
-    db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(bestResult.title, req.params.id);
+    db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(bestResult.title, req.params.id);
     
     res.json({ status: 'success', message: 'Best result sent to download client', data: bestResult });
   } catch (err) {
@@ -472,7 +472,7 @@ router.post('/', async (req, res, next) => {
           if (results && results.length > 0) {
             const bestRelease = results[0];
             await downloadClientService.addTorrent(bestRelease.link, 'movie');
-            db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?), search_state = 'COMPLETED', retry_count = 0, last_success_at = datetime('now'), next_search_at = NULL WHERE id = ?").run(bestRelease.title, movie.id);
+            db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name), search_state = 'COMPLETED', retry_count = 0, last_success_at = datetime('now'), next_search_at = NULL WHERE id = ?").run(bestRelease.title, movie.id);
             eventBus.info('Download started', { title: movie.title, type: 'movie', release: bestRelease.title });
           }
         } catch (searchErr) {
@@ -763,7 +763,7 @@ router.post('/:id/grab', async (req, res, next) => {
     const { link, title } = req.body;
     if (!link) return res.status(400).json({ status: 'error', message: 'link is required' });
     await downloadClientService.addTorrent(link, 'movie');
-    db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(scene_name, ''), ?) WHERE id = ?").run(title || null, req.params.id);
+    db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(title || null, req.params.id);
     eventBus.info('Manual grab started', { title: title || 'Unknown', type: 'movie' });
     res.json({ status: 'success', message: 'Download started' });
   } catch (err) { next(err); }
