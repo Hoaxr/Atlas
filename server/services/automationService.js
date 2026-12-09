@@ -19,20 +19,20 @@ const { calculateNextSearchAt, calculatePriority } = require('./schedulerLogic')
 const { parseResolution, isCutoffMet } = require('../utils/mediaParsing');
 
 const DEFAULT_SCHEDULES = {
-  search_cycle:           '*/30 * * * *',
-  refresh_metadata:       '0 3 * * *',  // Daily at 3 AM
-  simkl_watched_sync:     '0 */6 * * *',
-  missing_files_check:    '0 * * * *',  // Hourly fast check for deleted files
-  database_backup:        '0 4 * * *',  // Daily at 4 AM
-  auto_delete_watched:    '0 5 * * *',  // Daily at 5 AM
-  poster_cache_warmer:    '0 2 * * *',  // Daily at 2 AM
-  orphaned_files:         '0 3 * * *',  // Daily at 3 AM
-  music_search_cycle:     '0 * * * *',  // Hourly — search for missing albums
-  music_metadata_refresh: '30 3 * * *', // Daily at 3:30 AM
-  music_new_release_check:'0 1 * * *',  // Daily at 1 AM
-  music_library_scan:     '0 */6 * * *',// Every 6 hours — scan music root folders
-  book_search_cycle:      '15 * * * *', // Hourly — search for missing monitored books
-  book_library_scan:      '0 */6 * * *',// Every 6 hours — scan book root folders
+  search_cycle:           '40 * * * *',    // Hourly at :40
+  refresh_metadata:       '0 3 * * *',     // Daily at 3:00 AM
+  simkl_watched_sync:     '5 */6 * * *',   // Every 6h at :05
+  missing_files_check:    '45 */6 * * *',  // Every 6h at :45
+  database_backup:        '0 4 * * *',     // Daily at 4:00 AM
+  auto_delete_watched:    '15 5 * * *',    // Daily at 5:15 AM (after subtitle repair)
+  poster_cache_warmer:    '0 2 * * *',     // Daily at 2:00 AM
+  orphaned_files:         '45 3 * * *',    // Daily at 3:45 AM
+  music_search_cycle:     '25 * * * *',    // Hourly at :25
+  music_metadata_refresh: '30 3 * * *',    // Daily at 3:30 AM
+  music_new_release_check:'0 1 * * *',     // Daily at 1:00 AM
+  music_library_scan:     '20 */12 * * *', // Every 12h at :20
+  book_search_cycle:      '15 * * * *',    // Hourly at :15
+  book_library_scan:      '35 */12 * * *', // Every 12h at :35
 };
 
 const getSchedule = (taskId) => {

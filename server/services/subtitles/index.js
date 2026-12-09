@@ -787,7 +787,7 @@ const upgradeTranslatedToNative = async () => {
 let isRunAllActive = false;
 
 const init = () => {
-  const cronExp = '0 */6 * * *';
+  const cronExp = '50 */6 * * *'; // Every 6h at :50
   const runAll = async () => {
     if (isRunAllActive) {
       console.log('[SubtitleService] Skipping subtitle_downloader run: previous run still active');

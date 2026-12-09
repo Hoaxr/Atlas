@@ -353,7 +353,7 @@ const translateSubtitles = async () => {
 };
 
 const init = () => {
-  const cronExp = '0 */12 * * *'; // Every 12 hours
+  const cronExp = '55 */12 * * *'; // Every 12 hours at :55
   
   taskRegistry.registerTask(
     'ai_translator', 

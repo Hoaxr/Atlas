@@ -58,12 +58,14 @@ const TASK_CATEGORIES = [
   { id: 'subtitles', label: 'Subtitles & AI' },
   { id: 'library', label: 'Library & Sync' },
   { id: 'music', label: 'Music' },
+  { id: 'books', label: 'Books' },
   { id: 'system', label: 'System & Maintenance' },
 ];
 
 const getTaskCategory = (id) => {
   const s = (id || '').toLowerCase();
   if (s.startsWith('music_')) return 'music';
+  if (s.startsWith('book_')) return 'books';
   if (s.includes('subtitle') || s.includes('ai_translator')) return 'subtitles';
   if (s === 'search_cycle' || s === 'media_mover') return 'automation';
   if (s.includes('metadata') || s.includes('simkl') || s.includes('poster') || s.includes('missing_files') || s.includes('orphaned')) return 'library';
@@ -77,8 +79,12 @@ const formatCronLabel = (cron) => {
   const [min, hour, dom, mon, dow] = parts;
   if (dom === '*' && mon === '*') {
     if (min.startsWith('*/') && hour === '*' && dow === '*') return `Every ${min.slice(2)}m`;
-    if (min === '0' && hour === '*' && dow === '*') return 'Hourly';
-    if (min === '0' && hour.startsWith('*/') && dow === '*') return `Every ${hour.slice(2)}h`;
+    if (/^\d+,\d+$/.test(min) && hour === '*' && dow === '*') {
+      const [a, b] = min.split(',').map(Number);
+      if (Math.abs(b - a) === 30) return 'Every 30m';
+    }
+    if (/^\d+$/.test(min) && hour === '*' && dow === '*') return min === '0' ? 'Hourly' : `Hourly (:${min.padStart(2, '0')})`;
+    if (/^\d+$/.test(min) && hour.startsWith('*/') && dow === '*') return `Every ${hour.slice(2)}h`;
     if (/^\d+$/.test(min) && /^\d+$/.test(hour)) {
       const time = `${hour.padStart(2, '0')}:${min.padStart(2, '0')}`;
       if (dow === '*') return `Daily · ${time}`;
@@ -196,7 +202,7 @@ export default function SystemTasks() {
   const isRunning = useCallback((task) => task.status === 'running' || recentlyRan[task.id], [recentlyRan]);
 
   const categoryCounts = useMemo(() => {
-    const counts = { all: tasks.length, automation: 0, subtitles: 0, library: 0, music: 0, system: 0 };
+    const counts = { all: tasks.length, automation: 0, subtitles: 0, library: 0, music: 0, books: 0, system: 0 };
     for (const t of tasks) {
       const cat = getTaskCategory(t.id);
       counts[cat] = (counts[cat] || 0) + 1;
@@ -458,7 +464,7 @@ export default function SystemTasks() {
                           </span>
                           {task.lastRunDuration !== null && task.lastRunDuration !== undefined && (
                             <span className="inline-flex items-center gap-1 text-slate-400">
-                              <Timer className="w-3 h-3 text-violet-400/80" />
+                              <Timer className="w-3 h-3 text-cyan-400/80" />
                               {formatDuration(task.lastRunDuration)}
                             </span>
                           )}

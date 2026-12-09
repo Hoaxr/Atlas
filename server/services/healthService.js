@@ -119,7 +119,7 @@ const runHealthCheck = async () => {
 };
 
 const init = () => {
-  const cronExp = '0 6 * * *'; // Default 6 AM daily
+  const cronExp = '30 6 * * *'; // Daily at 6:30 AM
   taskRegistry.registerTask(
     'media_health_check',
     'Self-Healing Library Check',

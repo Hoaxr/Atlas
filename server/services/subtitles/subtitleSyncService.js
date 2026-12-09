@@ -1720,7 +1720,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
  * Initializes task registry and scheduled cron job
  */
 const init = () => {
-  const cronExp = '0 4 * * *'; // Daily at 4:00 AM
+  const cronExp = '15 4 * * *'; // Daily at 4:15 AM (after database backup)
   taskRegistry.registerTask(
     'subtitle_sync_checker',
     'Subtitle Sync & Integrity Checker',
