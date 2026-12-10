@@ -611,10 +611,9 @@ router.post('/:id/download-subs', async (req, res, _next) => {
 
     // If a direct URL is provided, download from there
     if (url) {
-      const { validateSafeExternalUrl } = require('../../services/imageService');
+      const { getSafeExternalUrl } = require('../../services/imageService');
       const { validateSubtitleContent } = require('../../services/subtitles/parser');
-      await validateSafeExternalUrl(url);
-      const srtRes = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
+      const srtRes = await getSafeExternalUrl(url, { responseType: 'arraybuffer', timeout: 30000 });
       const cleanContent = decodeSubtitleBuffer(Buffer.from(srtRes.data));
       const validation = validateSubtitleContent(cleanContent);
       if (!validation.valid) {

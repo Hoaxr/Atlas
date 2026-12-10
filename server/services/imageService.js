@@ -13,6 +13,8 @@ const fs   = require('fs');
 const path = require('path');
 const net  = require('net');
 const dns  = require('dns').promises;
+const http = require('http');
+const https = require('https');
 const axios = require('axios');
 const { promisify } = require('util');
 const { execFile } = require('child_process');
@@ -375,7 +377,7 @@ const isPrivateIp = (ip) => {
   return true;
 };
 
-const validateSafeExternalUrl = async (rawUrl) => {
+const resolveSafeExternalUrl = async (rawUrl) => {
   let parsed;
   try {
     parsed = new URL(rawUrl);
@@ -387,7 +389,7 @@ const validateSafeExternalUrl = async (rawUrl) => {
     throw new Error('Disallowed URL protocol: only http and https are permitted');
   }
 
-  const hostname = parsed.hostname.toLowerCase();
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
     hostname === 'localhost' ||
     hostname.endsWith('.localhost') ||
@@ -397,23 +399,90 @@ const validateSafeExternalUrl = async (rawUrl) => {
     throw new Error('Access to local hostnames is forbidden');
   }
 
+  let addresses;
   if (net.isIP(hostname)) {
     if (isPrivateIp(hostname)) {
       throw new Error('Access to private IP addresses is forbidden');
     }
+    addresses = [{ address: hostname, family: net.isIP(hostname) }];
   } else {
     try {
-      const addresses = await dns.lookup(hostname, { all: true });
-      for (const addr of addresses) {
-        if (isPrivateIp(addr.address)) {
-          throw new Error('Resolved IP is in a forbidden private network range');
-        }
-      }
+      addresses = await dns.lookup(hostname, { all: true });
     } catch (dnsErr) {
       if (dnsErr.message.includes('forbidden')) throw dnsErr;
       throw new Error(`Hostname resolution failed: ${dnsErr.message}`, { cause: dnsErr });
     }
   }
+
+  if (!addresses.length || addresses.some((address) => isPrivateIp(address.address))) {
+    throw new Error('Resolved IP is in a forbidden private network range');
+  }
+  return { parsed, addresses };
+};
+
+const validateSafeExternalUrl = async (rawUrl) => {
+  await resolveSafeExternalUrl(rawUrl);
+};
+
+const createSafeExternalAgents = async (rawUrl) => {
+  const { parsed, addresses } = await resolveSafeExternalUrl(rawUrl);
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const { address } = addresses[0];
+  const family = net.isIP(address);
+  const lookup = (requestedHostname, options, callback) => {
+    if (typeof options === 'function') {
+      callback = options;
+      options = {};
+    }
+
+    const requested = String(requestedHostname).toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+    if (requested !== hostname) {
+      callback(new Error('Hostname changed during safe external request'));
+      return;
+    }
+
+    if (options?.all) callback(null, [{ address, family }]);
+    else callback(null, address, family);
+  };
+
+  return {
+    httpAgent: new http.Agent({ lookup }),
+    httpsAgent: new https.Agent({ lookup }),
+  };
+};
+
+const getSafeExternalUrl = async (rawUrl, options = {}) => {
+  let currentUrl = rawUrl;
+  const redirectStatuses = [301, 302, 303, 307, 308];
+
+  for (let redirectCount = 0; redirectCount <= 3; redirectCount++) {
+    const { httpAgent, httpsAgent } = await createSafeExternalAgents(currentUrl);
+    let response;
+    try {
+      response = await axios({
+        ...options,
+        method: 'GET',
+        url: currentUrl,
+        httpAgent,
+        httpsAgent,
+        proxy: false,
+        maxRedirects: 0,
+        validateStatus: (status) => (status >= 200 && status < 300) || redirectStatuses.includes(status),
+      });
+    } finally {
+      httpAgent.destroy();
+      httpsAgent.destroy();
+    }
+
+    if (!redirectStatuses.includes(response.status)) return response;
+    if (redirectCount === 3) throw new Error('Too many redirects while downloading external resource');
+
+    const location = response.headers.location;
+    if (!location) throw new Error('Redirect missing Location header');
+    currentUrl = new URL(location, currentUrl).toString();
+  }
+
+  throw new Error('Too many redirects while downloading external resource');
 };
 
 /**
@@ -421,45 +490,59 @@ const validateSafeExternalUrl = async (rawUrl) => {
  * Used for Cover Art Archive and fanart.tv images.
  */
 const downloadExternalImage = async (url, destPath) => {
-  await validateSafeExternalUrl(url);
-
   const dir = path.dirname(destPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 
   let currentUrl = url;
   let redirectsRemaining = 3;
   let response = null;
+  let activeAgents = null;
 
   while (redirectsRemaining >= 0) {
-    await validateSafeExternalUrl(currentUrl);
-
-    response = await axios({
-      method: 'GET',
-      url: currentUrl,
-      responseType: 'stream',
-      timeout: 20000,
-      maxRedirects: 0,
-      validateStatus: (status) => (status >= 200 && status < 300) || [301, 302, 303, 307, 308].includes(status),
-    });
+    const agents = await createSafeExternalAgents(currentUrl);
+    try {
+      response = await axios({
+        method: 'GET',
+        url: currentUrl,
+        responseType: 'stream',
+        timeout: 20000,
+        ...agents,
+        proxy: false,
+        maxRedirects: 0,
+        validateStatus: (status) => (status >= 200 && status < 300) || [301, 302, 303, 307, 308].includes(status),
+      });
+    } catch (err) {
+      agents.httpAgent.destroy();
+      agents.httpsAgent.destroy();
+      throw err;
+    }
 
     if ([301, 302, 303, 307, 308].includes(response.status)) {
-      redirectsRemaining--;
       const location = response.headers.location;
-      if (!location) throw new Error('Redirect missing Location header');
-      currentUrl = new URL(location, currentUrl).toString();
       try { response.data.destroy(); } catch { /* ignore */ }
+      agents.httpAgent.destroy();
+      agents.httpsAgent.destroy();
+      if (!location) throw new Error('Redirect missing Location header');
+      if (redirectsRemaining === 0) throw new Error('Too many redirects while downloading image');
+      redirectsRemaining--;
+      currentUrl = new URL(location, currentUrl).toString();
       continue;
     }
+    activeAgents = agents;
     break;
   }
 
   if (!response || response.status < 200 || response.status >= 300) {
+    activeAgents?.httpAgent.destroy();
+    activeAgents?.httpsAgent.destroy();
     throw new Error(`Failed to download image: HTTP ${response?.status || 'unknown'}`);
   }
 
   const contentLength = parseInt(response.headers['content-length'], 10);
   if (!Number.isNaN(contentLength) && contentLength > MAX_IMAGE_BYTES) {
     response.data.destroy();
+    activeAgents?.httpAgent.destroy();
+    activeAgents?.httpsAgent.destroy();
     throw new Error(`Image exceeds size limit (${contentLength} bytes)`);
   }
 
@@ -476,6 +559,9 @@ const downloadExternalImage = async (url, destPath) => {
   } catch (err) {
     try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
     throw err;
+  } finally {
+    activeAgents?.httpAgent.destroy();
+    activeAgents?.httpsAgent.destroy();
   }
 };
 
@@ -574,5 +660,5 @@ module.exports = {
   ensureBackdrop, deleteBackdrop, backdropPath,
   albumCoverPath, artistImagePath, ensureAlbumCover, ensureArtistImage, deleteAlbumCover,
   findAlbumFolderCover, extractEmbeddedCover, saveCoverToAlbumFolder, copyImageToCache,
-  downloadExternalImage, validateSafeExternalUrl,
+  downloadExternalImage, validateSafeExternalUrl, getSafeExternalUrl,
 };
