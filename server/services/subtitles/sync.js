@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { safeLogValue } = require('../../utils/safeLog');
 const db = require('../../config/database');
 const { scanSubtitleLangs } = require('../scanner/fileScanner');
 const { runWithConcurrency } = require('../../utils/concurrency');
@@ -43,7 +44,7 @@ const syncMovieSubtitles = async (movieId, filePath = null) => {
     invalidateStats();
     return normalized;
   } catch (err) {
-    console.warn(`[SubtitleSync] Failed to sync movie subtitles for ${movieId}:`, err.message);
+    console.warn('%s', safeLogValue(`[SubtitleSync] Failed to sync movie subtitles for ${movieId}: ${err.message}`));
     return [];
   }
 };

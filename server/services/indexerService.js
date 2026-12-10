@@ -53,7 +53,7 @@ const getCircuitStatus = () => ({
 const cleanTitle = (title) =>
   (title || '')
     .replace(/&/g, ' and ')
-    .replace(/['']/g, '')
+    .replace(/'/g, '')
     .replace(/[^a-zA-Z0-9 ]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -113,7 +113,7 @@ const extractReleaseYear = (title) => {
 // title carries an SxxExx or xxXxx episode marker.
 const isEpisodeRelease = (title) => {
   const t = (title || '').toLowerCase();
-  return /\bs\d{1,2}[._ -]?e\d{1,2}\b/.test(t) || /\b\d{1,2}x\d{1,2}\b/.test(t) || /\be[pp]?\d{1,3}\b/.test(t) && /s\d{1,2}/.test(t);
+  return /\bs\d{1,2}[._ -]?e\d{1,2}\b/.test(t) || /\b\d{1,2}x\d{1,2}\b/.test(t) || /\bep?\d{1,3}\b/.test(t) && /s\d{1,2}/.test(t);
 };
 
 // Dangerous file extensions and fake/spam honeypot terms (.exe, .zipx, fake MeGusta zipx bot releases, etc.)
@@ -476,7 +476,7 @@ const searchMovie = async (title, year, profile = null, currentQuality = null, i
   }
 
   const cleanedTitle = cleanTitle(title);
-  const rawNoAndTitle = (title || '').replace(/['']/g, '').replace(/[^a-zA-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const rawNoAndTitle = (title || '').replace(/'/g, '').replace(/[^a-zA-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
   let allResults;
 

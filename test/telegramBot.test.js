@@ -63,15 +63,11 @@ test('Telegram Bot Service Lifecycle & Routing', async (t) => {
     assert.strictEqual(validate('123:ABC', '12345'), true);
   });
 
-  await t.test('Telegram test resolves masked token from settings store', () => {
+  await t.test('Telegram token is persisted in the settings store', () => {
     setSetting('telegramBotToken', 'real_telegram_token_999');
     invalidateSettingsCache();
 
-    const _isMasked = (val) => val && (/^\*+$/.test(val) || val.startsWith('***'));
-    let token = '********';
-    if (!token || _isMasked(token)) {
-      token = db.prepare("SELECT value FROM settings WHERE key = 'telegramBotToken'").get()?.value;
-    }
+    const token = db.prepare("SELECT value FROM settings WHERE key = 'telegramBotToken'").get()?.value;
 
     assert.strictEqual(token, 'real_telegram_token_999');
   });

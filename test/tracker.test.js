@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const db = require('../server/config/database');
-const { getAiredCutoffSql, getAirDateShiftSql, invalidateTimezoneCache } = require('../server/utils/airDate');
+const { getAirDateShiftSql, invalidateTimezoneCache } = require('../server/utils/airDate');
 const { setSetting } = require('../server/utils/settings');
 
 test('Tracker & Continue Watching System', async (t) => {
@@ -400,7 +400,7 @@ test('Tracker & Continue Watching System', async (t) => {
     db.prepare("INSERT INTO play_history (user, title, type, created_at) VALUES ('random_roommate', 'Family Show - S01E01', 'episode', '2026-09-25 10:00:00')").run();
 
     try {
-      const result = watcherService.cleanUntrackedWatchHistory();
+      watcherService.cleanUntrackedWatchHistory();
 
       // Episode must remain watched because it belongs to the admin
       const ep = db.prepare('SELECT watched, watched_at FROM episodes WHERE id = 99894').get();

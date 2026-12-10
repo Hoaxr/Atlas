@@ -1030,11 +1030,11 @@ router.get('/this-week', async (req, res) => {
     res.json({
       success: true,
       weekRange: { from: fromStr, to: toStr },
-      movies: movies.map(m => ({ ...m, ...getDayLabel(m.release_date, 'movie') })),
+      movies: movies.map(m => ({ ...m, ...getDayLabel(m.release_date) })),
       episodes: episodes
         .map(ep => ({ ...ep, air_date: localizeAirDate(ep.air_date, ep.network, ep.origin_country) }))
         .filter(ep => ep.air_date >= fromStr && ep.air_date <= toStr)
-        .map(ep => ({ ...ep, ...getDayLabel(ep.air_date, 'episode') }))
+        .map(ep => ({ ...ep, ...getDayLabel(ep.air_date) }))
     });
   } catch (error) {
     console.error('[Tracker] /this-week error:', error);

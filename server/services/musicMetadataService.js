@@ -8,6 +8,7 @@
 
 const axios = require('axios');
 const { getSetting } = require('../utils/settings');
+const { safeLogValue } = require('../utils/safeLog');
 
 const MB_BASE = 'https://musicbrainz.org/ws/2';
 const CAA_BASE = 'https://coverartarchive.org';
@@ -54,7 +55,7 @@ const throttledGet = async (url, params = {}, maxRetries = 3) => {
       const status = err.response?.status;
       if ((status === 503 || status === 429) && attempt < maxRetries) {
         const backoffMs = attempt * 1500;
-        console.warn(`[MusicMetadata] MusicBrainz ${status} on ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxRetries})...`);
+        console.warn('%s', safeLogValue(`[MusicMetadata] MusicBrainz ${status} on ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxRetries})...`));
         await new Promise(r => setTimeout(r, backoffMs));
         continue;
       }

@@ -19,8 +19,6 @@ test('Core Automation & Media Post-Processing Lifecycle E2E Suite', async (t) =>
 
   const origMovieRoot = db.prepare("SELECT value FROM settings WHERE key = 'movies_path'").get()?.value;
   const origTvRoot = db.prepare("SELECT value FROM settings WHERE key = 'tv_path'").get()?.value;
-  const origDownloadClient = db.prepare("SELECT * FROM download_clients WHERE name = 'E2E_MockClient'").get();
-
   t.after(() => {
     // Cleanup temporary files and restore settings
     try {

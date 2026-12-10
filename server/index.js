@@ -702,11 +702,8 @@ app.get('/api/images/:type/:tmdbId/poster', async (req, res) => {
     const cachedPath = await imageService.ensurePoster(type, tmdbId, tmdbPath);
 
     if (!cachedPath || !fs.existsSync(cachedPath)) {
-      if (tmdbPath) {
-        // Redirect directly to TMDB CDN if local download/disk write is slow or failed
-        return res.redirect(302, `https://image.tmdb.org/t/p/w500${tmdbPath}`);
-      }
-      return res.status(404).json({ error: 'No poster available' });
+      // Redirect directly to TMDB CDN if local download/disk write is slow or failed
+      return res.redirect(302, `https://image.tmdb.org/t/p/w500${tmdbPath}`);
     }
 
     return res.sendFile(cachedPath, { headers: { 'Cache-Control': 'public, max-age=604800, immutable' } });
@@ -767,14 +764,7 @@ app.get('/api/images/:type/:tmdbId/backdrop', async (req, res) => {
     const cachedPath = await imageService.ensureBackdrop(type, tmdbId, tmdbPath);
 
     if (!cachedPath || !fs.existsSync(cachedPath)) {
-      if (tmdbPath) {
-        return res.redirect(302, `https://image.tmdb.org/t/p/w780${tmdbPath}`);
-      }
-      const posterDest = imageService.posterPath(type, tmdbId);
-      if (fs.existsSync(posterDest)) {
-        return res.sendFile(posterDest, { headers: { 'Cache-Control': 'public, max-age=604800, immutable' } });
-      }
-      return res.status(404).json({ error: 'No backdrop available' });
+      return res.redirect(302, `https://image.tmdb.org/t/p/w780${tmdbPath}`);
     }
 
     return res.sendFile(cachedPath, { headers: { 'Cache-Control': 'public, max-age=604800, immutable' } });

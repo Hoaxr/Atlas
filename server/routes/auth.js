@@ -77,7 +77,7 @@ router.post('/login', loginLimiter, async (req, res) => {
 
   if (!user || !passwordMatches) {
     const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || 'unknown';
-    eventBus.warn('Failed login attempt', { username: username || 'unknown', ip: clientIp, reason: 'Invalid credentials' });
+    eventBus.warn('Failed login attempt', { username, ip: clientIp, reason: 'Invalid credentials' });
     return res.status(401).json({ status: 'error', message: 'Invalid credentials' });
   }
 

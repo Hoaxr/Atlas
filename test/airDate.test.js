@@ -7,7 +7,6 @@ const {
   localizeAirDate,
   getUserTimezone,
   invalidateTimezoneCache,
-  getAiredCutoffSql,
   getAirDateShiftDays,
   isSameDayRelease,
   getAirDateShiftSql

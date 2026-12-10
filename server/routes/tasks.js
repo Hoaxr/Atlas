@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { safeLogValue } = require('../utils/safeLog');
 const taskRegistry = require('../services/taskRegistry');
 
 const db = require('../config/database');
@@ -29,7 +30,7 @@ router.post('/:id/run', async (req, res) => {
     }
     // We run it asynchronously and immediately respond
     Promise.resolve(taskRegistry.executeTask(taskId)).catch(err => {
-      console.error(`[Tasks] Unhandled error during manual task run (${taskId}):`, err.message);
+      console.error('%s', safeLogValue(`[Tasks] Unhandled error during manual task run (${taskId}): ${err.message}`));
     });
     res.json({ status: 'success', message: 'Task triggered' });
   } catch (err) {

@@ -479,7 +479,7 @@ export default function Layout() {
     if (scrollHeight > clientHeight + 5) {
       const heightPercent = Math.max(15, Math.min(80, (clientHeight / scrollHeight) * 100));
       const maxScroll = scrollHeight - clientHeight;
-      const topPercent = maxScroll > 0 ? (scrollTop / maxScroll) * (100 - heightPercent) : 0;
+      const topPercent = (scrollTop / maxScroll) * (100 - heightPercent);
       setScrollState({
         canScroll: true,
         thumbTop: topPercent,

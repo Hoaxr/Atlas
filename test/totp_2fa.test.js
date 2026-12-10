@@ -4,7 +4,6 @@ const assert = require('node:assert/strict');
 process.env.NODE_ENV = 'test';
 
 const bcrypt = require('../server/node_modules/bcrypt');
-const jwt = require('../server/node_modules/jsonwebtoken');
 const db = require('../server/config/database');
 const totp = require('../server/utils/totp');
 

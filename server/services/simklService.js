@@ -1,6 +1,7 @@
 const axios = require('axios');
 const db = require('../config/database');
 const eventBus = require('./eventBus');
+const { safeLogValue } = require('../utils/safeLog');
 
 const getSimklClientId = () => {
   const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('simklClientId');
@@ -408,9 +409,9 @@ const pushToSimklOnWatched = async (tmdbId, type, watched, seasonNumber, episode
       }
     }
     const detail = type === 'show' && seasonNumber !== undefined ? `S${seasonNumber}E${episodeNumber}` : type;
-    console.log(`[SimklSync] ${watched ? 'Pushed watched' : 'Removed watched'} for ${detail} (TMDB ${tmdbId}) to Simkl`);
+    console.log('%s', safeLogValue(`[SimklSync] ${watched ? 'Pushed watched' : 'Removed watched'} for ${detail} (TMDB ${tmdbId}) to Simkl`));
   } catch (error) {
-    console.error(`[SimklSync] Failed to ${watched ? 'push watched' : 'remove watched'} to Simkl:`, error.message);
+    console.error('%s', safeLogValue(`[SimklSync] Failed to ${watched ? 'push watched' : 'remove watched'} to Simkl: ${error.message}`));
   }
 };
 

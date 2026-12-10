@@ -14,6 +14,7 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const { safeLogValue } = require('../../utils/safeLog');
 const { execFile } = require('child_process');
 const util = require('util');
 const cron = require('node-cron');
@@ -47,7 +48,7 @@ const probeMediaDuration = async (filePath) => {
       return { durationSec: sec, durationMs: Math.round(sec * 1000) };
     }
   } catch (err) {
-    console.warn(`[SubtitleSyncService] Failed to probe duration for ${filePath}:`, err.message);
+    console.warn('%s', safeLogValue(`[SubtitleSyncService] Failed to probe duration for ${filePath}: ${err.message}`));
   }
   return null;
 };

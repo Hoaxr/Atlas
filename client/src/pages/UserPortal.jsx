@@ -484,7 +484,7 @@ export default function UserPortal() {
                       </button>
                     )}
 
-                    {(!user || user.origin === 'atlas') && (
+                    {user?.origin === 'atlas' && (
                       <button
                         type="button"
                         role="menuitem"

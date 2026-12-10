@@ -7,6 +7,7 @@ const express = require('express');
 const router = express.Router();
 const path = require('path');
 const fs = require('fs');
+const { safeLogValue } = require('../../utils/safeLog');
 const db = require('../../config/database');
 const { isPathContainedInLibrary, isAudioFile } = require('../../utils/fileUtils');
 const musicLibraryService = require('../../services/musicLibraryService');
@@ -751,7 +752,7 @@ router.get('/albums/:id/search', async (req, res, _next) => {
     const results = await indexerService.searchMusic(album.artist_name, album.title, profile, true, query);
     res.json({ status: 'success', data: results });
   } catch (err) {
-    console.error(`[MusicSearch] Manual search failed for album ${req.params.id}:`, err.message);
+    console.error('%s', safeLogValue(`[MusicSearch] Manual search failed for album ${req.params.id}: ${err.message}`));
     res.status(502).json({
       status: 'error',
       message: err.message || 'Indexer search failed. Please check your indexer configuration.'
@@ -789,7 +790,7 @@ router.post('/albums/:id/grab', async (req, res) => {
     db.prepare("UPDATE music_albums SET status = 'downloading' WHERE id = ?").run(albumId);
     res.json({ status: 'success', message: `Queued: ${title || 'Album release'}` });
   } catch (err) {
-    console.error(`[MusicGrab] Failed to grab release for album ${req.params.id}:`, err.message);
+    console.error('%s', safeLogValue(`[MusicGrab] Failed to grab release for album ${req.params.id}: ${err.message}`));
     res.status(400).json({ status: 'error', message: err.message || 'Failed to send torrent to download client' });
   }
 });

@@ -5,6 +5,7 @@
  */
 
 const axios = require('axios');
+const { safeLogValue } = require('../utils/safeLog');
 
 const OL_BASE = 'https://openlibrary.org';
 const OL_COVERS = 'https://covers.openlibrary.org';
@@ -198,7 +199,7 @@ const getAuthor = async (olid) => {
     setCached(cacheKey, author);
     return author;
   } catch (err) {
-    console.error(`[BookMetadata] getAuthor(${clean}) failed:`, err.message);
+    console.error('%s', safeLogValue(`[BookMetadata] getAuthor(${clean}) failed: ${err.message}`));
     return null;
   }
 };
@@ -237,7 +238,7 @@ const getAuthorWorks = async (olid, limit = 50) => {
     setCached(cacheKey, works);
     return works;
   } catch (err) {
-    console.error(`[BookMetadata] getAuthorWorks(${clean}) failed:`, err.message);
+    console.error('%s', safeLogValue(`[BookMetadata] getAuthorWorks(${clean}) failed: ${err.message}`));
     return [];
   }
 };
@@ -277,7 +278,7 @@ const getWork = async (olid) => {
     setCached(cacheKey, work);
     return work;
   } catch (err) {
-    console.error(`[BookMetadata] getWork(${clean}) failed:`, err.message);
+    console.error('%s', safeLogValue(`[BookMetadata] getWork(${clean}) failed: ${err.message}`));
     return null;
   }
 };

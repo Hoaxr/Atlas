@@ -136,7 +136,10 @@ const normalizeLanguageCode = (code) => {
   return null;
 };
 
+const MAX_SUBTITLE_FILENAME_LENGTH = 1024;
+
 const splitSubtitleFilenameTokens = (filename) => {
+  const boundedFilename = filename.slice(-MAX_SUBTITLE_FILENAME_LENGTH);
   const tokens = [];
   let token = '';
 
@@ -145,17 +148,17 @@ const splitSubtitleFilenameTokens = (filename) => {
     token = '';
   };
 
-  for (let i = 0; i < filename.length; i++) {
-    const character = filename[i];
+  for (let i = 0; i < boundedFilename.length; i++) {
+    const character = boundedFilename[i];
     if (character === '.' || character === '_' || /\s/.test(character)) {
       pushToken();
       if (/\s/.test(character)) {
-        while (i + 1 < filename.length && /\s/.test(filename[i + 1])) i++;
-        if (filename[i + 1] === '-') {
-        const afterHyphen = i + 2;
-          if (afterHyphen < filename.length && /\s/.test(filename[afterHyphen])) {
+        while (i + 1 < boundedFilename.length && /\s/.test(boundedFilename[i + 1])) i++;
+        if (boundedFilename[i + 1] === '-') {
+          const afterHyphen = i + 2;
+          if (afterHyphen < boundedFilename.length && /\s/.test(boundedFilename[afterHyphen])) {
             i = afterHyphen;
-            while (i + 1 < filename.length && /\s/.test(filename[i + 1])) i++;
+            while (i + 1 < boundedFilename.length && /\s/.test(boundedFilename[i + 1])) i++;
           }
         }
       }
@@ -190,7 +193,7 @@ const parseSubtitleMetadata = (filename) => {
     return { langCode: 'und', langName: 'Undetermined', isForced: false, isSdh: false, isHearingImpaired: false, source: null };
   }
 
-  const base = String(filename).replace(/\.[^.]+$/, '');
+  const base = String(filename).slice(-MAX_SUBTITLE_FILENAME_LENGTH).replace(/\.[^.]+$/, '');
   const tokens = splitSubtitleFilenameTokens(base.toLowerCase());
 
   let isForced = false;
@@ -219,7 +222,7 @@ const parseSubtitleMetadata = (filename) => {
     }
     if (t === 'hi') {
       const prevIsLang = i > 0 && Boolean(normalizeLanguageCode(tokens[i - 1]));
-      if (langCode || isForced || isSdh || prevIsLang) {
+      if (isForced || isSdh || prevIsLang) {
         isHearingImpaired = true;
         continue;
       }
@@ -232,7 +235,7 @@ const parseSubtitleMetadata = (filename) => {
     }
 
     const norm = normalizeLanguageCode(t);
-    if (norm && !langCode) {
+    if (norm) {
       langCode = norm;
       break;
     }

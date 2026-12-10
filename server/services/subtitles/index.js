@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { safeLogValue } = require('../../utils/safeLog');
 const cron = require('node-cron');
 const db = require('../../config/database');
 const taskRegistry = require('../taskRegistry');
@@ -468,11 +469,11 @@ const downloadSubtitlesForMovies = async () => {
         try {
           await downloadSubtitlesForMovie(movie, langCode);
         } catch (e) {
-          console.log(`[SubtitleService] ${movie.title} (${langCode}): ${e.message}`);
+          console.log('%s', safeLogValue(`[SubtitleService] ${movie.title} (${langCode}): ${e.message}`));
         }
       }
     } catch (err) {
-      console.error(`[SubtitleService] Failed for ${movie.title}:`, err.message);
+      console.error('%s', safeLogValue(`[SubtitleService] Failed for ${movie.title}: ${err.message}`));
     }
   };
 
@@ -505,11 +506,11 @@ const downloadSubtitlesForEpisodes = async () => {
         try {
           await downloadSubtitlesForEpisode(ep, show, langCode);
         } catch (e) {
-          console.log(`[SubtitleService] ${label} (${langCode}): ${e.message}`);
+          console.log('%s', safeLogValue(`[SubtitleService] ${label} (${langCode}): ${e.message}`));
         }
       }
     } catch (err) {
-      console.error(`[SubtitleService] Failed for episode ${ep.show_title}:`, err.message);
+      console.error('%s', safeLogValue(`[SubtitleService] Failed for episode ${ep.show_title}: ${err.message}`));
     }
   };
 

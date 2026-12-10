@@ -3,6 +3,7 @@ const fs = require('fs');
 const axios = require('axios');
 const eventBus = require('./eventBus');
 const { getSetting } = require('../utils/settings');
+const { safeLogValue } = require('../utils/safeLog');
 
 const stripEpisodeSuffix = (title) => {
   const source = String(title ?? '');
@@ -65,7 +66,7 @@ class NotificationService {
     // 1. Grab
     const notifyOnGrab = getSetting('notifyOnGrab') === 'true';
     if (grabEvents.includes(event.message) && notifyOnGrab) {
-      console.log('[NotificationService] Grab notification triggered:', event.metadata?.title);
+      console.log('%s', safeLogValue(`[NotificationService] Grab notification triggered: ${event.metadata?.title}`));
       await this.sendNotification('Media Grabbed', `Sent to download client`, event.metadata);
       return;
     }
@@ -77,10 +78,10 @@ class NotificationService {
       const notifyOnDownload = getSetting('notifyOnDownload') === 'true';
 
       if (isUpgrade && notifyOnUpgrade) {
-        console.log('[NotificationService] Upgrade notification triggered:', event.metadata?.title);
+        console.log('%s', safeLogValue(`[NotificationService] Upgrade notification triggered: ${event.metadata?.title}`));
         await this.sendNotification('Media Upgraded', `Upgraded to higher quality release`, event.metadata);
       } else if (!isUpgrade && notifyOnDownload) {
-        console.log('[NotificationService] Download notification triggered:', event.metadata?.title);
+        console.log('%s', safeLogValue(`[NotificationService] Download notification triggered: ${event.metadata?.title}`));
         await this.sendNotification('Download Complete', `Has been imported`, event.metadata);
       }
 

@@ -1,5 +1,6 @@
 const axios = require('axios');
 const { getSetting } = require('../utils/settings');
+const { safeLogValue } = require('../utils/safeLog');
 
 // Cached via utils/settings (30s TTL) instead of hitting the settings table per call
 const getTmdbApiKey = () => getSetting('tmdbApiKey');
@@ -350,7 +351,7 @@ const getMovieReleaseDates = async (tmdbId) => {
     if (physicalDate) return physicalDate;
     return null;
   } catch (err) {
-    console.error(`[TMDB] Failed to fetch release dates for movie ${tmdbId}:`, err.message);
+    console.error('%s', safeLogValue(`[TMDB] Failed to fetch release dates for movie ${tmdbId}: ${err.message}`));
     return null;
   }
 };
@@ -495,7 +496,7 @@ const getPersonById = async (personId) => {
     });
     return response.data;
   } catch (err) {
-    console.error(`[TMDB] Failed to fetch person ${personId}:`, err.message);
+    console.error('%s', safeLogValue(`[TMDB] Failed to fetch person ${personId}: ${err.message}`));
     return null;
   }
 };

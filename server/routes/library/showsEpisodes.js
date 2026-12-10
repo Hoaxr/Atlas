@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const fs = require('fs');
+const { safeLogValue } = require('../../utils/safeLog');
 const { deleteFolderRecursive } = require('../../utils/fileUtils');
 const fsp = require('fs/promises');
 const path = require('path');
@@ -271,31 +272,31 @@ const refreshShowData = async (id) => {
         subFiles = items.filter(f => subExtensions.includes(path.extname(f).toLowerCase()));
       } catch { /* skip */ }
 
-        const updateSubs = db.transaction((episodeList) => {
-          const stmt = db.prepare('UPDATE episodes SET subtitles = ? WHERE id = ?');
-          for (const ep of episodeList) {
-            const baseName = path.basename(ep.file_path, path.extname(ep.file_path));
-            const s = ep.season_number;
-            const e = ep.episode_number;
-            const matchStr1 = `s${String(s).padStart(2, '0')}e${String(e).padStart(2, '0')}`;
-            const matchStr2 = `${s}x${String(e).padStart(2, '0')}`;
+      const updateSubs = db.transaction((episodeList) => {
+        const stmt = db.prepare('UPDATE episodes SET subtitles = ? WHERE id = ?');
+        for (const ep of episodeList) {
+          const baseName = path.basename(ep.file_path, path.extname(ep.file_path));
+          const s = ep.season_number;
+          const e = ep.episode_number;
+          const matchStr1 = `s${String(s).padStart(2, '0')}e${String(e).padStart(2, '0')}`;
+          const matchStr2 = `${s}x${String(e).padStart(2, '0')}`;
 
-            const matchingSubs = subFiles.filter(f =>
-              f.startsWith(baseName) || f.toLowerCase().includes(matchStr1) || f.toLowerCase().includes(matchStr2)
-            );
+          const matchingSubs = subFiles.filter(f =>
+            f.startsWith(baseName) || f.toLowerCase().includes(matchStr1) || f.toLowerCase().includes(matchStr2)
+          );
 
-            const langs = [...new Set(
-              matchingSubs.map(f => {
-                const name = path.basename(f, path.extname(f));
-                const m = name.match(/[._-]([a-z]{2,3})(?:\.[a-z0-9]+)?$/i);
-                return m ? m[1].toLowerCase() : null;
-              }).filter(Boolean)
-            )];
+          const langs = [...new Set(
+            matchingSubs.map(f => {
+              const name = path.basename(f, path.extname(f));
+              const m = name.match(/[._-]([a-z]{2,3})(?:\.[a-z0-9]+)?$/i);
+              return m ? m[1].toLowerCase() : null;
+            }).filter(Boolean)
+          )];
 
-            stmt.run(JSON.stringify(langs), ep.id);
-          }
-        });
-        updateSubs(episodes);
+          stmt.run(JSON.stringify(langs), ep.id);
+        }
+      });
+      updateSubs(episodes);
     }
   }
 
@@ -459,7 +460,7 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
 
     const parsedPath = path.parse(episode.file_path);
     const cleanBaseName = parsedPath.name.replace(/\.+$/, '');
-    const safeLangCode = (String(langCode || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')) || 'en';
+    const safeLangCode = (String(langCode).trim().toLowerCase().replace(/[^a-z0-9]/g, '')) || 'en';
     const enSubPath = path.join(parsedPath.dir, `${cleanBaseName}.en.srt`);
     const targetSubPath = path.join(parsedPath.dir, `${cleanBaseName}.${safeLangCode}.srt`);
 
@@ -472,7 +473,7 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
     }
 
     const enSrtContent = await fsp.readFile(enSubPath, 'utf8');
-    console.log(`[translate-subs] Translating episode ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`);
+    console.log('%s', safeLogValue(`[translate-subs] Translating episode ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`));
     const translatedText = await translateSrt(enSrtContent, targetLang);
     if (!await writeFileIfAbsent(targetSubPath, translatedText)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
@@ -484,7 +485,7 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
 
     res.json({ status: 'success', message: `Translated to ${targetLang}`, data: { file: `${parsedPath.name}.${langCode}.srt` } });
   } catch (err) {
-    console.error(`[translate-subs] Episode ${req.params.id} failed:`, err?.message, err?.cause?.message || '');
+    console.error('%s', safeLogValue(`[translate-subs] Episode ${req.params.id} failed: ${err?.message} ${err?.cause?.message || ''}`));
     res.status(500).json({ status: 'error', message: err?.message || 'Translation failed' });
   }
 });
@@ -597,7 +598,7 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
       return res.status(404).json({ status: 'error', message: subErr.message || `No subtitle found for "${langCode}"` });
     }
   } catch (err) {
-    console.error(`[download-subs] Episode ${req.params.id} error:`, err?.message);
+    console.error('%s', safeLogValue(`[download-subs] Episode ${req.params.id} error: ${err?.message}`));
     res.status(500).json({ status: 'error', message: err?.message || 'Download failed' });
   }
 });
@@ -1317,7 +1318,8 @@ router.post('/shows/:id/seasons/:season/watched', async (req, res, next) => {
         })();
       } else {
         const delResult = db.prepare('DELETE FROM watch_history WHERE tmdb_id = ? AND type = ? AND season_number = ?').run(show.tmdb_id, 'episode', req.params.season);
-        console.log('[Episodes] season watch_history DELETE: removed %d row(s) for tmdb=%s S%s', delResult.changes, show.tmdb_id, req.params.season);
+        console.log('[Episodes] season watch_history DELETE: removed %d row(s) for tmdb=%s S%s',
+          delResult.changes, safeLogValue(show.tmdb_id), safeLogValue(req.params.season));
       }
       for (const ep of episodes) {
         simklService.pushToSimklOnWatched(show.tmdb_id, 'show', isWatched, Number(req.params.season), ep.episode_number).catch(e => console.error('[SimklSync] Direct push error:', e.message));

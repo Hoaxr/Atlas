@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeLanguageCode, parseSubtitleMetadata, ISO_639_2_TO_1, LANGUAGE_NAMES } = require('../server/utils/languages');
+const { normalizeLanguageCode, parseSubtitleMetadata, LANGUAGE_NAMES } = require('../server/utils/languages');
 
 test('Language Normalization & ISO 639 Mapping', async (t) => {
   await t.test('normalizes 3-letter codes to standard 2-letter ISO 639-1', () => {

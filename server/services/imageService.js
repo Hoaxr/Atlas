@@ -12,6 +12,7 @@
 const fs   = require('fs');
 const path = require('path');
 const net  = require('net');
+const { safeLogValue } = require('../utils/safeLog');
 const ipaddr = require('ipaddr.js');
 const dns  = require('dns').promises;
 const http = require('http');
@@ -607,7 +608,7 @@ const ensureAlbumCover = async (mbid, coverUrl) => {
       await downloadExternalImage(coverUrl, dest);
       return dest;
     } catch (err) {
-      console.error(`[ImageService] Failed to cache album cover for ${mbid}:`, err.message);
+      console.error('%s', safeLogValue(`[ImageService] Failed to cache album cover for ${mbid}: ${err.message}`));
       return null;
     } finally {
       _musicInFlight.delete(key);

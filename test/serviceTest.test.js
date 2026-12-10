@@ -16,18 +16,11 @@ test('External Service & AI Provider Connectivity Test Route Logic', async (t) =
     invalidateSettingsCache();
   });
 
-  await t.test('Masked key resolution retrieves stored DB key', () => {
+  await t.test('API key is persisted in the settings store', () => {
     setSetting(testKeyName, 'AIzaSyTestStoredSecretKey123');
     invalidateSettingsCache();
 
-    const _isMasked = (val) => val && (/^\*+$/.test(val) || val.startsWith('***'));
-    const inputKey = '********';
-    let resolvedKey = inputKey;
-
-    if (!resolvedKey || _isMasked(resolvedKey)) {
-      const keyMap = { gemini: 'geminiApiKey' };
-      resolvedKey = db.prepare('SELECT value FROM settings WHERE key = ?').get(keyMap.gemini)?.value || '';
-    }
+    const resolvedKey = db.prepare('SELECT value FROM settings WHERE key = ?').get(testKeyName)?.value || '';
 
     assert.strictEqual(resolvedKey, 'AIzaSyTestStoredSecretKey123');
   });
@@ -65,21 +58,13 @@ test('External Service & AI Provider Connectivity Test Route Logic', async (t) =
     assert.strictEqual(validate('appToken123', 'userKey123'), true);
   });
 
-  await t.test('Pushover test resolves masked tokens from settings store', () => {
+  await t.test('Pushover tokens are persisted in the settings store', () => {
     setSetting('pushoverAppToken', 'real_pushover_app_token_123');
     setSetting('pushoverUserKey', 'real_pushover_user_key_456');
     invalidateSettingsCache();
 
-    const _isMasked = (val) => val && (/^\*+$/.test(val) || val.startsWith('***'));
-    let appToken = '********';
-    let userKey = '********';
-
-    if (!appToken || _isMasked(appToken)) {
-      appToken = db.prepare("SELECT value FROM settings WHERE key = 'pushoverAppToken'").get()?.value;
-    }
-    if (!userKey || _isMasked(userKey)) {
-      userKey = db.prepare("SELECT value FROM settings WHERE key = 'pushoverUserKey'").get()?.value;
-    }
+    const appToken = db.prepare("SELECT value FROM settings WHERE key = 'pushoverAppToken'").get()?.value;
+    const userKey = db.prepare("SELECT value FROM settings WHERE key = 'pushoverUserKey'").get()?.value;
 
     assert.strictEqual(appToken, 'real_pushover_app_token_123');
     assert.strictEqual(userKey, 'real_pushover_user_key_456');

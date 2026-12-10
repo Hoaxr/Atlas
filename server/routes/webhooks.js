@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const crypto = require('crypto');
+const { safeLogValue } = require('../utils/safeLog');
 const taskRegistry = require('../services/taskRegistry');
 const { getSetting, setSetting } = require('../utils/settings');
 const requireAdmin = require('../middleware/requireAdmin');
@@ -44,7 +45,7 @@ router.post('/download-client', async (req, res, next) => {
     }
 
     const { name } = req.body || {};
-    console.log(`[Webhook] Received download client notification${name ? ` for: ${name}` : ''}`);
+    console.log('%s', safeLogValue(`[Webhook] Received download client notification${name ? ` for: ${name}` : ''}`));
 
     // Fire-and-forget the media_mover task.
     // It is protected from overlapping runs by taskRegistry

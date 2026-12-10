@@ -2,6 +2,7 @@ const axios = require('axios');
 const bcrypt = require('bcrypt');
 const db = require('../config/database');
 const { getSetting } = require('../utils/settings');
+const { safeLogValue } = require('../utils/safeLog');
 
 class UserProvisioningService {
   
@@ -31,9 +32,9 @@ class UserProvisioningService {
           }
         });
         results.jellyfin = 'success';
-        console.log(`[UserProvisioning] Created user ${username} in Jellyfin.`);
+        console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Jellyfin.`));
       } catch (err) {
-        console.error(`[UserProvisioning] Failed to create user in Jellyfin:`, err.response?.data || err.message);
+        console.error('%s %s', '[UserProvisioning] Failed to create user in Jellyfin:', safeLogValue(err.response?.data || err.message));
         results.jellyfin = 'failed';
       }
     }
@@ -47,9 +48,9 @@ class UserProvisioningService {
           headers: { 'X-Emby-Token': embyApiKey }
         });
         results.emby = 'success';
-        console.log(`[UserProvisioning] Created user ${username} in Emby.`);
+        console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Emby.`));
       } catch (err) {
-        console.error(`[UserProvisioning] Failed to create user in Emby:`, err.response?.data || err.message);
+        console.error('%s %s', '[UserProvisioning] Failed to create user in Emby:', safeLogValue(err.response?.data || err.message));
         results.emby = 'failed';
       }
     }
@@ -90,9 +91,9 @@ class UserProvisioningService {
           });
 
           results.plex = 'success';
-          console.log(`[UserProvisioning] Invited ${email} to Plex server.`);
+          console.log('%s', safeLogValue(`[UserProvisioning] Invited ${email} to Plex server.`));
         } catch (err) {
-          console.error(`[UserProvisioning] Failed to invite user to Plex:`, err.response?.data || err.message);
+          console.error('%s %s', '[UserProvisioning] Failed to invite user to Plex:', safeLogValue(err.response?.data || err.message));
           results.plex = 'failed';
         }
       }

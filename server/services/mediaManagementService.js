@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const cron = require('node-cron');
+const { safeLogValue } = require('../utils/safeLog');
 const db = require('../config/database');
 const downloadClientService = require('./downloadClientService');
 const taskRegistry = require('./taskRegistry');
@@ -722,7 +723,6 @@ const runMediaManagement = async () => {
               const success = await importSeasonPack(torrent, { showId: ep.show_id, showTitle: ep.show_title, seasonNumber: ep.season_number });
               if (success) {
                 importedAnything = true;
-                torrentHandled = true;
                 break;
               }
             }
@@ -797,7 +797,6 @@ const runMediaManagement = async () => {
                 const result = await musicImportService.importMusicDownload(contentPath, torrent.name);
                 if (result.imported > 0) {
                   importedAnything = true;
-                  torrentHandled = true;
                   console.log(`[MediaManagement] Music import: ${result.imported} tracks from "${torrent.name}"`);
 
                   // Remove torrent from client if removeCompletedDownloads setting is enabled
@@ -938,14 +937,14 @@ const importMovie = async (torrent, movie) => {
     }
 
     if (fs.existsSync(destFile)) {
-      console.log(`[MediaManagement] File ${destFile} already exists. Overwriting with new import.`);
+      console.log('%s', safeLogValue(`[MediaManagement] File ${destFile} already exists. Overwriting with new import.`));
       await fs.promises.unlink(destFile);
     }
 
     try {
-      console.log(`[MediaManagement] Hardlinking ${videoFile.path} to ${destFile}`);
+      console.log('%s', safeLogValue(`[MediaManagement] Hardlinking ${videoFile.path} to ${destFile}`));
       await fs.promises.link(videoFile.path, destFile);
-      console.log(`[MediaManagement] Hardlink complete for ${movie.title}`);
+      console.log('%s', safeLogValue(`[MediaManagement] Hardlink complete for ${movie.title}`));
     } catch (linkErr) {
       if (linkErr.code === 'EXDEV') {
         console.log(`[MediaManagement] Cross-device link failed. Falling back to atomic copy for ${movie.title}`);
@@ -988,9 +987,9 @@ const importMovie = async (torrent, movie) => {
               await fs.promises.link(srcSubPath, destSubPath).catch(async () => {
                 await fs.promises.copyFile(srcSubPath, destSubPath);
               });
-              console.log(`[MediaManagement] Imported companion subtitle: ${destSubPath}`);
+              console.log('%s', safeLogValue(`[MediaManagement] Imported companion subtitle: ${destSubPath}`));
             } catch (subErr) {
-              console.warn(`[MediaManagement] Could not import companion subtitle ${entry}:`, subErr.message);
+              console.warn('%s', safeLogValue(`[MediaManagement] Could not import companion subtitle ${entry}: ${subErr.message}`));
             }
           }
         }
@@ -1030,11 +1029,11 @@ const importMovie = async (torrent, movie) => {
       const freshMovie = db.prepare('SELECT * FROM movies WHERE id = ?').get(movie.id);
       for (const langCode of uniqueLangs) {
         subtitleService.downloadSubtitlesForMovie(freshMovie, langCode, { force: isRedownload, skipTargetLangs: uniqueLangs }).catch(e =>
-          console.log(`[MediaManagement] Subtitle fetch (${langCode}) for ${movie.title}: ${e.message}`)
+          console.log('%s', safeLogValue(`[MediaManagement] Subtitle fetch (${langCode}) for ${movie.title}: ${e.message}`))
         );
       }
     } catch (subErr) {
-      console.error(`[MediaManagement] Failed to trigger subtitle search for ${movie.title}:`, subErr.message);
+      console.error('%s', safeLogValue(`[MediaManagement] Failed to trigger subtitle search for ${movie.title}: ${subErr.message}`));
     }
 
 
@@ -1206,7 +1205,7 @@ const importEpisode = async (torrent, episode) => {
     const showFolder = formatSeriesFolder(episode.show_title, showRow?.year, config);
     const showTitle = sanitizeTitle(episode.show_title, config);
     const releaseYear = showRow?.year ? String(showRow.year) : '';
-    let fileName = `${showTitle} - S${s}E${e}`;
+    let fileName;
     
     if (config.renameEpisodes) {
       let format = config.standardEpisodeFormat;
@@ -1266,13 +1265,13 @@ const importEpisode = async (torrent, episode) => {
       const fullExistingPath = path.join(destFolder, existing);
       if (fullExistingPath === destFile) continue;
       if (isVideoFile(existing) && epMatchRegex.test(existing)) {
-        console.log(`[MediaManagement] Removing obsolete episode video file: ${fullExistingPath}`);
+        console.log('%s', safeLogValue(`[MediaManagement] Removing obsolete episode video file: ${fullExistingPath}`));
         await fs.promises.unlink(fullExistingPath).catch(() => {});
       }
     }
 
     if (fs.existsSync(destFile)) {
-      console.log(`[MediaManagement] File ${destFile} already exists. Overwriting with new import.`);
+      console.log('%s', safeLogValue(`[MediaManagement] File ${destFile} already exists. Overwriting with new import.`));
       await fs.promises.unlink(destFile);
     }
 
@@ -1283,7 +1282,7 @@ const importEpisode = async (torrent, episode) => {
         for (const existing of remainingFiles) {
           if (isSubtitleFile(existing) && epMatchRegex.test(existing)) {
             const oldSubPath = path.join(destFolder, existing);
-            console.log(`[MediaManagement] Purging obsolete episode subtitle from previous release: ${oldSubPath}`);
+            console.log('%s', safeLogValue(`[MediaManagement] Purging obsolete episode subtitle from previous release: ${oldSubPath}`));
             await fs.promises.unlink(oldSubPath).catch(() => {});
           }
         }
@@ -1291,7 +1290,7 @@ const importEpisode = async (torrent, episode) => {
     }
 
     try {
-      console.log(`[MediaManagement] Hardlinking ${videoFile.path} to ${destFile}`);
+      console.log('%s', safeLogValue(`[MediaManagement] Hardlinking ${videoFile.path} to ${destFile}`));
       await fs.promises.link(videoFile.path, destFile);
       console.log(`[MediaManagement] Hardlink complete for episode.`);
     } catch (linkErr) {
@@ -1336,9 +1335,9 @@ const importEpisode = async (torrent, episode) => {
               await fs.promises.link(srcSubPath, destSubPath).catch(async () => {
                 await fs.promises.copyFile(srcSubPath, destSubPath);
               });
-              console.log(`[MediaManagement] Imported companion subtitle: ${destSubPath}`);
+              console.log('%s', safeLogValue(`[MediaManagement] Imported companion subtitle: ${destSubPath}`));
             } catch (subErr) {
-              console.warn(`[MediaManagement] Could not import companion subtitle ${entry}:`, subErr.message);
+              console.warn('%s', safeLogValue(`[MediaManagement] Could not import companion subtitle ${entry}: ${subErr.message}`));
             }
           }
         }
@@ -1381,11 +1380,11 @@ const importEpisode = async (torrent, episode) => {
       const show = db.prepare('SELECT * FROM shows WHERE id = ?').get(episode.show_id);
       for (const langCode of uniqueLangs) {
         subtitleService.downloadSubtitlesForEpisode(freshEpisode, show, langCode, { force: isRedownload, skipTargetLangs: uniqueLangs }).catch(e =>
-          console.log(`[MediaManagement] Subtitle fetch (${langCode}) for ${episode.show_title} ${formattedSE}: ${e.message}`)
+          console.log('%s', safeLogValue(`[MediaManagement] Subtitle fetch (${langCode}) for ${episode.show_title} ${formattedSE}: ${e.message}`))
         );
       }
     } catch (subErr) {
-      console.error(`[MediaManagement] Failed to trigger subtitle search for ${episode.show_title}:`, subErr.message);
+      console.error('%s', safeLogValue(`[MediaManagement] Failed to trigger subtitle search for ${episode.show_title}: ${subErr.message}`));
     }
 
 

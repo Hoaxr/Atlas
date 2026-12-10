@@ -654,7 +654,7 @@ router.post('/service/test', requireAdmin, async (req, res) => {
       }
     } else if (service === 'simkl') {
       try {
-        const simklId = key || getSetting('simklClientId');
+        const simklId = key;
         const simklToken = getSetting('simklAccessToken');
         if (!simklId) {
           return res.status(400).json({ status: 'error', message: 'Simkl Client ID is required' });

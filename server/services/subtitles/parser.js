@@ -12,14 +12,6 @@ const fsp = require('fs').promises;
 const zlib = require('zlib');
 const AdmZip = (() => { try { return require('adm-zip'); } catch { return null; } })();
 const MAX_SUBTITLE_FILE_BYTES = 5 * 1024 * 1024;
-const TTML_ENTITIES = {
-  '&amp;': '&',
-  '&lt;': '<',
-  '&gt;': '>',
-  '&quot;': '"',
-  '&apos;': "'",
-  '&#39;': "'"
-};
 
 /**
  * Decodes a raw Buffer into a normalized UTF-8 string,
@@ -406,7 +398,14 @@ function parseSubtitles(rawInput, options = {}) {
         : (durMatch ? startMs + parseTtmlTime(durMatch[1], options.fps || 23.976) : startMs + 2000);
       const text = m[2]
         .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/&(amp|lt|gt|quot|apos|#39);/g, entity => TTML_ENTITIES[entity])
+        .replace(/&(amp|lt|gt|quot|apos|#39);/g, entity => ({
+          '&amp;': '&',
+          '&lt;': '<',
+          '&gt;': '>',
+          '&quot;': '"',
+          '&apos;': "'",
+          '&#39;': "'"
+        })[entity])
         .replace(/<[^>]+>/g, '')
         .trim();
       if (!text) continue;

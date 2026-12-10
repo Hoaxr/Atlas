@@ -12,6 +12,7 @@
 const express = require('express');
 const router = express.Router();
 const fs = require('fs');
+const { safeLogValue } = require('../../utils/safeLog');
 const fsp = require('fs').promises;
 const path = require('path');
 const db = require('../../config/database');
@@ -203,7 +204,7 @@ router.post('/translate', async (req, res, _next) => {
       jobs
     });
   } catch (err) {
-    console.error('[SubtitlesAPI] /translate error:', err.message);
+    console.error('%s', safeLogValue(`[SubtitlesAPI] /translate error: ${err.message}`));
     res.status(400).json({ status: 'error', message: err.message });
   }
 });

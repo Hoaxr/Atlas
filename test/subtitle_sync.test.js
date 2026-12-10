@@ -4,8 +4,8 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const { parseSubtitleMetadata, normalizeLanguageCode } = require('../server/utils/languages');
-const { parseSubtitles, serializeSubtitles } = require('../server/services/subtitles/parser');
+const { parseSubtitleMetadata } = require('../server/utils/languages');
+const { parseSubtitles } = require('../server/services/subtitles/parser');
 const {
   compareSubtitlesRobust,
   calculateSubtitleQualityScore,
