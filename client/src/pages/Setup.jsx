@@ -3,21 +3,28 @@ import { useNavigate } from 'react-router-dom';
 import {
   User, Lock, Mail, ArrowRight, ArrowLeft, ShieldCheck, Check,
   FolderOpen, Film, Tv, Music, BookOpen, DownloadCloud, HardDrive,
-  Search, Sparkles, CheckCircle2, Plus, Trash2, Folder, ChevronUp, Loader2, SkipForward
+  Search, Sparkles, CheckCircle2, Plus, Trash2, Folder, ChevronUp, Loader2, SkipForward, Link
 } from 'lucide-react';
 import api from '../lib/api';
 import { customAlert } from '../utils/alerts';
 import PasswordInput from '../components/shared/PasswordInput';
 import CustomSelect from '../components/shared/CustomSelect';
 import Button from '../components/shared/Button';
+import ToggleRow from '../components/shared/ToggleRow';
 import AtlasLogo from '../components/common/AtlasLogo';
+import { invalidateSettingsCache } from '../lib/useSettings';
+import { LIBRARY_MENU_ITEMS } from '../utils/menuItems';
+import TIMEZONE_OPTIONS from '../utils/timezoneOptions';
+import LanguageInput from './settings/LanguageInput';
+import IntegrationsStep from './setup/IntegrationsStep';
 
 const WIZARD_STEPS = [
   { id: 'account',   label: 'Account',   icon: ShieldCheck, required: true },
   { id: 'libraries', label: 'Libraries', icon: FolderOpen,  required: false },
   { id: 'client',    label: 'Downloads', icon: DownloadCloud, required: false },
   { id: 'indexer',   label: 'Indexer',   icon: Search,      required: false },
-  { id: 'essentials',label: 'Essentials',icon: Sparkles,    required: false },
+  { id: 'essentials',label: 'Essentials',icon: Sparkles,    required: true },
+  { id: 'integrations', label: 'Integrations', icon: Link,   required: false },
   { id: 'done',      label: 'Ready',     icon: CheckCircle2,required: false },
 ];
 
@@ -28,6 +35,13 @@ const LIBRARY_TYPES = [
   { type: 'books',     label: 'Books',     icon: BookOpen,      placeholder: '/data/books' },
   { type: 'downloads', label: 'Downloads', icon: HardDrive,     placeholder: '/data/downloads' },
 ];
+
+const LIBRARY_TYPE_MENU_PATH = {
+  movies: '/movies',
+  tv: '/shows',
+  music: '/music',
+  books: '/books',
+};
 
 const CLIENT_TYPES = [
   { value: 'qbittorrent',  label: 'qBittorrent',  defaultPort: 8080 },
@@ -63,10 +77,11 @@ export default function Setup() {
   // Track what the user configured vs skipped for the summary screen
   const [summary, setSummary] = useState({
     account: false,
-    libraries: 0,
+    libraries: null,
     client: false,
     indexer: false,
     essentials: false,
+    integrations: false,
   });
 
   // Step 1: Admin Account
@@ -78,6 +93,7 @@ export default function Setup() {
 
   // Step 2: Library Paths
   const [paths, setPaths] = useState([]);
+  const [disabledMenuItems, setDisabledMenuItems] = useState([]);
   const [newPathType, setNewPathType] = useState('movies');
   const [newPath, setNewPath] = useState('');
   const [loadingPaths, setLoadingPaths] = useState(false);
@@ -95,6 +111,7 @@ export default function Setup() {
     username: '',
     password: '',
   });
+  const [testingClient, setTestingClient] = useState(false);
   const [clientTestResult, setClientTestResult] = useState(null);
 
   // Step 4: Indexer (Prowlarr)
@@ -105,10 +122,13 @@ export default function Setup() {
 
   // Step 5: Essentials
   const [tmdbApiKey, setTmdbApiKey] = useState('');
+  const [testingTmdb, setTestingTmdb] = useState(false);
+  const [tmdbTestResult, setTmdbTestResult] = useState(null);
+  const [timezone, setTimezone] = useState('');
   const [landingPage, setLandingPage] = useState('/tracker');
-  const [subtitleLang, setSubtitleLang] = useState('en');
+  const [subtitleLangs, setSubtitleLangs] = useState(['en']);
 
-  // Step 6: Finish
+  // Step 7: Finish
   const [scanOnFinish, setScanOnFinish] = useState(true);
 
   const goToStep = useCallback((nextIdx) => {
@@ -155,12 +175,18 @@ export default function Setup() {
 
     let active = true;
     setLoadingPaths(true);
-    api.get('/library/paths')
-      .then((res) => {
-        if (active) setPaths(Array.isArray(res.data?.data) ? res.data.data : []);
+    Promise.all([api.get('/library/paths'), api.get('/settings')])
+      .then(([pathsRes, settingsRes]) => {
+        if (!active) return;
+        setPaths(Array.isArray(pathsRes.data?.data) ? pathsRes.data.data : []);
+        setDisabledMenuItems(
+          Array.isArray(settingsRes.data?.data?.disabledMenuItems)
+            ? settingsRes.data.data.disabledMenuItems
+            : []
+        );
       })
       .catch(() => {
-        if (active) customAlert('Could not load saved library paths', 'error');
+        if (active) customAlert('Could not load saved library and menu settings', 'error');
       })
       .finally(() => {
         if (active) setLoadingPaths(false);
@@ -169,15 +195,28 @@ export default function Setup() {
     return () => { active = false; };
   }, [checking, step, isPreview]);
 
-  const loadFolder = async (dirPath) => {
+  useEffect(() => {
+    const selectedMenuPath = LIBRARY_TYPE_MENU_PATH[newPathType];
+    if (!selectedMenuPath || !disabledMenuItems.includes(selectedMenuPath)) return;
+
+    const fallbackType = LIBRARY_TYPES.find(({ type }) => {
+      const menuPath = LIBRARY_TYPE_MENU_PATH[type];
+      return !menuPath || !disabledMenuItems.includes(menuPath);
+    });
+    if (fallbackType) setNewPathType(fallbackType.type);
+  }, [disabledMenuItems, newPathType]);
+
+  const loadFolder = async (dirPath, updatePath = false) => {
     setBrowsing(true);
     try {
       const res = await api.get('/library/filesystem/browse', { params: { path: dirPath } });
       if (res.data?.status === 'success') {
         const data = res.data.data;
-        setBrowseDir(data.currentPath || dirPath);
+        const currentPath = data.currentPath || dirPath;
+        setBrowseDir(currentPath);
         setBrowseParent(data.parentPath || null);
         setBrowseEntries(data.directories || []);
+        if (updatePath) setNewPath(currentPath);
       }
     } catch {
       customAlert('Could not browse directory', 'error');
@@ -270,6 +309,24 @@ export default function Setup() {
     }
   };
 
+  const handleContinueLibraries = async () => {
+    if (!isPreview) {
+      setSavingStep(true);
+      try {
+        await api.post('/settings', { disabledMenuItems });
+        invalidateSettingsCache();
+      } catch (err) {
+        customAlert(err.response?.data?.message || 'Failed to save menu visibility', 'error');
+        return;
+      } finally {
+        setSavingStep(false);
+      }
+    }
+
+    setSummary((prev) => ({ ...prev, libraries: paths.length }));
+    goToStep(2);
+  };
+
   // Step 3: Save Download Client
   const handleSaveClient = async (e) => {
     e.preventDefault();
@@ -299,6 +356,38 @@ export default function Setup() {
     }
   };
 
+  const handleTestClient = async () => {
+    if (!clientForm.host.trim()) {
+      setClientTestResult({ ok: false, message: 'Host is required' });
+      return;
+    }
+    if (isPreview) {
+      setClientTestResult({ ok: false, message: 'Connection testing is unavailable in preview mode' });
+      return;
+    }
+
+    setTestingClient(true);
+    setClientTestResult(null);
+    try {
+      const res = await api.post('/settings/clients/test', {
+        ...clientForm,
+        port: Number(clientForm.port) || 8080,
+      });
+      const connected = res.data?.status === 'success';
+      setClientTestResult({
+        ok: connected,
+        message: connected ? 'Connection successful' : res.data?.message || 'Connection test failed',
+      });
+    } catch (err) {
+      setClientTestResult({
+        ok: false,
+        message: err.response?.data?.message || 'Connection test failed',
+      });
+    } finally {
+      setTestingClient(false);
+    }
+  };
+
   // Step 4: Test & Save Indexer
   const handleTestIndexer = async () => {
     if (!prowlarrUrl.trim() || !prowlarrApiKey.trim()) {
@@ -308,11 +397,11 @@ export default function Setup() {
     setTestingIndexer(true);
     setIndexerTestResult(null);
     try {
-      const res = await api.post('/settings/prowlarr/test', {
+      await api.post('/settings/prowlarr/test', {
         url: prowlarrUrl.trim(),
         apiKey: prowlarrApiKey.trim(),
       });
-      setIndexerTestResult({ ok: true, message: res.data?.message || 'Connected to Prowlarr!' });
+      setIndexerTestResult({ ok: true, message: 'Connection successful' });
     } catch (err) {
       setIndexerTestResult({ ok: false, message: err.response?.data?.message || 'Connection failed' });
     } finally {
@@ -347,9 +436,41 @@ export default function Setup() {
     }
   };
 
+  const handleTestTmdb = async () => {
+    if (isPreview) {
+      setTmdbTestResult({ ok: false, message: 'Connection testing is unavailable in preview mode' });
+      return;
+    }
+
+    setTestingTmdb(true);
+    setTmdbTestResult(null);
+    try {
+      const res = await api.post('/settings/service/test', {
+        service: 'tmdb',
+        apiKey: tmdbApiKey.trim(),
+      });
+      const connected = res.data?.status === 'success';
+      setTmdbTestResult({
+        ok: connected,
+        message: connected ? 'Connection successful' : res.data?.message || 'Connection test failed',
+      });
+    } catch (err) {
+      setTmdbTestResult({
+        ok: false,
+        message: err.response?.data?.message || 'Connection test failed',
+      });
+    } finally {
+      setTestingTmdb(false);
+    }
+  };
+
   // Step 5: Save Essentials
   const handleSaveEssentials = async (e) => {
     e.preventDefault();
+    if (!isPreview && !tmdbApiKey.trim()) {
+      customAlert('A TMDB API key is required for movie and TV libraries.', 'error');
+      return;
+    }
     try { localStorage.setItem('atlas_landing_page', landingPage); } catch { /* ignore */ }
 
     if (isPreview) {
@@ -359,8 +480,11 @@ export default function Setup() {
     }
     setSavingStep(true);
     try {
-      const payload = { targetSubtitleLanguage: subtitleLang };
-      if (tmdbApiKey.trim()) payload.tmdbApiKey = tmdbApiKey.trim();
+      const payload = {
+        providerLangs: subtitleLangs,
+        tmdbApiKey: tmdbApiKey.trim(),
+        timezone,
+      };
       await api.post('/settings', payload);
       setSummary((prev) => ({ ...prev, essentials: true }));
       goToStep(5);
@@ -374,7 +498,7 @@ export default function Setup() {
   const handleFinish = () => {
     try { sessionStorage.removeItem(SETUP_STEP_KEY); } catch { /* ignore */ }
     if (!isPreview && scanOnFinish && paths.length > 0) {
-      api.post('/library/scan', { mode: 'new' }).catch(() => {});
+      api.post('/library/scan', { mode: 'full' }).catch(() => {});
     }
     navigate(landingPage || '/', { replace: true });
   };
@@ -387,6 +511,14 @@ export default function Setup() {
   if (checking) return null;
 
   const currentStepObj = WIZARD_STEPS[step];
+  const completedSteps = [
+    summary.account,
+    summary.libraries !== null,
+    summary.client,
+    summary.indexer,
+    summary.essentials,
+    summary.integrations,
+  ];
 
   return (
     <div
@@ -411,15 +543,15 @@ export default function Setup() {
         </div>
 
         {/* Stepper Bar */}
-        <div className="flex items-center justify-between gap-1.5 bg-[#0d1829]/80 border border-[#1c2d46] rounded-2xl p-2 sm:p-2.5 overflow-x-auto scrollbar-none">
+        <div className="flex flex-nowrap items-center gap-1 bg-[#0d1829]/80 border border-[#1c2d46] rounded-2xl p-1.5 sm:p-2 overflow-x-auto scrollbar-none">
           {WIZARD_STEPS.map((s, idx) => {
             const Icon = s.icon;
-            const isDone = idx < step;
+            const isDone = idx < step && Boolean(completedSteps[idx]);
             const isActive = idx === step;
             return (
               <div
                 key={s.id}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all shrink-0 ${
+                className={`flex min-w-0 flex-1 items-center justify-center gap-1 px-1 py-1.5 rounded-xl text-[10px] sm:text-[11px] font-semibold transition-all ${
                   isActive
                     ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm'
                     : isDone
@@ -427,8 +559,8 @@ export default function Setup() {
                       : 'text-slate-500 border border-transparent'
                 }`}
               >
-                {isDone ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{s.label}</span>
+                {isDone ? <Check className="w-3 h-3 shrink-0" /> : <Icon className="w-3 h-3 shrink-0" />}
+                <span className="whitespace-nowrap">{s.label}</span>
               </div>
             );
           })}
@@ -535,7 +667,10 @@ export default function Setup() {
 
               {/* Type selector pills */}
               <div className="flex flex-wrap gap-1.5">
-                {LIBRARY_TYPES.map((lt) => {
+                {LIBRARY_TYPES.filter((lt) => {
+                  const menuPath = LIBRARY_TYPE_MENU_PATH[lt.type];
+                  return !menuPath || !disabledMenuItems.includes(menuPath);
+                }).map((lt) => {
                   const Icon = lt.icon;
                   const active = newPathType === lt.type;
                   const configured = paths.some((path) => path.type === lt.type);
@@ -576,7 +711,7 @@ export default function Setup() {
                   >
                     Browse
                   </Button>
-                  <Button type="submit" loading={savingStep} icon={Plus}>
+                  <Button type="submit" variant="primary" loading={savingStep} icon={Plus}>
                     Add
                   </Button>
                 </div>
@@ -591,22 +726,12 @@ export default function Setup() {
                       {browseParent && (
                         <button
                           type="button"
-                          onClick={() => loadFolder(browseParent)}
+                          onClick={() => loadFolder(browseParent, true)}
                           className="text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-semibold"
                         >
                           <ChevronUp className="w-3.5 h-3.5" /> Up
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNewPath(browseDir);
-                          setBrowseEntries([]);
-                        }}
-                        className="text-emerald-400 hover:text-emerald-300 font-semibold"
-                      >
-                        Select Current
-                      </button>
                     </div>
                   </div>
                   {browsing ? (
@@ -619,7 +744,7 @@ export default function Setup() {
                         <button
                           key={dir.path}
                           type="button"
-                          onClick={() => loadFolder(dir.path)}
+                          onClick={() => loadFolder(dir.path, true)}
                           className="text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-300 hover:bg-[#101e31] hover:text-white flex items-center gap-2 truncate"
                         >
                           <Folder className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
@@ -635,7 +760,7 @@ export default function Setup() {
               {loadingPaths && (
                 <div className="flex items-center gap-2 text-xs text-slate-400">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Loading saved library paths…
+                  Loading saved library and menu settings…
                 </div>
               )}
               {paths.length > 0 && (
@@ -664,12 +789,36 @@ export default function Setup() {
                 </div>
               )}
 
+              <div className="space-y-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-200">Library Menu Visibility</h3>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Choose which library sections appear in the menu. You can change these later in Settings.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {LIBRARY_MENU_ITEMS.map((item) => (
+                    <ToggleRow
+                      key={item.path}
+                      checked={!disabledMenuItems.includes(item.path)}
+                      onChange={(e) => {
+                        const visible = e.target.checked;
+                        setDisabledMenuItems((current) => visible
+                          ? current.filter((path) => path !== item.path)
+                          : Array.from(new Set([...current, item.path]))
+                        );
+                      }}
+                      title={`Show ${item.label} in menu`}
+                      description="Toggle this library section in the navigation menu."
+                    />
+                  ))}
+                </div>
+              </div>
+
               <StepFooter
                 onSkip={() => goToStep(2)}
-                onContinue={() => {
-                  setSummary((prev) => ({ ...prev, libraries: paths.length }));
-                  goToStep(2);
-                }}
+                onContinue={handleContinueLibraries}
+                submitLoading={savingStep || loadingPaths}
                 continueLabel={paths.length > 0 ? 'Continue' : 'Continue without paths'}
               />
             </div>
@@ -690,7 +839,8 @@ export default function Setup() {
                   <label className="block text-xs font-semibold text-slate-300 mb-1.5">Client Type</label>
                   <CustomSelect
                     value={clientForm.type}
-                    onChange={(val) => {
+                    onChange={(e) => {
+                      const val = e.target.value;
                       const found = CLIENT_TYPES.find((c) => c.value === val);
                       setClientForm((prev) => ({
                         ...prev,
@@ -758,15 +908,23 @@ export default function Setup() {
                 </div>
               </div>
 
-              {clientTestResult && (
-                <div className={`px-3.5 py-2.5 rounded-xl text-xs border ${
-                  clientTestResult.ok
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                }`}>
-                  {clientTestResult.message}
-                </div>
-              )}
+              <div className="flex items-center gap-3">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  loading={testingClient}
+                  disabled={isPreview}
+                  onClick={handleTestClient}
+                >
+                  Test Connection
+                </Button>
+                {clientTestResult && (
+                  <span className={`text-xs ${clientTestResult.ok ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {clientTestResult.message}
+                  </span>
+                )}
+              </div>
 
               <StepFooter
                 onBack={() => goToStep(1)}
@@ -842,61 +1000,110 @@ export default function Setup() {
               <div>
                 <h2 className="text-lg sm:text-xl font-bold text-white">Essentials & Preferences</h2>
                 <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                  Optional metadata key, landing page, and subtitle language preferences.
+                  A TMDB API key is required for movie and TV libraries. Choose your timezone, landing page, and preferred subtitle language.
                 </p>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                    TMDB API Key <span className="text-slate-500 font-normal">(optional)</span>
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-1.5">
+                    <label className="text-xs font-semibold text-slate-300">
+                      TMDB API Key <span className="text-rose-400">*</span>
+                    </label>
+                    <a
+                      href="https://www.themoviedb.org/settings/api?language=en-US"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-cyan-400 hover:text-cyan-300 underline underline-offset-2"
+                    >
+                      Get a free TMDB API key
+                    </a>
+                  </div>
                   <PasswordInput
                     value={tmdbApiKey}
                     onChange={(e) => setTmdbApiKey(e.target.value)}
-                    placeholder="Leave empty to use default or add later"
+                    placeholder="Enter your TMDB API key"
                     className="w-full bg-[#08101c] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-sm text-white font-mono placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/60"
                   />
+                  <div className="flex items-center gap-3 mt-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      loading={testingTmdb}
+                      disabled={isPreview}
+                      onClick={handleTestTmdb}
+                    >
+                      Test Connection
+                    </Button>
+                    {tmdbTestResult && (
+                      <span className={`text-xs ${tmdbTestResult.ok ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {tmdbTestResult.message}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-300 mb-1.5">Timezone</label>
+                    <CustomSelect
+                      value={timezone}
+                      onChange={(e) => setTimezone(e.target.value)}
+                      options={TIMEZONE_OPTIONS}
+                      searchable
+                      placeholder="Select timezone"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1.5">
+                      Used for local timing and release dates. Choose “No adjustment” to use US air dates as-is.
+                    </p>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1.5">Default Landing Page</label>
                     <CustomSelect
                       value={landingPage}
-                      onChange={setLandingPage}
+                      onChange={(e) => setLandingPage(e.target.value)}
                       options={LANDING_OPTIONS}
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1.5">Preferred Subtitle Language</label>
-                    <CustomSelect
-                      value={subtitleLang}
-                      onChange={setSubtitleLang}
-                      options={[
-                        { value: 'en', label: 'English (en)' },
-                        { value: 'nl', label: 'Dutch (nl)' },
-                        { value: 'de', label: 'German (de)' },
-                        { value: 'fr', label: 'French (fr)' },
-                        { value: 'es', label: 'Spanish (es)' },
-                      ]}
+                    <LanguageInput
+                      selected={subtitleLangs}
+                      onChange={(languages) => setSubtitleLangs(languages.length ? languages : ['en'])}
                     />
+                    <p className="text-[11px] text-slate-500 mt-1.5">
+                      This selects the language Atlas searches for subtitles in, not the app interface language.
+                    </p>
                   </div>
                 </div>
               </div>
 
               <StepFooter
                 onBack={() => goToStep(3)}
-                onSkip={() => goToStep(5)}
                 submitLoading={savingStep}
-                continueLabel="Save & Finish"
+                continueLabel="Save & Continue"
               />
             </form>
           )}
 
-          {/* ── STEP 6: Ready Summary ─────────────────────────────────────── */}
+          {/* ── STEP 6: Optional Integrations ─────────────────────────────── */}
           {step === 5 && (
+            <IntegrationsStep
+              isPreview={isPreview}
+              onBack={() => goToStep(4)}
+              onSkip={() => goToStep(6)}
+              onContinue={() => {
+                setSummary((prev) => ({ ...prev, integrations: true }));
+                goToStep(6);
+              }}
+            />
+          )}
+
+          {/* ── STEP 7: Ready Summary ─────────────────────────────────────── */}
+          {step === 6 && (
             <div className="space-y-6 text-center py-2">
               <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-400">
                 <CheckCircle2 className="w-8 h-8" />
@@ -909,26 +1116,38 @@ export default function Setup() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-left">
+              <ul className="max-w-lg mx-auto w-full divide-y divide-[#1c2d46] text-left">
                 {[
                   { label: 'Admin Account', ok: summary.account },
-                  { label: `Libraries (${paths.length})`, ok: paths.length > 0 },
+                  {
+                    label: `Libraries (${paths.length})`,
+                    ok: summary.libraries !== null,
+                    detail: summary.libraries === null
+                      ? 'Skipped'
+                      : paths.length > 0
+                        ? `${paths.length} path${paths.length === 1 ? '' : 's'} added`
+                        : 'Menu preferences saved',
+                  },
                   { label: 'Download Client', ok: summary.client },
                   { label: 'Indexer', ok: summary.indexer },
+                  { label: 'Essentials', ok: summary.essentials },
+                  {
+                    label: 'Integrations',
+                    ok: summary.integrations,
+                    detail: summary.integrations ? 'Settings saved' : 'Skipped',
+                  },
                 ].map((item) => (
-                  <div
+                  <li
                     key={item.label}
-                    className={`p-3 rounded-xl border text-xs ${
-                      item.ok
-                        ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
-                        : 'bg-[#08101c] border-[#1c2d46] text-slate-400'
-                    }`}
+                    className="flex items-center justify-between gap-4 py-2.5 text-xs"
                   >
-                    <div className="font-semibold">{item.label}</div>
-                    <div className="text-[11px] opacity-80 mt-0.5">{item.ok ? 'Configured' : 'Skipped'}</div>
-                  </div>
+                    <span className="font-semibold text-slate-200">{item.label}</span>
+                    <span className={item.ok ? 'text-emerald-400' : 'text-slate-500'}>
+                      {item.detail || (item.ok ? 'Configured' : 'Skipped')}
+                    </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
               {paths.length > 0 && (
                 <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -942,7 +1161,10 @@ export default function Setup() {
                 </label>
               )}
 
-              <div className="flex justify-center pt-2">
+              <div className="flex justify-center gap-2 pt-2">
+                <Button type="button" variant="secondary" onClick={() => goToStep(5)} icon={ArrowLeft}>
+                  Back
+                </Button>
                 <Button type="button" onClick={handleFinish} icon={ArrowRight}>
                   Launch Atlas
                 </Button>
@@ -952,7 +1174,7 @@ export default function Setup() {
         </div>
 
         {/* Bottom quick-skip link once Step 1 is done */}
-        {step > 0 && step < 5 && !currentStepObj.required && (
+        {step > 0 && step < WIZARD_STEPS.length - 1 && !currentStepObj.required && (
           <div className="text-center">
             <button
               type="button"

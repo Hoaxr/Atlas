@@ -197,13 +197,18 @@ export default function LibraryTab({
           )}
 
           {/* Music Items found */}
-          {(data?.addedTracksCount > 0 || data?.addedMusicAlbumsCount > 0) && (
+          {(data?.musicScanCompleted || data?.addedTracksCount > 0 || data?.addedMusicAlbumsCount > 0) && (
             <div>
               <p className="text-xs text-emerald-400 mt-2 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />{' '}
-                {data.addedTracksCount > 0 && `${data.addedTracksCount} new music track${data.addedTracksCount !== 1 ? 's' : ''}`}
-                {data.addedTracksCount > 0 && data.addedMusicAlbumsCount > 0 && ' & '}
-                {data.addedMusicAlbumsCount > 0 && `${data.addedMusicAlbumsCount} album${data.addedMusicAlbumsCount !== 1 ? 's' : ''}`}
+                {[
+                  data.addedTracksCount > 0
+                    ? `${data.addedTracksCount} new music track${data.addedTracksCount !== 1 ? 's' : ''}`
+                    : 'No new music tracks',
+                  data.addedMusicAlbumsCount > 0
+                    ? `${data.addedMusicAlbumsCount} album${data.addedMusicAlbumsCount !== 1 ? 's' : ''}`
+                    : data.addedTracksCount > 0 ? null : 'no albums',
+                ].filter(Boolean).join(' & ')}
                 {' found'}
               </p>
               {data.addedTracks?.length > 0 && (
@@ -222,13 +227,18 @@ export default function LibraryTab({
           )}
 
           {/* Book Items found */}
-          {(data?.addedBooksCount > 0 || data?.addedBookFilesCount > 0) && (
+          {(data?.booksScanCompleted || data?.addedBooksCount > 0 || data?.addedBookFilesCount > 0) && (
             <div>
               <p className="text-xs text-emerald-400 mt-2 flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />{' '}
-                {data.addedBooksCount > 0 && `${data.addedBooksCount} new book${data.addedBooksCount !== 1 ? 's' : ''}`}
-                {data.addedBooksCount > 0 && data.addedBookFilesCount > 0 && ' & '}
-                {data.addedBookFilesCount > 0 && `${data.addedBookFilesCount} file${data.addedBookFilesCount !== 1 ? 's' : ''}`}
+                {[
+                  data.addedBooksCount > 0
+                    ? `${data.addedBooksCount} new book${data.addedBooksCount !== 1 ? 's' : ''}`
+                    : 'No new books',
+                  data.addedBookFilesCount > 0
+                    ? `${data.addedBookFilesCount} file${data.addedBookFilesCount !== 1 ? 's' : ''}`
+                    : data.addedBooksCount > 0 ? null : 'no files',
+                ].filter(Boolean).join(' & ')}
                 {' found'}
               </p>
             </div>

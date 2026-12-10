@@ -8,7 +8,7 @@ import ToggleRow from '../../components/shared/ToggleRow';
 import api from '../../lib/api';
 import { customAlert } from '../../utils/alerts';
 
-export default function SubtitlesTab({ settings, setSettings, keyStatuses }) {
+export default function SubtitlesTab({ settings, setSettings, keyStatuses, setupMode = false }) {
   const [testingService, setTestingService] = useState({});
   const [testResults, setTestResults] = useState({});
 
@@ -46,7 +46,7 @@ export default function SubtitlesTab({ settings, setSettings, keyStatuses }) {
           title="Subtitle Providers"
           icon={Languages}
         />
-        <div className="p-4 sm:p-5 bg-[#101e31] rounded-xl border border-[#1c2d46] mb-5">
+        {!setupMode && <div className="p-4 sm:p-5 bg-[#101e31] rounded-xl border border-[#1c2d46] mb-5">
           <SettingsLabel title="Search Languages" />
           <SettingsHelper text="Select which languages to search for when downloading subtitles." />
           <div className="mt-3">
@@ -55,7 +55,7 @@ export default function SubtitlesTab({ settings, setSettings, keyStatuses }) {
               onChange={(langs) => setSettings({ ...settings, providerLangs: langs.length ? langs : ['en'] })}
             />
           </div>
-        </div>
+        </div>}
         
         <div className="space-y-4 sm:space-y-5">
           {[

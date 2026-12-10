@@ -18,7 +18,9 @@ export default function ConnectionsTab({
   setSimklPolling,
   connectSimkl,
   fetchSettings,
-  keyStatuses: _keyStatuses
+  keyStatuses: _keyStatuses,
+  setupMode = false,
+  previewMode = false
 }) {
   const [localSettings, setLocalSettings] = useState({
     plexUrl: settings?.plexUrl || '',
@@ -79,12 +81,16 @@ export default function ConnectionsTab({
   const mountedRef = useRef(true);
 
   useEffect(() => {
+    if (previewMode) {
+      setLoading(false);
+      return () => { mountedRef.current = false; };
+    }
     fetchConnectionsSettings();
     fetchDetectedUsers();
     return () => { mountedRef.current = false; };
     // fetch once on mount; fetchConnectionsSettings reads only static config
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [previewMode]);
 
   const fetchDetectedUsers = async () => {
     try {
@@ -541,7 +547,10 @@ export default function ConnectionsTab({
   if (loading) return null;
 
   return (
-    <div className="space-y-6 w-full animate-fade-in">
+    <fieldset
+      disabled={previewMode}
+      className={`min-w-0 border-0 p-0 m-0 space-y-6 w-full animate-fade-in ${previewMode ? 'opacity-75' : ''}`}
+    >
       <div>
         <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
           <Link className="w-5 h-5 text-cyan-400 shrink-0" /> Connections
@@ -560,7 +569,7 @@ export default function ConnectionsTab({
 
         <div className="space-y-4 sm:space-y-5">
           {/* TMDB */}
-          <div className="p-4 sm:p-5 bg-[#101e31] rounded-xl border border-[#1c2d46] hover:border-[#274063] transition-colors space-y-3.5">
+          {!setupMode && <div className="p-4 sm:p-5 bg-[#101e31] rounded-xl border border-[#1c2d46] hover:border-[#274063] transition-colors space-y-3.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-3">
                 <h3 className="text-base font-bold font-display text-cyan-400">TMDB</h3>
@@ -605,7 +614,7 @@ export default function ConnectionsTab({
                 onChange={(e) => setSettings({ ...settings, tmdbApiKey: e.target.value })}
               />
             </div>
-          </div>
+          </div>}
 
           {/* Simkl */}
           <div className="p-4 sm:p-5 bg-[#101e31] rounded-xl border border-[#1c2d46] hover:border-[#274063] transition-colors space-y-3.5">
@@ -635,7 +644,7 @@ export default function ConnectionsTab({
                 <button
                   type="button"
                   onClick={handleTestSimkl}
-                  disabled={testingSimkl || !settings?.simklClientId}
+                  disabled={testingSimkl || (!setupMode && !settings?.simklClientId)}
                   className="px-3 py-1.5 text-xs font-semibold text-slate-300 bg-[#15243b] hover:bg-[#1a2d4a] border border-[#1c2d46] hover:border-cyan-500/30 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
                 >
                   {testingSimkl && <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />}
@@ -644,7 +653,7 @@ export default function ConnectionsTab({
               </div>
             </div>
             <p className="text-xs text-slate-400">Simkl syncs your watched status and movie/show completion history.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className={`grid grid-cols-1 ${setupMode ? '' : 'sm:grid-cols-2'} gap-4`}>
               <div>
                 <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 flex items-center justify-between">
                   <span>Simkl Client ID</span>
@@ -666,7 +675,7 @@ export default function ConnectionsTab({
                 />
                 {settings?.simklClientId?.trim().startsWith('simkl_cs_') && (
                   <div className="mt-2 p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px]">
-                    ⚠️ That looks like a Client Secret. Paste the Client ID here and the Secret on the right.
+                    That looks like a Client Secret. Use the Client ID here and the Client Secret field for the secret.
                   </div>
                 )}
               </div>
@@ -720,12 +729,12 @@ export default function ConnectionsTab({
                   </button>
                 </>
               )}
-              <div className="w-full sm:w-auto">
+              <div className={setupMode ? 'w-auto' : 'w-full sm:w-auto'}>
                 <ToggleRow
                   checked={settings?.simklWatchedSync}
                   onChange={(e) => setSettings(prev => ({ ...prev, simklWatchedSync: e.target.checked }))}
                   title="Watched sync"
-                  description="Automatically sync watched status between Atlas and Simkl"
+                  description={setupMode ? undefined : 'Automatically sync watched status between Atlas and Simkl'}
                   className="bg-transparent border-transparent hover:border-[#1c2d46] !p-2"
                 />
               </div>
@@ -921,16 +930,18 @@ export default function ConnectionsTab({
                   Only playback from these usernames on Plex/Jellyfin/Emby will update watch progress, auto-mark items as watched, and update your Tracker history. Leave blank to match your Atlas admin user, or enter * to track all users.
                 </p>
               </div>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handlePurgeUntracked}
-                loading={purgingUntracked}
-                icon={Trash2}
-                className="shrink-0 self-start text-xs py-1.5 px-3"
-              >
-                Purge Untracked History
-              </Button>
+              {!setupMode && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={handlePurgeUntracked}
+                  loading={purgingUntracked}
+                  icon={Trash2}
+                  className="shrink-0 self-start text-xs py-1.5 px-3"
+                >
+                  Purge Untracked History
+                </Button>
+              )}
             </div>
             <div>
               <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">
@@ -1265,6 +1276,6 @@ export default function ConnectionsTab({
           </div>
         </div>
       </SettingsSection>
-    </div>
+    </fieldset>
   );
 }

@@ -3,29 +3,12 @@ import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck, LayoutGrid, Pan
 import api from '../../lib/api';
 import CustomSelect from '../../components/shared/CustomSelect';
 import ToggleRow from '../../components/shared/ToggleRow';
+import TIMEZONE_OPTIONS from '../../utils/timezoneOptions';
+import { TOGGLEABLE_MENU_ITEMS } from '../../utils/menuItems';
 import BackupTab from './BackupTab';
 import TwoFactorAuthModal from '../../components/TwoFactorAuthModal';
 import PosterLayoutEditor from '../../components/settings/PosterLayoutEditor';
 import { SettingsSection, SettingsHeader, SettingsGroup, SettingsLabel, SettingsHelper } from '../../components/settings/layout';
-
-const TIMEZONE_OPTIONS = [
-  { value: '', label: 'No adjustment (show US air dates as-is)' },
-  ...['Europe/Amsterdam', 'Europe/London', 'Europe/Berlin', 'Europe/Brussels', 'Europe/Paris', 'Europe/Madrid', 'Europe/Rome', 'Europe/Stockholm', 'Europe/Oslo', 'Europe/Copenhagen', 'Europe/Helsinki', 'Europe/Warsaw', 'Europe/Vienna', 'Europe/Zurich', 'Europe/Lisbon', 'Europe/Dublin', 'Europe/Athens', 'Europe/Istanbul'].map(tz => ({
-    value: tz,
-    label: tz.replace('Europe/', '').replace(/_/g, ' '),
-    group: 'Europe'
-  })),
-  ...['America/New_York', 'America/Chicago', 'America/Denver', 'America/Los_Angeles', 'America/Toronto', 'America/Vancouver', 'America/Mexico_City', 'America/Sao_Paulo', 'America/Argentina/Buenos_Aires'].map(tz => ({
-    value: tz,
-    label: tz.replace('America/', '').replace(/_/g, ' '),
-    group: 'Americas'
-  })),
-  ...['Asia/Tokyo', 'Asia/Seoul', 'Asia/Shanghai', 'Asia/Hong_Kong', 'Asia/Singapore', 'Asia/Kolkata', 'Asia/Dubai', 'Australia/Sydney', 'Australia/Melbourne', 'Pacific/Auckland'].map(tz => ({
-    value: tz,
-    label: tz.split('/').slice(1).join('/').replace(/_/g, ' '),
-    group: 'Asia & Oceania'
-  }))
-];
 
 const LANDING_PAGE_OPTIONS = [
   { value: '/tracker', label: 'Tracker (Default)' },
@@ -34,21 +17,6 @@ const LANDING_PAGE_OPTIONS = [
   { value: '/music', label: 'Music' },
   { value: '/discover', label: 'Discover' },
   { value: '/downloads', label: 'Activity / Downloads' }
-];
-
-const TOGGLEABLE_MENU_ITEMS = [
-  { path: '/tracker', label: 'Tracker', group: 'Media Hub' },
-  { path: '/discover', label: 'Discover', group: 'Media Hub' },
-  { path: '/movies', label: 'Movies', group: 'Media Hub' },
-  { path: '/shows', label: 'Shows', group: 'Media Hub' },
-  { path: '/music', label: 'Music', group: 'Media Hub' },
-  { path: '/books', label: 'Books', group: 'Media Hub' },
-  { path: '/calendar', label: 'Calendar', group: 'Media Hub' },
-  { path: '/stats', label: 'Statistics', group: 'Media Hub' },
-  { path: '/downloads', label: 'Downloads', group: 'Operations' },
-  { path: '/requests', label: 'Requests', group: 'Operations' },
-  { path: '/tasks', label: 'Tasks', group: 'Operations' },
-  { path: '/watcher', label: 'Watchers', group: 'Operations' },
 ];
 
 export default function GeneralTab({ settings, setSettings, onNavigateTab }) {

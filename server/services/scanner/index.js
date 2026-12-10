@@ -352,6 +352,7 @@ const doScan = async (mode = 'full') => {
         scanProgress.addedTracksCount = (scanProgress.addedTracksCount || 0) + (musicResult.addedTracksCount || 0);
         scanProgress.addedMusicAlbumsCount = (scanProgress.addedMusicAlbumsCount || 0) + (musicResult.addedAlbumsCount || 0);
         scanProgress.addedTracks = (scanProgress.addedTracks || []).concat(musicResult.addedTracks || []);
+        scanProgress.musicScanCompleted = true;
         if (musicResult.unreachablePaths?.length) {
           scanProgress.unreachablePaths.push(...musicResult.unreachablePaths);
         }
@@ -377,6 +378,7 @@ const doScan = async (mode = 'full') => {
         scanProgress.addedBookFilesCount = (scanProgress.addedBookFilesCount || 0) + (bookResult.addedFiles || 0);
         scanProgress.processedFiles = bookResult.scannedFiles || 0;
         scanProgress.totalFiles = bookResult.scannedFiles || 0;
+        scanProgress.booksScanCompleted = true;
       } else if (mode === 'books') {
         scanProgress.emptyPaths.push({ path: 'Books', error: 'No book root folders configured' });
       }
@@ -449,6 +451,8 @@ const scanLibrary = async (mode = 'full') => {
     addedMusicAlbumsCount: 0,
     addedBooksCount: 0,
     addedBookFilesCount: 0,
+    musicScanCompleted: false,
+    booksScanCompleted: false,
     addedMovies: [],
     addedShows: [],
     addedTracks: [],

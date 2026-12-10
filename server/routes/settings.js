@@ -844,6 +844,37 @@ router.post('/clients', requireAdmin, (req, res) => {
   res.json({ status: 'success', data: { id: result.lastInsertRowid } });
 });
 
+router.post('/clients/test', requireAdmin, async (req, res, next) => {
+  try {
+    const { host, port, username, password, type } = req.body;
+    const hostStr = typeof host === 'string' ? host.trim() : '';
+    if (!hostStr || !(/^(https?:\/\/[\w.-]+(:\d+)?)(\/.*)?$/.test(hostStr) || /^[\w.-]+(:\d+)?$/.test(hostStr))) {
+      return res.status(400).json({ status: 'error', message: 'Host must be a valid URL (http(s)://host) or a host[:port] address' });
+    }
+    if (!['qbittorrent', 'transmission', 'deluge', 'rtorrent', 'nzbget', 'sabnzbd'].includes(type)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid download client type' });
+    }
+    const portNum = Number.parseInt(port, 10);
+    if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+      return res.status(400).json({ status: 'error', message: 'Port must be between 1 and 65535' });
+    }
+
+    const result = await downloadClientService.testClientConnection({
+      host: hostStr,
+      port: portNum,
+      username: typeof username === 'string' ? username : '',
+      password: typeof password === 'string' ? password : '',
+      type,
+    });
+    res.json({
+      status: result.status === 'connected' ? 'success' : 'error',
+      message: result.message || 'Connection test failed',
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.delete('/clients/:id', requireAdmin, (req, res) => {
   db.prepare('DELETE FROM download_clients WHERE id = ?').run(req.params.id);
   res.json({ status: 'success' });
