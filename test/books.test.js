@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const db = require('../server/config/database');
 const bookMetadataService = require('../server/services/bookMetadataService');
+const bookLibraryService = require('../server/services/bookLibraryService');
 const bookImportService = require('../server/services/bookImportService');
 const indexerService = require('../server/services/indexerService');
 
@@ -31,6 +32,32 @@ test('Books Library & Metadata Suite', async (t) => {
     assert.strictEqual(bookMetadataService.normalizeOlid('/works/OL45804W'), 'OL45804W');
     assert.strictEqual(bookMetadataService.coverFromId(12345, 'L'), 'https://covers.openlibrary.org/b/id/12345-L.jpg');
     assert.strictEqual(bookMetadataService.authorImageFromId('/authors/OL23919A', 'L'), 'https://covers.openlibrary.org/a/olid/OL23919A-L.jpg');
+  });
+
+  await t.test('bookLibraryService resolves and persists an exact author image match', async () => {
+    const authorName = `Atlas Image Test ${Date.now()}`;
+    const imageUrl = 'https://covers.openlibrary.org/a/olid/OL_TEST_IMAGE_A1-L.jpg';
+    const authorId = db.prepare('INSERT INTO book_authors (name) VALUES (?)').run(authorName).lastInsertRowid;
+    const originalSearchAuthors = bookMetadataService.searchAuthors;
+
+    try {
+      bookMetadataService.searchAuthors = async () => [
+        { name: `${authorName} Other`, image_url: 'https://example.test/wrong.jpg' },
+        { name: authorName, image_url: imageUrl },
+      ];
+      const resolvedUrl = await bookLibraryService.resolveAuthorImageUrl({
+        id: authorId,
+        name: authorName,
+        olid: null,
+        image_url: null,
+      });
+
+      assert.strictEqual(resolvedUrl, imageUrl);
+      assert.strictEqual(db.prepare('SELECT image_url FROM book_authors WHERE id = ?').get(authorId).image_url, imageUrl);
+    } finally {
+      bookMetadataService.searchAuthors = originalSearchAuthors;
+      db.prepare('DELETE FROM book_authors WHERE id = ?').run(authorId);
+    }
   });
 
   await t.test('bookImportService classifies eBook and Audiobook extensions accurately', () => {

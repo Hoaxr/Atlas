@@ -976,10 +976,7 @@ export default function Discover() {
       </div>
 
       {/* Mobile secondary bar: poster resize slider */}
-      <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
-        <span className="text-xs text-slate-400 font-medium">
-          Poster size
-        </span>
+      <div className="flex sm:hidden items-center justify-end gap-3 px-0.5 pt-0.5">
         <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
           <button
             type="button"

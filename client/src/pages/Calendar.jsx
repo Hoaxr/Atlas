@@ -654,8 +654,10 @@ export default function Calendar() {
                               </div>
                             {isDownloaded ? (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  Downloaded
+                                  <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                  <span className="hidden sm:inline" aria-hidden="true">Downloaded</span>
+                                  <span className="sm:hidden" aria-hidden="true">Movie</span>
+                                  <span className="sr-only">Downloaded movie</span>
                                 </span>
                               ) : (
                                 <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 bg-[#101e31] px-2.5 py-1 rounded-md border border-[#1c2d46] shrink-0">Movie</span>
@@ -686,8 +688,10 @@ export default function Calendar() {
                             </div>
                             {isDownloaded ? (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-400 bg-emerald-500/15 px-2.5 py-1 rounded-md border border-emerald-500/30 shrink-0">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Downloaded
+                                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                <span className="hidden sm:inline" aria-hidden="true">Downloaded</span>
+                                <span className="sm:hidden" aria-hidden="true">TV</span>
+                                <span className="sr-only">Downloaded TV episode</span>
                               </span>
                             ) : (
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 bg-[#101e31] px-2.5 py-1 rounded-md border border-[#1c2d46] shrink-0">TV</span>

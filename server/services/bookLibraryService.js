@@ -231,6 +231,26 @@ const cacheAuthorImage = async (authorId, imageUrl) => {
   } catch { /* non-fatal */ }
 };
 
+const resolveAuthorImageUrl = async (author) => {
+  if (!author) return null;
+
+  let imageUrl = author.image_url || (author.olid && bookMetadataService.authorImageFromId(author.olid));
+  if (!imageUrl && author.name) {
+    const normalizeName = (name) => String(name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    const normalizedName = normalizeName(author.name);
+    const matches = await bookMetadataService.searchAuthors(author.name, 12);
+    const exactMatch = matches.find((candidate) => normalizeName(candidate.name) === normalizedName);
+    imageUrl = exactMatch?.image_url || null;
+  }
+
+  if (imageUrl && !author.image_url) {
+    db.prepare("UPDATE book_authors SET image_url = ? WHERE id = ? AND (image_url IS NULL OR image_url = '')")
+      .run(imageUrl, author.id);
+  }
+
+  return imageUrl;
+};
+
 const recomputeBookStatus = (bookId) => {
   const files = db.prepare("SELECT format, media_kind FROM book_files WHERE book_id = ? AND status = 'downloaded'").all(bookId);
   const book = db.prepare('SELECT id, author_id, status FROM books WHERE id = ?').get(bookId);
@@ -710,6 +730,7 @@ module.exports = {
   bookCoverCachePath,
   authorImageCachePath,
   cacheBookCover,
+  resolveAuthorImageUrl,
   resolveAndCacheBookCover,
   cacheAuthorImage,
   recomputeBookStatus,

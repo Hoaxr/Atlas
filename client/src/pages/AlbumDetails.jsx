@@ -281,9 +281,9 @@ export default function AlbumDetails() {
 
         {/* ── Main Album Card ──────────────────────────────────────────────── */}
         <div className="bg-slate-900/80 border border-slate-800 rounded-xl shadow-xl shadow-black/50 p-4 sm:p-6 lg:p-7">
-          <div className="flex flex-col md:flex-row gap-6 lg:gap-8 items-stretch">
+          <div className="grid grid-cols-[76px_minmax(0,1fr)] gap-x-3 gap-y-3 sm:grid-cols-[96px_minmax(0,1fr)] md:flex md:gap-6 lg:gap-8 md:items-stretch">
             {/* Left Column: Square Artwork */}
-            <div className="w-full max-w-[240px] mx-auto md:max-w-none md:w-[220px] lg:w-[240px] shrink-0">
+            <div className="w-[76px] sm:w-24 md:w-[220px] lg:w-[240px] shrink-0">
               <div className="relative group rounded-xl overflow-hidden shadow-2xl border border-white/10 aspect-square bg-slate-950">
                 <img
                   src={coverUrl}
@@ -311,8 +311,8 @@ export default function AlbumDetails() {
             </div>
 
             {/* Right Column: Title, Stats Strip, Actions */}
-            <div className="flex-1 min-w-0 w-full flex flex-col justify-between gap-4">
-              <div className="flex items-start justify-between gap-3 w-full">
+            <div className="contents md:flex-1 md:min-w-0 md:w-full md:flex md:flex-col md:justify-between md:gap-4">
+              <div className="col-start-2 row-start-1 flex items-start justify-between gap-3 w-full min-w-0 md:col-auto">
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2.5 sm:gap-3">
                     <button
@@ -402,7 +402,7 @@ export default function AlbumDetails() {
               </div>
 
               {/* Compact Stats Strip */}
-              <div className="space-y-2.5">
+              <div className="col-span-2 space-y-2.5 md:col-auto">
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div className="px-3 py-2 rounded-xl bg-slate-950/55 border border-white/10">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Status</div>
@@ -448,7 +448,7 @@ export default function AlbumDetails() {
               </div>
 
               {/* Action Row */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="col-span-2 flex flex-wrap items-center gap-1.5 sm:gap-2.5 md:col-auto">
                 {downloadedTracks > 0 && (
                   <button
                     onClick={() => {
@@ -458,20 +458,21 @@ export default function AlbumDetails() {
                         playAlbum(album, album.tracks);
                       }
                     }}
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-lg shadow-cyan-500/20 transition-all active:scale-[0.98] cursor-pointer"
+                    className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 sm:gap-2 shadow-lg shadow-cyan-500/20 transition-all active:scale-[0.98] cursor-pointer"
                   >
                     {isCurrentAlbumPlaying ? (
                       <Pause className="w-4 h-4 fill-white" />
                     ) : (
                       <Play className="w-4 h-4 fill-white ml-0.5" />
                     )}
-                    {isCurrentAlbumPlaying ? 'Pause Album' : 'Play Album'}
+                    <span className="sm:hidden">{isCurrentAlbumPlaying ? 'Pause' : 'Play'}</span>
+                    <span className="hidden sm:inline">{isCurrentAlbumPlaying ? 'Pause Album' : 'Play Album'}</span>
                   </button>
                 )}
                 <button
                   onClick={handleAutoSearch}
                   disabled={searching}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-white/10 hover:border-cyan-500/40 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                  className="px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-100 border border-white/10 hover:border-cyan-500/40 text-xs sm:text-sm font-semibold inline-flex items-center gap-1 sm:gap-1.5 transition-all active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                   title="Auto-search release via indexers"
                 >
                   {searching ? <Loader2 className="w-4 h-4 animate-spin text-cyan-400" /> : <Zap className="w-4 h-4 text-cyan-400" />}
@@ -479,7 +480,7 @@ export default function AlbumDetails() {
                 </button>
                 <button
                   onClick={() => setManualSearchOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
+                  className="px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white border border-white/10 hover:border-white/20 text-xs sm:text-sm font-semibold inline-flex items-center gap-1 sm:gap-1.5 transition-all active:scale-[0.98] cursor-pointer"
                   title="Interactive Search"
                 >
                   <Search className="w-4 h-4 text-slate-400" />
@@ -497,9 +498,6 @@ export default function AlbumDetails() {
             <Disc className="w-4 h-4 text-cyan-400" />
             Tracklist ({totalTracks} tracks)
           </h2>
-          <span className="text-xs text-slate-400 tabular-nums">
-            {downloadedTracks} of {totalTracks} downloaded
-          </span>
         </div>
 
         {/* Tracks List (grouped by disc) */}
@@ -636,8 +634,13 @@ export default function AlbumDetails() {
                                   <AlertCircle className="w-4 h-4" /> Missing
                                 </span>
                               ) : isTrackDownloaded ? (
-                                <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold text-xs">
-                                  <CheckCircle2 className="w-4 h-4" /> Ready
+                                <span
+                                  role="img"
+                                  aria-label="Downloaded"
+                                  title="Downloaded"
+                                  className="inline-flex items-center text-emerald-400"
+                                >
+                                  <CheckCircle2 className="w-4 h-4" />
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 text-rose-400 font-semibold text-xs">

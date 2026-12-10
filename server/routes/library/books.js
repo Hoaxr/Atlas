@@ -97,11 +97,12 @@ router.delete('/authors/:id', (req, res, next) => {
 
 router.get('/authors/:id/image', async (req, res) => {
   try {
-    const author = db.prepare('SELECT id, image_url FROM book_authors WHERE id = ?').get(req.params.id);
+    const author = db.prepare('SELECT id, olid, name, image_url FROM book_authors WHERE id = ?').get(req.params.id);
     if (!author) return res.status(404).end();
     const cachePath = bookLibraryService.authorImageCachePath(author.id);
-    if (!fs.existsSync(cachePath) && author.image_url) {
-      await bookLibraryService.cacheAuthorImage(author.id, author.image_url);
+    if (!fs.existsSync(cachePath)) {
+      const imageUrl = await bookLibraryService.resolveAuthorImageUrl(author);
+      if (imageUrl) await bookLibraryService.cacheAuthorImage(author.id, imageUrl);
     }
     if (fs.existsSync(cachePath)) {
       return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800' } });

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, BookOpen, ChevronLeft, X } from 'lucide-react';
+import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, BookOpen, ChevronLeft } from 'lucide-react';
 import bdekkerLogo from '../../assets/bdekker-logo.png';
 import AtlasLogo from '../common/AtlasLogo';
 import TopBar from './TopBar';
@@ -562,6 +562,18 @@ export default function Layout() {
               : 'lg:translate-x-0 lg:w-64 lg:overflow-hidden lg:opacity-100 lg:pointer-events-auto'
         )}
       >
+        {sidebarOpen && (
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="lg:hidden absolute top-8 right-0 translate-x-1/2 -translate-y-1/2 z-[60] w-8 h-8 flex items-center justify-center rounded-full border border-slate-600 bg-[#0c192c] text-slate-300 shadow-lg hover:border-cyan-500/60 hover:text-white transition-colors"
+            title="Close navigation menu"
+            aria-label="Close navigation menu"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+        )}
+
         <div className={clsx(
           "w-full h-full flex flex-col shrink-0 select-none overflow-hidden",
           (desktopCollapsed || desktopHidden) && "lg:min-w-[72px]"
@@ -582,14 +594,6 @@ export default function Layout() {
                 className="hidden lg:block"
               />
             )}
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              title="Close navigation menu"
-              aria-label="Close navigation menu"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
 
           <div className="relative flex-1 overflow-hidden flex flex-col min-h-0">

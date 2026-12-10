@@ -22,6 +22,7 @@ import AddArtistModal from '../components/music/AddArtistModal';
 import ManualSearchModal from '../components/ManualSearchModal';
 import AlbumCard from '../components/music/AlbumCard';
 import EmptyState from '../components/shared/EmptyState';
+import MobilePosterSizeControl from '../components/shared/MobilePosterSizeControl';
 import { FilterSelect } from '../components/shared/FilterSelect';
 
 export default function Music() {
@@ -304,11 +305,6 @@ export default function Music() {
   }, [tracks, statusFilter, sortKey]);
 
   const activeCount = activeTab === 'artists' ? filteredArtists.length : activeTab === 'albums' ? filteredAlbums.length : filteredTracks.length;
-  const activeCountLabel = activeTab === 'artists'
-    ? `${activeCount} ${activeCount === 1 ? 'artist' : 'artists'}`
-    : activeTab === 'albums'
-      ? `${activeCount} ${activeCount === 1 ? 'album' : 'albums'}`
-      : `${activeCount} ${activeCount === 1 ? 'track' : 'tracks'}`;
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
   const cardScale = useMemo(() => getPosterCardScale(posterSize), [posterSize]);
 
@@ -321,6 +317,9 @@ export default function Music() {
             <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
               <MusicIcon className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Music</span>
+              <span className="shrink-0 text-sm sm:text-base font-semibold text-slate-400">
+                ({activeCount})
+              </span>
             </h1>
             <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
               Your tracked and imported media collection.
@@ -425,7 +424,7 @@ export default function Music() {
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
           {/* Animated Sub-tabs */}
-          <div className="relative flex items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
+          <div className="relative flex w-full sm:w-auto items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-hidden">
             {[
               { key: 'albums', label: 'Albums', icon: Disc, count: albums.length },
               { key: 'artists', label: 'Artists', icon: Mic2, count: artists.length },
@@ -437,7 +436,7 @@ export default function Music() {
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`relative h-8 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
+                  className={`relative flex flex-1 sm:flex-none min-w-0 h-9 px-2 sm:px-4 rounded-lg text-sm font-semibold items-center justify-center gap-1 sm:gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
                     }`}
                 >
                   {isActive && (
@@ -447,9 +446,9 @@ export default function Music() {
                       transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                     />
                   )}
-                  <Icon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
-                  <span className="relative z-10">{label}</span>
-                  <span className={`relative z-10 text-[10px] font-mono ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
+                  <Icon className={`relative z-10 w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
+                  <span className="relative z-10 truncate">{label}</span>
+                  <span className={`relative z-10 text-xs shrink-0 ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
                     ({count})
                   </span>
                 </button>
@@ -519,12 +518,8 @@ export default function Music() {
             </button>
           </div>
 
-          {/* Right side: Count + Grid/List toggle + Poster size slider */}
+          {/* Right side: Grid/List toggle + Poster size slider */}
           <div className="flex items-center justify-end gap-3 sm:gap-4 shrink-0 ml-auto">
-            <span className="text-xs text-slate-400 font-medium hidden sm:inline truncate">
-              {activeCountLabel}
-            </span>
-
             {activeTab !== 'tracks' && (
               <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0">
                 <button
@@ -560,6 +555,10 @@ export default function Music() {
                   <List className={`relative z-10 w-4 h-4 transition-colors duration-150 ${layoutMode === 'list' ? 'text-slate-950' : 'text-slate-100'}`} />
                 </button>
               </div>
+            )}
+
+            {layoutMode === 'grid' && activeTab !== 'tracks' && (
+              <MobilePosterSizeControl posterSize={posterSize} onChange={updatePosterSize} />
             )}
 
             {layoutMode === 'grid' && activeTab !== 'tracks' && (
@@ -601,50 +600,6 @@ export default function Music() {
             )}
           </div>
           </div>
-        </div>
-
-        {/* Mobile-only item count + poster size slider */}
-        <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
-          <span className="text-xs text-slate-400 font-medium truncate">
-            {activeCountLabel}
-          </span>
-          {layoutMode === 'grid' && activeTab !== 'tracks' && (
-            <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
-              <button
-                type="button"
-                onClick={() => updatePosterSize(Math.max(90, posterSize - 15))}
-                className="p-1 text-slate-400 hover:text-white transition-colors"
-                title="Smaller cards"
-                aria-label="Smaller cards"
-              >
-                <Grid3x3 className="w-3.5 h-3.5" />
-              </button>
-              <input
-                type="range"
-                min="90"
-                max="240"
-                step="5"
-                value={posterSize}
-                onChange={(e) => updatePosterSize(Number(e.target.value))}
-                onDoubleClick={() => updatePosterSize(180)}
-                title={`Card size: ${posterSize}px`}
-                aria-label="Card size"
-                style={{
-                  background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)`
-                }}
-                className="w-24 xs:w-28 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#42a8f8] [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:cursor-pointer"
-              />
-              <button
-                type="button"
-                onClick={() => updatePosterSize(Math.min(240, posterSize + 15))}
-                className="p-1 text-slate-400 hover:text-white transition-colors"
-                title="Larger cards"
-                aria-label="Larger cards"
-              >
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-            </div>
-          )}
         </div>
 
         {/* Expandable Advanced Filters Drawer */}

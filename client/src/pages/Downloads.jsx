@@ -5,7 +5,7 @@ import {
   DownloadCloud, Download, ArrowDown, ArrowUp, Activity,
   Play, Pause, Trash2, Clock, CheckSquare, Square, X,
   Loader2, MoreHorizontal, Check, List, LayoutGrid, Search,
-  CheckCircle2, AlertCircle, Plus
+  CheckCircle2, Plus, ArrowUpDown
 } from 'lucide-react';
 import { customAlert, customConfirm } from '../utils/alerts';
 import useWebSocket from '../lib/useWebSocket';
@@ -304,13 +304,13 @@ export default function Downloads() {
   const [selectedHashes, setSelectedHashes] = useState(new Set());
   const [bulkLoading, setBulkLoading] = useState(false);
   const [openMenuHash, setOpenMenuHash] = useState(null);
-  const [activeTab, setActiveTab] = useState('active');
   const [sortBy, setSortBy] = useState('progress');
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('atlas_downloads_view_mode') || 'list');
   useEffect(() => {
     try { localStorage.setItem('atlas_downloads_view_mode', viewMode); } catch { /* ignore */ }
   }, [viewMode]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [addUrl, setAddUrl] = useState('');
   const [addType, setAddType] = useState('movie');
@@ -582,12 +582,10 @@ export default function Downloads() {
   const activeDownloads = downloads.filter(isActiveTorrent);
   const queuedDownloads = downloads.filter(isQueuedTorrent);
   const completedDownloads = downloads.filter(isCompletedTorrent);
-  const failedDownloads = downloads.filter(isFailedTorrent);
 
   const activeCount = activeDownloads.length;
   const queuedCount = queuedDownloads.length;
   const completedCount = completedDownloads.length;
-  const failedCount = failedDownloads.length;
 
   const completedTotalBytes = completedDownloads.reduce((acc, d) => acc + (d.total_size || d.size || 0), 0);
   const totalTrafficBytes = (Number(stats.dl_info_data) || 0) + (Number(stats.up_info_data) || 0);
@@ -598,16 +596,6 @@ export default function Downloads() {
         : '0 B');
 
   const filteredDownloads = downloads.filter(t => {
-    if (activeTab === 'active') {
-      if (!isActiveTorrent(t)) return false;
-    } else if (activeTab === 'queued') {
-      if (!isQueuedTorrent(t)) return false;
-    } else if (activeTab === 'completed') {
-      if (!isCompletedTorrent(t)) return false;
-    } else if (activeTab === 'failed') {
-      if (!isFailedTorrent(t)) return false;
-    }
-
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       const name = (t.name || '').toLowerCase();
@@ -737,63 +725,19 @@ export default function Downloads() {
 
       {/* Controls & Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-        {/* Tabs: Signature Atlas Segmented Control */}
-        <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none overflow-x-auto no-scrollbar max-w-full">
-          {[
-            { id: 'active', label: 'Active', icon: Download, count: activeCount },
-            { id: 'queued', label: 'Queued', icon: Clock, count: queuedCount },
-            { id: 'completed', label: 'Completed', icon: CheckCircle2, count: completedCount },
-            { id: 'failed', label: 'Failed', icon: AlertCircle, count: failedCount },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative h-8 sm:h-9 px-3 sm:px-3.5 flex items-center justify-center gap-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 shrink-0 ${
-                activeTab === tab.id ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
-              }`}
-            >
-              {activeTab === tab.id && (
-                <motion.div
-                  layoutId="downloads-tab-slider"
-                  className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                  transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                />
-              )}
-              <tab.icon className={`relative z-10 w-3.5 h-3.5 shrink-0 ${activeTab === tab.id ? 'text-slate-950' : 'text-slate-400'}`} />
-              <span className="relative z-10">
-                {tab.id === 'active' ? (
-                  <>
-                    <span className="sm:hidden">Active</span>
-                    <span className="hidden sm:inline">Active Downloads</span>
-                  </>
-                ) : (
-                  tab.label
-                )}
-              </span>
-              <span
-                className={`relative z-10 text-[10px] px-1.5 py-0.5 rounded-md font-mono transition-colors ${
-                  activeTab === tab.id
-                    ? 'bg-slate-950/20 text-slate-950 font-bold'
-                    : 'bg-[#15243b] text-slate-400 border border-[#1c2d46]'
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          ))}
-        </div>
-
         {/* Right side controls */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 flex-wrap sm:flex-nowrap ml-auto">
+        <div className="flex items-center justify-end gap-2 sm:gap-2.5 shrink-0 flex-wrap sm:flex-nowrap ml-auto w-full sm:w-auto">
           {/* Quick Search */}
-          <div className="relative min-w-[130px] sm:min-w-[170px] max-w-[220px]">
+          <div className={`relative min-w-0 sm:min-w-[170px] max-w-[220px] w-full sm:w-auto ${
+            mobileSearchOpen || searchQuery ? 'flex-1' : 'hidden sm:block'
+          }`}>
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter..."
+              autoFocus={mobileSearchOpen}
               className="h-9 sm:h-10 w-full bg-[#101e31] border border-[#1c2d46] hover:border-slate-600 rounded-xl pl-8 sm:pl-9 pr-7 py-1 text-xs sm:text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50 transition-colors shadow-inner"
             />
             {searchQuery && (
@@ -806,7 +750,29 @@ export default function Downloads() {
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
+            {!searchQuery && mobileSearchOpen && (
+              <button
+                type="button"
+                onClick={() => setMobileSearchOpen(false)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors"
+                title="Close search"
+                aria-label="Close search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
+          {!mobileSearchOpen && !searchQuery && (
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(true)}
+              className="sm:hidden h-9 w-9 flex items-center justify-center rounded-xl border border-[#1c2d46] bg-[#101e31] text-slate-400 hover:text-white transition-colors"
+              title="Filter downloads"
+              aria-label="Filter downloads"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          )}
 
           {/* Select All Toggle */}
           {sortedDownloads.length > 0 && (
@@ -839,6 +805,9 @@ export default function Downloads() {
             onChange={(e) => setSortBy(e.target.value)}
             label="Sort: Progress"
             defaultValue="progress"
+            icon={ArrowUpDown}
+            mobileIconOnly
+            title="Sort downloads"
             hideAll
             className="shrink-0"
           >
@@ -1215,11 +1184,11 @@ export default function Downloads() {
         <div className="rounded-2xl border border-[#1c2d46] bg-[#0c1626]/90 p-8 sm:p-12 text-center backdrop-blur-sm">
           <EmptyState
             icon="downloads"
-            title={downloads.length === 0 ? 'No Downloads in Queue' : `No ${activeTab} Downloads`}
+            title={downloads.length === 0 ? 'No Downloads in Queue' : 'No Matching Downloads'}
             description={
               downloads.length === 0
                 ? 'When media downloads are triggered, their real-time progress and speeds will appear here.'
-                : `There are currently no downloads matching the "${activeTab}" filter.`
+                : `No downloads match "${searchQuery.trim()}".`
             }
             action={
               searchQuery ? (
@@ -1228,7 +1197,7 @@ export default function Downloads() {
                   onClick={() => setSearchQuery('')}
                   className="mt-2 px-3.5 py-1.5 rounded-xl bg-[#101e31] hover:bg-[#16273f] text-xs font-semibold text-slate-200 hover:text-white transition-colors border border-[#1c2d46]"
                 >
-                  Clear Filter
+                  Clear Search
                 </button>
               ) : null
             }

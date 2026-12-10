@@ -3,11 +3,11 @@ import api from '../lib/api';
 import { motion } from 'framer-motion';
 import {
   Play, Clock, CheckCircle2, AlertCircle, Activity, Loader2, Timer,
-  ListTodo, RefreshCw, MessageSquare, Trash2, Sparkles, ShieldCheck, Search, X
+  ListTodo, RefreshCw, MessageSquare, Trash2, Sparkles, ShieldCheck, Search, X, Filter
 } from 'lucide-react';
 import StickyBar from '../components/shared/StickyBar';
 import LoadingState from '../components/shared/LoadingState';
-import CustomSelect from '../components/shared/CustomSelect';
+import { FilterSelect } from '../components/shared/FilterSelect';
 import { useStickyBar } from '../lib/useStickyBar';
 import { customConfirm, customAlert } from '../utils/alerts';
 
@@ -105,6 +105,7 @@ export default function SystemTasks() {
   const [runningTaskId, setRunningTaskId] = useState(null);
   const [recentlyRan, setRecentlyRan] = useState({});
   const [taskSearch, setTaskSearch] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const prevLastRunRef = useRef({});
   const prevLogTopIdRef = useRef(null);
@@ -311,42 +312,81 @@ export default function SystemTasks() {
       <StickyBar visible={stickyVisible} />
 
       {/* Tabs */}
-      <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none w-fit">
-        <button
-          type="button"
-          onClick={() => setActiveTab('tasks')}
-          className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-            activeTab === 'tasks' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-          }`}
-        >
-          {activeTab === 'tasks' && (
-            <motion.div
-              layoutId="tasks-tab-slider"
-              className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-              transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-            />
-          )}
-          <ListTodo className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeTab === 'tasks' ? 'text-slate-950' : 'text-slate-100'}`} />
-          <span className="relative z-10">Tasks</span>
-        </button>
+      <div className="flex items-center justify-between gap-2">
+        <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none w-fit shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('tasks')}
+            className={`relative flex items-center justify-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+              activeTab === 'tasks' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+            }`}
+          >
+            {activeTab === 'tasks' && (
+              <motion.div
+                layoutId="tasks-tab-slider"
+                className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+              />
+            )}
+            <ListTodo className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeTab === 'tasks' ? 'text-slate-950' : 'text-slate-100'}`} />
+            <span className="relative z-10">Tasks</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('activity')}
-          className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-            activeTab === 'activity' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-          }`}
-        >
-          {activeTab === 'activity' && (
-            <motion.div
-              layoutId="tasks-tab-slider"
-              className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-              transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-            />
-          )}
-          <Clock className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeTab === 'activity' ? 'text-slate-950' : 'text-slate-100'}`} />
-          <span className="relative z-10">Activity Log</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('activity')}
+            className={`relative flex items-center justify-center gap-1.5 sm:gap-2.5 px-2.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+              activeTab === 'activity' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
+            }`}
+          >
+            {activeTab === 'activity' && (
+              <motion.div
+                layoutId="tasks-tab-slider"
+                className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+              />
+            )}
+            <Clock className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeTab === 'activity' ? 'text-slate-950' : 'text-slate-100'}`} />
+            <span className="relative z-10">Activity Log</span>
+          </button>
+        </div>
+
+        {activeTab === 'tasks' && (
+          <div className="flex sm:hidden items-center gap-2 shrink-0">
+            <FilterSelect
+              value={selectedCategory}
+              onChange={(event) => setSelectedCategory(event.target.value)}
+              label={`All (${categoryCounts.all || 0})`}
+              icon={Filter}
+              mobileIconOnly
+              title="Filter task categories"
+            >
+              {TASK_CATEGORIES
+                .filter((c) => c.id !== 'all' && (categoryCounts[c.id] || 0) > 0)
+                .map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.label} ({categoryCounts[cat.id] || 0})
+                  </option>
+                ))}
+            </FilterSelect>
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((open) => !open)}
+              className={`relative h-9 w-9 flex items-center justify-center rounded-xl border transition-colors ${
+                taskSearch
+                  ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300'
+                  : 'border-[#1c2d46] bg-[#0c1626] text-slate-400 hover:text-white'
+              }`}
+              title={mobileSearchOpen ? 'Close task search' : 'Search tasks'}
+              aria-label={mobileSearchOpen ? 'Close task search' : 'Search tasks'}
+            >
+              {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+              {taskSearch && !mobileSearchOpen && (
+                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400 ring-2 ring-[#0d1829]" />
+              )}
+            </button>
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -354,17 +394,7 @@ export default function SystemTasks() {
       ) : activeTab === 'tasks' ? (
         <div className="space-y-5">
           {/* Smart Filter & Category Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Mobile dropdown */}
-            <div className="sm:hidden w-full">
-              <CustomSelect
-                value={selectedCategory}
-                onChange={setSelectedCategory}
-                options={TASK_CATEGORIES
-                  .filter((c) => c.id === 'all' || (categoryCounts[c.id] || 0) > 0)
-                  .map((c) => ({ value: c.id, label: `${c.label} (${categoryCounts[c.id] || 0})` }))}
-              />
-            </div>
+          <div className={`${mobileSearchOpen ? 'flex' : 'hidden'} sm:flex flex-col sm:flex-row sm:items-center justify-between gap-3`}>
 
             {/* Desktop category pills */}
             <div className="hidden sm:flex flex-wrap items-center gap-2">
@@ -397,6 +427,7 @@ export default function SystemTasks() {
                 value={taskSearch}
                 onChange={(e) => setTaskSearch(e.target.value)}
                 placeholder="Filter tasks..."
+                autoFocus={mobileSearchOpen}
                 className="w-full h-9 pl-8 pr-7 bg-[#0c1626] border border-[#1c2d46] rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
               />
               {taskSearch && (
@@ -404,6 +435,8 @@ export default function SystemTasks() {
                   type="button"
                   onClick={() => setTaskSearch('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300"
+                  title="Clear task search"
+                  aria-label="Clear task search"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

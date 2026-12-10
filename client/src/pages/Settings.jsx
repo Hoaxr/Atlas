@@ -808,7 +808,7 @@ export default function Settings() {
       </AnimatePresence>
 
       {/* Main Content Area */}
-      <div className="space-y-6 pt-1 pb-24 min-h-[60vh]">
+      <div className="space-y-6 pt-1 pb-24 min-h-[60vh]" style={{ paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))' }}>
         {status.message && (
           <div className={`w-full flex items-center space-x-2 p-4 rounded-xl ${status.type === 'success' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
             {status.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
@@ -927,7 +927,7 @@ export default function Settings() {
 
       {/* Bottom Fixed Bar */}
       {['general', 'security', 'connections', 'indexers', 'clients', 'naming', 'subtitles', 'library'].includes(activeTab) && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#101b2b]/95 backdrop-blur-md border-t border-slate-800/80 px-3 py-3 lg:h-20 flex items-center">
+        <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#101b2b]/95 backdrop-blur-md border-t border-slate-800/80 px-3 py-3 lg:h-20 flex items-center" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
           <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-end">
             <button
               onClick={handleSave}

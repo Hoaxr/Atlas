@@ -18,6 +18,7 @@ import AddBookModal from '../components/books/AddBookModal';
 import ManualSearchModal from '../components/ManualSearchModal';
 import BookCard from '../components/books/BookCard';
 import EmptyState from '../components/shared/EmptyState';
+import MobilePosterSizeControl from '../components/shared/MobilePosterSizeControl';
 import { FilterSelect } from '../components/shared/FilterSelect';
 
 export default function Books() {
@@ -204,11 +205,6 @@ export default function Books() {
 
   const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0);
   const activeCount = activeTab === 'authors' ? filteredAuthors.length : activeTab === 'books' ? filteredBooks.length : filteredFiles.length;
-  const activeCountLabel = activeTab === 'authors'
-    ? `${activeCount} ${activeCount === 1 ? 'author' : 'authors'}`
-    : activeTab === 'books'
-      ? `${activeCount} ${activeCount === 1 ? 'book' : 'books'}`
-      : `${activeCount} ${activeCount === 1 ? 'file' : 'files'}`;
 
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
   const cardScale = useMemo(() => getPosterCardScale(posterSize), [posterSize]);
@@ -221,6 +217,9 @@ export default function Books() {
             <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
               <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Books</span>
+              <span className="shrink-0 text-sm sm:text-base font-semibold text-slate-400">
+                ({activeCount})
+              </span>
             </h1>
             <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
               Your tracked eBooks, audiobooks, and authors.
@@ -285,7 +284,7 @@ export default function Books() {
 
       <div className="flex flex-col gap-2.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
-          <div className="relative flex items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-x-auto scrollbar-none">
+          <div className="relative flex w-full sm:w-auto items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-hidden">
             {[
               { key: 'books', label: 'Books', icon: BookOpen, count: books.length },
               { key: 'authors', label: 'Authors', icon: User, count: authors.length },
@@ -297,7 +296,7 @@ export default function Books() {
                   key={key}
                   type="button"
                   onClick={() => setTab(key)}
-                  className={`relative h-8 px-2.5 sm:px-3.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors duration-150 shrink-0 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
+                  className={`relative flex flex-1 sm:flex-none min-w-0 h-9 px-2 sm:px-4 rounded-lg text-sm font-semibold items-center justify-center gap-1 sm:gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
                 >
                   {isActive && (
                     <motion.div
@@ -306,9 +305,9 @@ export default function Books() {
                       transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                     />
                   )}
-                  <Icon className={`relative z-10 w-3.5 h-3.5 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
-                  <span className="relative z-10">{label}</span>
-                  <span className={`relative z-10 text-[10px] font-mono ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
+                  <Icon className={`relative z-10 w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
+                  <span className="relative z-10 truncate">{label}</span>
+                  <span className={`relative z-10 text-xs shrink-0 ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
                     ({count})
                   </span>
                 </button>
@@ -377,8 +376,6 @@ export default function Books() {
           </div>
 
           <div className="flex items-center justify-end gap-3 sm:gap-4 shrink-0 ml-auto">
-            <span className="text-xs text-slate-400 font-medium hidden sm:inline truncate">{activeCountLabel}</span>
-
             {activeTab !== 'files' && (
               <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0">
                 <button
@@ -407,6 +404,10 @@ export default function Books() {
             )}
 
             {layoutMode === 'grid' && activeTab !== 'files' && (
+              <MobilePosterSizeControl posterSize={posterSize} onChange={setPosterSize} />
+            )}
+
+            {layoutMode === 'grid' && activeTab !== 'files' && (
               <div className="hidden sm:flex items-center gap-2 bg-[#101e31] px-2.5 py-1.5 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0">
                 <button type="button" onClick={() => setPosterSize(Math.max(90, posterSize - 15))} className="p-0.5 text-slate-400 hover:text-white" aria-label="Smaller cards">
                   <Grid3x3 className="w-3.5 h-3.5" />
@@ -429,34 +430,6 @@ export default function Books() {
             )}
           </div>
           </div>
-        </div>
-
-        {/* Mobile-only item count + poster size slider */}
-        <div className="flex sm:hidden items-center justify-between gap-3 px-0.5 pt-0.5">
-          <span className="text-xs text-slate-400 font-medium truncate">
-            {activeCountLabel}
-          </span>
-          {layoutMode === 'grid' && activeTab !== 'files' && (
-            <div className="flex items-center gap-2 shrink-0 bg-[#101e31] px-2.5 py-1 rounded-xl border border-[#1c2d46] shadow-inner select-none">
-              <button type="button" onClick={() => setPosterSize(Math.max(90, posterSize - 15))} className="p-1 text-slate-400 hover:text-white transition-colors" aria-label="Smaller cards">
-                <Grid3x3 className="w-3.5 h-3.5" />
-              </button>
-              <input
-                type="range"
-                min="90"
-                max="240"
-                step="5"
-                value={posterSize}
-                onChange={(e) => setPosterSize(Number(e.target.value))}
-                onDoubleClick={() => setPosterSize(180)}
-                style={{ background: `linear-gradient(to right, #38a7f4 0%, #38a7f4 ${sliderPercent}%, #101e31 ${sliderPercent}%, #101e31 100%)` }}
-                className="w-24 xs:w-28 h-1.5 rounded-full appearance-none cursor-pointer border border-[#1c2d46] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#42a8f8] [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:cursor-pointer"
-              />
-              <button type="button" onClick={() => setPosterSize(Math.min(240, posterSize + 15))} className="p-1 text-slate-400 hover:text-white transition-colors" aria-label="Larger cards">
-                <LayoutGrid className="w-4 h-4" />
-              </button>
-            </div>
-          )}
         </div>
 
         {showFilters && (
