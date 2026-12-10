@@ -405,7 +405,7 @@ function parseSubtitles(rawInput, options = {}) {
           '&quot;': '"',
           '&apos;': "'",
           '&#39;': "'"
-        })[entity])
+        })[entity]);
       let previousText;
       do {
         previousText = text;
