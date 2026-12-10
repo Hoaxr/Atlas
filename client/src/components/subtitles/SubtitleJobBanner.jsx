@@ -25,6 +25,8 @@ export default function SubtitleJobBanner() {
   // Listen to WebSocket messages
   useEffect(() => {
     const handleWsEvent = (e) => {
+      if (e.type === 'message' && e.origin !== window.location.origin) return;
+
       try {
         const data = e.detail || e.data;
         if (data && data.type === 'SUBTITLE_JOB_UPDATE' && data.job) {
