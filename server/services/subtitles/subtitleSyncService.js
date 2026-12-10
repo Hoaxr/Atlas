@@ -48,7 +48,7 @@ const probeMediaDuration = async (filePath) => {
       return { durationSec: sec, durationMs: Math.round(sec * 1000) };
     }
   } catch (err) {
-    console.warn('%s', safeLogValue(`[SubtitleSyncService] Failed to probe duration for ${filePath}: ${err.message}`));
+    console.warn('%s', safeLogValue(`[SubtitleSyncService] Failed to probe duration for ${filePath}: ${err.message}`).replace(/\n|\r/g, ''));
   }
   return null;
 };

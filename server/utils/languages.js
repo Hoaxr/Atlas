@@ -148,17 +148,17 @@ const splitSubtitleFilenameTokens = (filename) => {
     token = '';
   };
 
-  for (let i = 0; i < boundedFilename.length; i++) {
+  for (let i = 0; i < MAX_SUBTITLE_FILENAME_LENGTH && i < boundedFilename.length; i++) {
     const character = boundedFilename[i];
     if (character === '.' || character === '_' || /\s/.test(character)) {
       pushToken();
       if (/\s/.test(character)) {
-        while (i + 1 < boundedFilename.length && /\s/.test(boundedFilename[i + 1])) i++;
+        while (i + 1 < MAX_SUBTITLE_FILENAME_LENGTH && i + 1 < boundedFilename.length && /\s/.test(boundedFilename[i + 1])) i++;
         if (boundedFilename[i + 1] === '-') {
           const afterHyphen = i + 2;
-          if (afterHyphen < boundedFilename.length && /\s/.test(boundedFilename[afterHyphen])) {
+          if (afterHyphen < MAX_SUBTITLE_FILENAME_LENGTH && afterHyphen < boundedFilename.length && /\s/.test(boundedFilename[afterHyphen])) {
             i = afterHyphen;
-            while (i + 1 < boundedFilename.length && /\s/.test(boundedFilename[i + 1])) i++;
+            while (i + 1 < MAX_SUBTITLE_FILENAME_LENGTH && i + 1 < boundedFilename.length && /\s/.test(boundedFilename[i + 1])) i++;
           }
         }
       }

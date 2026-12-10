@@ -32,9 +32,9 @@ class UserProvisioningService {
           }
         });
         results.jellyfin = 'success';
-        console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Jellyfin.`));
+        console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Jellyfin.`).replace(/\n|\r/g, ''));
       } catch (err) {
-        console.error('%s %s', '[UserProvisioning] Failed to create user in Jellyfin:', safeLogValue(err.response?.data || err.message));
+        console.error('%s %s', '[UserProvisioning] Failed to create user in Jellyfin:', safeLogValue(err.response?.data || err.message).replace(/\n|\r/g, ''));
         results.jellyfin = 'failed';
       }
     }
@@ -48,9 +48,9 @@ class UserProvisioningService {
           headers: { 'X-Emby-Token': embyApiKey }
         });
         results.emby = 'success';
-        console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Emby.`));
+        console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Emby.`).replace(/\n|\r/g, ''));
       } catch (err) {
-        console.error('%s %s', '[UserProvisioning] Failed to create user in Emby:', safeLogValue(err.response?.data || err.message));
+        console.error('%s %s', '[UserProvisioning] Failed to create user in Emby:', safeLogValue(err.response?.data || err.message).replace(/\n|\r/g, ''));
         results.emby = 'failed';
       }
     }
@@ -91,9 +91,9 @@ class UserProvisioningService {
           });
 
           results.plex = 'success';
-          console.log('%s', safeLogValue(`[UserProvisioning] Invited ${email} to Plex server.`));
+          console.log('%s', safeLogValue(`[UserProvisioning] Invited ${email} to Plex server.`).replace(/\n|\r/g, ''));
         } catch (err) {
-          console.error('%s %s', '[UserProvisioning] Failed to invite user to Plex:', safeLogValue(err.response?.data || err.message));
+          console.error('%s %s', '[UserProvisioning] Failed to invite user to Plex:', safeLogValue(err.response?.data || err.message).replace(/\n|\r/g, ''));
           results.plex = 'failed';
         }
       }

@@ -139,7 +139,7 @@ const addTorrent = async (torrentUrl, type = 'movie', clientId = null) => {
   validateTorrentUrl(torrentUrl);
   const client = getClient(clientId);
   if (!client) throw new Error('No download client configured');
-  console.log('%s', safeLogValue(`[DownloadClient] Adding ${type} torrent via ${client.type} (id=${client.id}): ${String(torrentUrl).substring(0, 80)}...`));
+  console.log('%s', safeLogValue(`[DownloadClient] Adding ${type} torrent via ${client.type} (id=${client.id}): ${String(torrentUrl).substring(0, 80)}...`).replace(/\n|\r/g, ''));
   return getAdapter(client).addTorrent(client, torrentUrl, type);
 };
 

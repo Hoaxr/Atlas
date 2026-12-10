@@ -608,7 +608,7 @@ const ensureAlbumCover = async (mbid, coverUrl) => {
       await downloadExternalImage(coverUrl, dest);
       return dest;
     } catch (err) {
-      console.error('%s', safeLogValue(`[ImageService] Failed to cache album cover for ${mbid}: ${err.message}`));
+      console.error('%s', safeLogValue(`[ImageService] Failed to cache album cover for ${mbid}: ${err.message}`).replace(/\n|\r/g, ''));
       return null;
     } finally {
       _musicInFlight.delete(key);

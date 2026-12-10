@@ -351,7 +351,7 @@ const getMovieReleaseDates = async (tmdbId) => {
     if (physicalDate) return physicalDate;
     return null;
   } catch (err) {
-    console.error('%s', safeLogValue(`[TMDB] Failed to fetch release dates for movie ${tmdbId}: ${err.message}`));
+    console.error('%s', safeLogValue(`[TMDB] Failed to fetch release dates for movie ${tmdbId}: ${err.message}`).replace(/\n|\r/g, ''));
     return null;
   }
 };
@@ -496,7 +496,7 @@ const getPersonById = async (personId) => {
     });
     return response.data;
   } catch (err) {
-    console.error('%s', safeLogValue(`[TMDB] Failed to fetch person ${personId}: ${err.message}`));
+    console.error('%s', safeLogValue(`[TMDB] Failed to fetch person ${personId}: ${err.message}`).replace(/\n|\r/g, ''));
     return null;
   }
 };

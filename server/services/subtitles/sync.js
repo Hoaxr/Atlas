@@ -44,7 +44,7 @@ const syncMovieSubtitles = async (movieId, filePath = null) => {
     invalidateStats();
     return normalized;
   } catch (err) {
-    console.warn('%s', safeLogValue(`[SubtitleSync] Failed to sync movie subtitles for ${movieId}: ${err.message}`));
+    console.warn('%s', safeLogValue(`[SubtitleSync] Failed to sync movie subtitles for ${movieId}: ${err.message}`).replace(/\n|\r/g, ''));
     return [];
   }
 };

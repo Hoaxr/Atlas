@@ -12,7 +12,6 @@ const { findLargestVideoFile } = require('../utils/fileUtils');
 const { parseResolution, parseCodec } = require('../utils/mediaParsing');
 const { parseAudioFromFileName } = require('../utils/videoUtils');
 const { scanSubtitleLangs } = require('./scanner/fileScanner');
-const { safeLogValue } = require('../utils/safeLog');
 
 
 const addMovie = async (tmdbId, rootFolderPath = null) => {
@@ -127,8 +126,8 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
               result.lastInsertRowid
             );
           }
-        } catch (probeErr) {
-          console.error('%s', safeLogValue(`[LibraryService] Failed to probe existing video file in ${targetFolder}: ${probeErr.message}`));
+        } catch {
+          console.error('[LibraryService] Failed to probe existing video file.');
         }
       }
     }

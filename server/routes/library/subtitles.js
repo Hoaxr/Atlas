@@ -204,7 +204,7 @@ router.post('/translate', async (req, res, _next) => {
       jobs
     });
   } catch (err) {
-    console.error('%s', safeLogValue(`[SubtitlesAPI] /translate error: ${err.message}`));
+    console.error('%s', safeLogValue(`[SubtitlesAPI] /translate error: ${err.message}`).replace(/\n|\r/g, ''));
     res.status(400).json({ status: 'error', message: err.message });
   }
 });

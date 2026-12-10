@@ -55,7 +55,7 @@ const throttledGet = async (url, params = {}, maxRetries = 3) => {
       const status = err.response?.status;
       if ((status === 503 || status === 429) && attempt < maxRetries) {
         const backoffMs = attempt * 1500;
-        console.warn('%s', safeLogValue(`[MusicMetadata] MusicBrainz ${status} on ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxRetries})...`));
+        console.warn('%s', safeLogValue(`[MusicMetadata] MusicBrainz ${status} on ${url}, retrying in ${backoffMs}ms (attempt ${attempt}/${maxRetries})...`).replace(/\n|\r/g, ''));
         await new Promise(r => setTimeout(r, backoffMs));
         continue;
       }

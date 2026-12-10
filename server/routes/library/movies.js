@@ -517,7 +517,7 @@ router.post('/:id/translate-subs', async (req, res, _next) => {
     }
 
     const enSrtContent = await fsp.readFile(enSubPath, 'utf8');
-    console.log('%s', safeLogValue(`[translate-subs] Translating movie ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`));
+    console.log('%s', safeLogValue(`[translate-subs] Translating movie ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`).replace(/\n|\r/g, ''));
     const translatedText = await translateSrt(enSrtContent, targetLang);
     if (!await writeFileIfAbsent(targetSubPath, translatedText)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
@@ -529,7 +529,7 @@ router.post('/:id/translate-subs', async (req, res, _next) => {
 
     res.json({ status: 'success', message: `Translated to ${targetLang}`, data: { file: `${parsedPath.name}.${langCode}.srt` } });
   } catch (err) {
-    console.error('%s', safeLogValue(`[translate-subs] Movie ${req.params.id} failed: ${err?.message} ${err?.cause?.message || ''}`));
+    console.error('%s', safeLogValue(`[translate-subs] Movie ${req.params.id} failed: ${err?.message} ${err?.cause?.message || ''}`).replace(/\n|\r/g, ''));
     res.status(500).json({ status: 'error', message: err?.message || 'Translation failed' });
   }
 });
@@ -549,7 +549,7 @@ router.post('/:id/download-subs', async (req, res, _next) => {
 
     const parsedPath = path.parse(movie.file_path);
     const cleanBaseName = parsedPath.name.replace(/\.+$/, '');
-    const safeLangCode = (String(langCode || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '')) || 'en';
+    const safeLangCode = (String(langCode).trim().toLowerCase().replace(/[^a-z0-9]/g, '')) || 'en';
 
     // If an OpenSubtitles fileId is provided, download by file ID
     if ((provider === 'OpenSubtitles' || !provider) && fileId) {
@@ -643,7 +643,7 @@ router.post('/:id/download-subs', async (req, res, _next) => {
       return res.status(404).json({ status: 'error', message: subErr.message || `No subtitle found for "${langCode}"` });
     }
   } catch (err) {
-    console.error('%s', safeLogValue(`[download-subs] Movie ${req.params.id} error: ${err?.message}`));
+    console.error('%s', safeLogValue(`[download-subs] Movie ${req.params.id} error: ${err?.message}`).replace(/\n|\r/g, ''));
     res.status(500).json({ status: 'error', message: err?.message || 'Download failed' });
   }
 });

@@ -409,9 +409,9 @@ const pushToSimklOnWatched = async (tmdbId, type, watched, seasonNumber, episode
       }
     }
     const detail = type === 'show' && seasonNumber !== undefined ? `S${seasonNumber}E${episodeNumber}` : type;
-    console.log('%s', safeLogValue(`[SimklSync] ${watched ? 'Pushed watched' : 'Removed watched'} for ${detail} (TMDB ${tmdbId}) to Simkl`));
+    console.log('%s', safeLogValue(`[SimklSync] ${watched ? 'Pushed watched' : 'Removed watched'} for ${detail} (TMDB ${tmdbId}) to Simkl`).replace(/\n|\r/g, ''));
   } catch (error) {
-    console.error('%s', safeLogValue(`[SimklSync] Failed to ${watched ? 'push watched' : 'remove watched'} to Simkl: ${error.message}`));
+    console.error('%s', safeLogValue(`[SimklSync] Failed to ${watched ? 'push watched' : 'remove watched'} to Simkl: ${error.message}`).replace(/\n|\r/g, ''));
   }
 };
 

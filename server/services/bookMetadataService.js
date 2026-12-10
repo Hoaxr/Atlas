@@ -199,7 +199,7 @@ const getAuthor = async (olid) => {
     setCached(cacheKey, author);
     return author;
   } catch (err) {
-    console.error('%s', safeLogValue(`[BookMetadata] getAuthor(${clean}) failed: ${err.message}`));
+    console.error('%s', safeLogValue(`[BookMetadata] getAuthor(${clean}) failed: ${err.message}`).replace(/\n|\r/g, ''));
     return null;
   }
 };
@@ -238,7 +238,7 @@ const getAuthorWorks = async (olid, limit = 50) => {
     setCached(cacheKey, works);
     return works;
   } catch (err) {
-    console.error('%s', safeLogValue(`[BookMetadata] getAuthorWorks(${clean}) failed: ${err.message}`));
+    console.error('%s', safeLogValue(`[BookMetadata] getAuthorWorks(${clean}) failed: ${err.message}`).replace(/\n|\r/g, ''));
     return [];
   }
 };
@@ -278,7 +278,7 @@ const getWork = async (olid) => {
     setCached(cacheKey, work);
     return work;
   } catch (err) {
-    console.error('%s', safeLogValue(`[BookMetadata] getWork(${clean}) failed: ${err.message}`));
+    console.error('%s', safeLogValue(`[BookMetadata] getWork(${clean}) failed: ${err.message}`).replace(/\n|\r/g, ''));
     return null;
   }
 };

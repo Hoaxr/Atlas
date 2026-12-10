@@ -45,7 +45,7 @@ router.post('/download-client', async (req, res, next) => {
     }
 
     const { name } = req.body || {};
-    console.log('%s', safeLogValue(`[Webhook] Received download client notification${name ? ` for: ${name}` : ''}`));
+    console.log('%s', safeLogValue(`[Webhook] Received download client notification${name ? ` for: ${name}` : ''}`).replace(/\n|\r/g, ''));
 
     // Fire-and-forget the media_mover task.
     // It is protected from overlapping runs by taskRegistry

@@ -66,7 +66,7 @@ class NotificationService {
     // 1. Grab
     const notifyOnGrab = getSetting('notifyOnGrab') === 'true';
     if (grabEvents.includes(event.message) && notifyOnGrab) {
-      console.log('%s', safeLogValue(`[NotificationService] Grab notification triggered: ${event.metadata?.title}`));
+      console.log('%s', safeLogValue(`[NotificationService] Grab notification triggered: ${event.metadata?.title}`).replace(/\n|\r/g, ''));
       await this.sendNotification('Media Grabbed', `Sent to download client`, event.metadata);
       return;
     }
@@ -78,10 +78,10 @@ class NotificationService {
       const notifyOnDownload = getSetting('notifyOnDownload') === 'true';
 
       if (isUpgrade && notifyOnUpgrade) {
-        console.log('%s', safeLogValue(`[NotificationService] Upgrade notification triggered: ${event.metadata?.title}`));
+        console.log('%s', safeLogValue(`[NotificationService] Upgrade notification triggered: ${event.metadata?.title}`).replace(/\n|\r/g, ''));
         await this.sendNotification('Media Upgraded', `Upgraded to higher quality release`, event.metadata);
       } else if (!isUpgrade && notifyOnDownload) {
-        console.log('%s', safeLogValue(`[NotificationService] Download notification triggered: ${event.metadata?.title}`));
+        console.log('%s', safeLogValue(`[NotificationService] Download notification triggered: ${event.metadata?.title}`).replace(/\n|\r/g, ''));
         await this.sendNotification('Download Complete', `Has been imported`, event.metadata);
       }
 
