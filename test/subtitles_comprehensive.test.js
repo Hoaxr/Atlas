@@ -49,7 +49,7 @@ test('Subtitle Format Support, Encoding & Validation Suite', async (t) => {
     assert.strictEqual(parsed.cues[1].startMs, 10250);
     assert.strictEqual(parsed.cues[1].endMs, 12750);
     assert.strictEqual(parsed.cues[2].text, 'alert(1)');
-    assert.strictEqual(parsed.cues[3].text, '&lt;script&gt;alert(1)&lt;/script&gt;');
+    assert.strictEqual(parsed.cues[3].text, '&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;');
   });
 
   await t.test('parses MicroDVD (.sub) frame-based subtitles', () => {

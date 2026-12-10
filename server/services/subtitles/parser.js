@@ -398,8 +398,8 @@ function parseSubtitles(rawInput, options = {}) {
         : (durMatch ? startMs + parseTtmlTime(durMatch[1], options.fps || 23.976) : startMs + 2000);
       const text = m[2]
         .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/&(amp|lt|gt|quot|apos|#39);/g, entity => ({
-          '&amp;': '&',
+        .replace(/&amp;(?!lt;|gt;)/g, '&')
+        .replace(/&(lt|gt|quot|apos|#39);/g, entity => ({
           '&lt;': '<',
           '&gt;': '>',
           '&quot;': '"',
