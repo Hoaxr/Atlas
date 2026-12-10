@@ -23,7 +23,7 @@ const WIZARD_STEPS = [
 
 const LIBRARY_TYPES = [
   { type: 'movies',    label: 'Movies',    icon: Film,          placeholder: '/data/movies' },
-  { type: 'shows',     label: 'TV Shows',  icon: Tv,            placeholder: '/data/tvshows' },
+  { type: 'tv',        label: 'TV Shows',  icon: Tv,            placeholder: '/data/tvshows' },
   { type: 'music',     label: 'Music',     icon: Music,         placeholder: '/data/music' },
   { type: 'books',     label: 'Books',     icon: BookOpen,      placeholder: '/data/books' },
   { type: 'downloads', label: 'Downloads', icon: HardDrive,     placeholder: '/data/downloads' },
@@ -80,6 +80,7 @@ export default function Setup() {
   const [paths, setPaths] = useState([]);
   const [newPathType, setNewPathType] = useState('movies');
   const [newPath, setNewPath] = useState('');
+  const [loadingPaths, setLoadingPaths] = useState(false);
   const [browsing, setBrowsing] = useState(false);
   const [browseDir, setBrowseDir] = useState('/');
   const [browseEntries, setBrowseEntries] = useState([]);
@@ -148,6 +149,25 @@ export default function Setup() {
 
     return () => { active = false; };
   }, [navigate]);
+
+  useEffect(() => {
+    if (checking || step !== 1 || isPreview || !localStorage.getItem('atlas_token')) return undefined;
+
+    let active = true;
+    setLoadingPaths(true);
+    api.get('/library/paths')
+      .then((res) => {
+        if (active) setPaths(Array.isArray(res.data?.data) ? res.data.data : []);
+      })
+      .catch(() => {
+        if (active) customAlert('Could not load saved library paths', 'error');
+      })
+      .finally(() => {
+        if (active) setLoadingPaths(false);
+      });
+
+    return () => { active = false; };
+  }, [checking, step, isPreview]);
 
   const loadFolder = async (dirPath) => {
     setBrowsing(true);
@@ -518,13 +538,16 @@ export default function Setup() {
                 {LIBRARY_TYPES.map((lt) => {
                   const Icon = lt.icon;
                   const active = newPathType === lt.type;
+                  const configured = paths.some((path) => path.type === lt.type);
                   return (
                     <button
                       key={lt.type}
                       type="button"
                       onClick={() => setNewPathType(lt.type)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 border transition-all ${
-                        active
+                        configured
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                          : active
                           ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
                           : 'bg-[#08101c] text-slate-300 border-[#1c2d46] hover:border-slate-600'
                       }`}
@@ -609,6 +632,12 @@ export default function Setup() {
               ) : null}
 
               {/* Added Paths List */}
+              {loadingPaths && (
+                <div className="flex items-center gap-2 text-xs text-slate-400">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  Loading saved library paths…
+                </div>
+              )}
               {paths.length > 0 && (
                 <div className="space-y-2">
                   {paths.map((p) => (
