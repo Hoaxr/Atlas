@@ -5,7 +5,7 @@ import { VirtuosoGrid } from 'react-virtuoso';
 import {
   BookOpen, Headphones, Search, Plus, LayoutGrid, Grid3x3, List, User, FileText,
   CheckCircle2, AlertCircle, ChevronRight, X, Filter, RotateCcw,
-  CheckSquare, Square, Trash2, Eye, EyeOff, Bookmark, Download, ArrowUpDown
+  CheckSquare, Square, Trash2, Eye, EyeOff, Bookmark, Download, ArrowUpDown, Tag
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -19,7 +19,8 @@ import ManualSearchModal from '../components/ManualSearchModal';
 import BookCard from '../components/books/BookCard';
 import EmptyState from '../components/shared/EmptyState';
 import MobilePosterSizeControl from '../components/shared/MobilePosterSizeControl';
-import { FilterSelect } from '../components/shared/FilterSelect';
+import { FilterSelect, MultiFilterSelect } from '../components/shared/FilterSelect';
+import { collectGenreNames, matchesAnyGenre, standardizeBookGenres } from '../lib/genreUtils';
 
 export default function Books() {
   const navigate = useNavigate();
@@ -35,6 +36,7 @@ export default function Books() {
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [genreFilter, setGenreFilter] = useState([]);
   const [sortKey, setSortKey] = useState('added_desc');
 
   const [selectMode, setSelectMode] = useState(false);
@@ -164,6 +166,7 @@ export default function Books() {
   };
 
   const filteredBooks = useMemo(() => {
+    const selectedGenres = new Set(genreFilter.map((genre) => genre.toLowerCase()));
     return books
       .filter((b) => {
         if (statusFilter === 'downloaded' && b.status !== 'downloaded') return false;
@@ -171,6 +174,7 @@ export default function Books() {
         if (statusFilter === 'monitored' && !b.monitored) return false;
         if (typeFilter === 'ebook' && !(b.has_ebook || b.book_type === 'ebook')) return false;
         if (typeFilter === 'audiobook' && !(b.has_audiobook || b.book_type === 'audiobook')) return false;
+        if (!matchesAnyGenre(b.genres, selectedGenres, standardizeBookGenres)) return false;
         return true;
       })
       .sort((a, b) => {
@@ -180,7 +184,9 @@ export default function Books() {
         if (sortKey === 'year_asc') return (a.release_year || 0) - (b.release_year || 0);
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [books, statusFilter, typeFilter, sortKey]);
+  }, [books, statusFilter, typeFilter, genreFilter, sortKey]);
+
+  const genreOptions = useMemo(() => collectGenreNames(books, standardizeBookGenres), [books]);
 
   const filteredAuthors = useMemo(() => {
     return authors
@@ -203,7 +209,7 @@ export default function Books() {
     });
   }, [files, typeFilter]);
 
-  const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0);
+  const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0) + (activeTab === 'books' && genreFilter.length > 0 ? 1 : 0);
   const activeCount = activeTab === 'authors' ? filteredAuthors.length : activeTab === 'books' ? filteredBooks.length : filteredFiles.length;
 
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
@@ -360,19 +366,6 @@ export default function Books() {
               )}
             </button>
 
-            {activeTab === 'books' && (
-              <button
-                onClick={() => {
-                  if (selectMode) setSelectedBookIds(new Set());
-                  setSelectMode(!selectMode);
-                }}
-                className={`w-9 h-9 sm:w-auto sm:h-auto p-0 sm:px-3.5 sm:py-2 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors shrink-0 ${selectMode ? 'bg-[#0d2b51] text-[#e7ecf6] border-[#1b4273]' : 'bg-[#101e31] text-slate-300 border-[#1c2d46] hover:border-slate-600 hover:text-white'}`}
-                title="Select"
-              >
-                {selectMode ? <CheckSquare className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-cyan-400" /> : <Square className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400" />}
-                <span className="hidden md:inline">Select</span>
-              </button>
-            )}
           </div>
 
           <div className="flex items-center justify-end gap-3 sm:gap-4 shrink-0 ml-auto">
@@ -435,21 +428,43 @@ export default function Books() {
         {showFilters && (
           <div className="p-3 sm:p-4 rounded-xl bg-slate-900/60 border border-slate-800/80 mt-1 flex flex-wrap items-center gap-2">
             {activeTab !== 'files' && (
-              <FilterSelect value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} label="All Statuses">
+              <FilterSelect
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                label="All Statuses"
+                icon={CheckCircle2}
+              >
                 <option value="monitored">Monitored</option>
                 <option value="downloaded">Downloaded</option>
                 <option value="missing">Missing</option>
               </FilterSelect>
             )}
             {activeTab !== 'authors' && (
-              <FilterSelect value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} label="All Formats">
+              <FilterSelect
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                label="All Formats"
+                icon={BookOpen}
+              >
                 <option value="ebook">eBooks</option>
                 <option value="audiobook">Audiobooks</option>
               </FilterSelect>
             )}
+            {activeTab === 'books' && genreOptions.length > 0 && (
+              <MultiFilterSelect
+                values={genreFilter}
+                onChange={setGenreFilter}
+                label="All Genres"
+                icon={Tag}
+              >
+                {genreOptions.map((genre) => (
+                  <option key={genre} value={genre}>{genre}</option>
+                ))}
+              </MultiFilterSelect>
+            )}
             {activeFilterCount > 0 && (
               <button
-                onClick={() => { setStatusFilter('all'); setTypeFilter('all'); }}
+                onClick={() => { setStatusFilter('all'); setTypeFilter('all'); setGenreFilter([]); }}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-rose-400 bg-slate-800/60 px-2.5 py-1.5 rounded-xl border border-white/5"
               >
                 <RotateCcw className="w-3 h-3" /> Clear filters

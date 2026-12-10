@@ -7,7 +7,7 @@ import {
   CheckCircle2, AlertCircle, Loader2, X,
   Play, Sparkles, Filter, RotateCcw,
   CheckSquare, Square, Trash2, Eye, EyeOff,
-  Bookmark, ArrowUpDown
+  Bookmark, ArrowUpDown, Tag
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -23,7 +23,13 @@ import ManualSearchModal from '../components/ManualSearchModal';
 import AlbumCard from '../components/music/AlbumCard';
 import EmptyState from '../components/shared/EmptyState';
 import MobilePosterSizeControl from '../components/shared/MobilePosterSizeControl';
-import { FilterSelect } from '../components/shared/FilterSelect';
+import { FilterSelect, MultiFilterSelect } from '../components/shared/FilterSelect';
+import {
+  addArtistGenreFallback,
+  collectGenreNames,
+  matchesAnyGenre,
+  standardizeMusicGenres,
+} from '../lib/genreUtils';
 
 export default function Music() {
   const navigate = useNavigate();
@@ -61,6 +67,7 @@ export default function Music() {
   const [statusFilter, setStatusFilter] = useState('all'); // all, downloaded, missing, monitored
   const [typeFilter, setTypeFilter] = useState('all'); // all, album, single_ep, compilation
   const [formatFilter, setFormatFilter] = useState('all'); // all, flac, mp3
+  const [genreFilter, setGenreFilter] = useState([]);
   const [sortKey, setSortKey] = useState('added_desc');
   const [showFilters, setShowFilters] = useState(false);
   const [layoutMode, setLayoutMode] = useState(() => localStorage.getItem('atlas_music_layout') || 'grid');
@@ -71,13 +78,15 @@ export default function Music() {
     if (statusFilter !== 'all') count++;
     if (activeTab === 'albums' && typeFilter !== 'all') count++;
     if (activeTab === 'albums' && formatFilter !== 'all') count++;
+    if ((activeTab === 'albums' || activeTab === 'artists') && genreFilter.length > 0) count++;
     return count;
-  }, [statusFilter, typeFilter, formatFilter, activeTab]);
+  }, [statusFilter, typeFilter, formatFilter, genreFilter, activeTab]);
 
   const clearAllFilters = () => {
     setStatusFilter('all');
     setTypeFilter('all');
     setFormatFilter('all');
+    setGenreFilter([]);
   };
 
   // Poster card sizing
@@ -178,6 +187,7 @@ export default function Music() {
       if (
         data.type === 'MUSIC_ADDED' ||
         data.type === 'ALBUM_ADDED' ||
+        data.type === 'MUSIC_ARTIST_UPDATED' ||
         (data.message && data.message.toLowerCase().includes('scan complete'))
       ) {
         fetchData(true);
@@ -242,8 +252,13 @@ export default function Music() {
 
   // ── Filtering and Sorting ──────────────────────────────────────────────────
 
+  const albumGenresWithArtistFallback = useMemo(() => {
+    return addArtistGenreFallback(albums, artists);
+  }, [albums, artists]);
+
   const filteredAlbums = useMemo(() => {
-    return albums
+    const selectedGenres = new Set(genreFilter.map((genre) => genre.toLowerCase()));
+    return albumGenresWithArtistFallback
       .filter((album) => {
         if (statusFilter === 'downloaded' && album.status !== 'downloaded' && !(Number(album.downloaded_tracks) > 0)) return false;
         if (statusFilter === 'partial' && album.status !== 'partial') return false;
@@ -262,6 +277,7 @@ export default function Music() {
           if (formatFilter === 'flac' && !f.includes('flac')) return false;
           if (formatFilter === 'mp3' && !f.includes('mp3')) return false;
         }
+        if (!matchesAnyGenre(album.genres, selectedGenres, standardizeMusicGenres)) return false;
         return true;
       })
       .sort((a, b) => {
@@ -272,12 +288,36 @@ export default function Music() {
         if (sortKey === 'tracks_desc') return (b.track_count || 0) - (a.track_count || 0);
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [albums, statusFilter, typeFilter, formatFilter, sortKey]);
+  }, [albumGenresWithArtistFallback, statusFilter, typeFilter, formatFilter, genreFilter, sortKey]);
+
+  const genreOptions = useMemo(
+    () => collectGenreNames([...albumGenresWithArtistFallback, ...artists], standardizeMusicGenres),
+    [albumGenresWithArtistFallback, artists]
+  );
+
+  const artistsMatchingGenres = useMemo(() => {
+    const selectedGenres = new Set(genreFilter.map((genre) => genre.toLowerCase()));
+    if (selectedGenres.size === 0) return null;
+
+    const matchingArtistIds = new Set();
+    for (const album of albumGenresWithArtistFallback) {
+      if (matchesAnyGenre(album.genres, selectedGenres, standardizeMusicGenres)) {
+        matchingArtistIds.add(String(album.artist_id));
+      }
+    }
+    for (const artist of artists) {
+      if (matchesAnyGenre(artist.genres, selectedGenres, standardizeMusicGenres)) {
+        matchingArtistIds.add(String(artist.id));
+      }
+    }
+    return matchingArtistIds;
+  }, [albumGenresWithArtistFallback, artists, genreFilter]);
 
   const filteredArtists = useMemo(() => {
     return artists
       .filter((artist) => {
         if (statusFilter === 'monitored' && !artist.monitored) return false;
+        if (artistsMatchingGenres && !artistsMatchingGenres.has(String(artist.id))) return false;
         return true;
       })
       .sort((a, b) => {
@@ -286,7 +326,7 @@ export default function Music() {
         if (sortKey === 'name_asc') return (a.name || '').localeCompare(b.name || '');
         return new Date(b.added_at || 0) - new Date(a.added_at || 0);
       });
-  }, [artists, statusFilter, sortKey]);
+  }, [artists, artistsMatchingGenres, statusFilter, sortKey]);
 
   const filteredTracks = useMemo(() => {
     return tracks
@@ -610,6 +650,7 @@ export default function Music() {
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 label="All Statuses"
+                icon={CheckCircle2}
               >
                 <option value="monitored">Monitored</option>
                 <option value="downloaded">Downloaded</option>
@@ -622,6 +663,7 @@ export default function Music() {
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
                   label="All Types"
+                  icon={Disc}
                 >
                   <option value="album">Studio Albums</option>
                   <option value="single_ep">Singles & EPs</option>
@@ -634,10 +676,24 @@ export default function Music() {
                   value={formatFilter}
                   onChange={(e) => setFormatFilter(e.target.value)}
                   label="All Formats"
+                  icon={FileAudio}
                 >
                   <option value="flac">FLAC / Lossless</option>
                   <option value="mp3">MP3 / Compressed</option>
                 </FilterSelect>
+              )}
+
+              {(activeTab === 'albums' || activeTab === 'artists') && genreOptions.length > 0 && (
+                <MultiFilterSelect
+                  values={genreFilter}
+                  onChange={setGenreFilter}
+                  label="All Genres"
+                  icon={Tag}
+                >
+                  {genreOptions.map((genre) => (
+                    <option key={genre} value={genre}>{genre}</option>
+                  ))}
+                </MultiFilterSelect>
               )}
 
               {activeFilterCount > 0 && (
@@ -676,6 +732,14 @@ export default function Music() {
               <span className="inline-flex items-center gap-1 text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded-full">
                 Format: {formatFilter}
                 <button onClick={() => setFormatFilter('all')} className="hover:text-white transition-colors">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {(activeTab === 'albums' || activeTab === 'artists') && genreFilter.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded-full">
+                Genres: {genreFilter.join(', ')}
+                <button onClick={() => setGenreFilter([])} className="hover:text-white transition-colors" aria-label="Clear genre filter">
                   <X className="w-3 h-3" />
                 </button>
               </span>

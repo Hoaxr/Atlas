@@ -197,7 +197,7 @@ export default function Status() {
                   : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
               )}>
                 {hasIssues ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
-                <span>{hasIssues ? `${issueCount} ${issueCount === 1 ? 'Issue' : 'Issues'}` : 'All Systems Healthy'}</span>
+                <span>{hasIssues ? `${issueCount} ${issueCount === 1 ? 'Issue' : 'Issues'}` : 'Healthy'}</span>
               </div>
               <VersionBadge version={statusData?.version} updateUrl={updateUrl} isLatest={isLatest} />
             </>

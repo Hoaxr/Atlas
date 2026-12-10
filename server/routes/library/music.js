@@ -521,7 +521,7 @@ router.post('/artists', async (req, res, next) => {
 
 router.get('/artists/:id', async (req, res, next) => {
   try {
-    const artist = musicLibraryService.getArtistById(parseInt(req.params.id));
+    let artist = musicLibraryService.getArtistById(parseInt(req.params.id));
     if (!artist) return res.status(404).json({ status: 'error', message: 'Artist not found' });
 
     // Backfill artist biography if missing
@@ -539,6 +539,21 @@ router.get('/artists/:id', async (req, res, next) => {
     const ensuredFolder = musicLibraryService.ensureArtistFolder(artist);
     if (ensuredFolder) artist.folder_path = ensuredFolder;
 
+    // Count unadded studio albums from MusicBrainz discography (read-only; never inserted or downloaded)
+    let unaddedAlbums = [];
+    if (artist.mbid) {
+      let mbArtist;
+      try {
+        mbArtist = await musicMetadataService.getArtistById(artist.mbid);
+      } catch { /* ignore metadata lookup failures */ }
+
+      if (mbArtist?.releaseGroups) {
+        unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, mbArtist.releaseGroups);
+        await musicLibraryService.syncArtistAlbums(artist.id, mbArtist.releaseGroups);
+        artist = musicLibraryService.getArtistById(artist.id) || artist;
+      }
+    }
+
     // Annotate albums with cover URL
     const albums = (artist.albums || []).map(a => ({
       ...a,
@@ -549,17 +564,6 @@ router.get('/artists/:id', async (req, res, next) => {
     // Fill in expected track counts in the background so the album cards can show
     // downloaded / expected (including missing tracks).
     backfillExpectedTrackCounts(artist.albums);
-
-    // Count unadded studio albums from MusicBrainz discography (read-only; never inserted or downloaded)
-    let unaddedAlbums = [];
-    if (artist.mbid) {
-      try {
-        const mbArtist = await musicMetadataService.getArtistById(artist.mbid);
-        if (mbArtist?.releaseGroups) {
-          unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, mbArtist.releaseGroups);
-        }
-      } catch { /* ignore metadata lookup failures */ }
-    }
 
     res.json({
       status: 'success',
@@ -650,6 +654,15 @@ router.post('/albums', async (req, res, next) => {
     let album = db.prepare('SELECT * FROM music_albums WHERE mbid = ?').get(mbid);
     if (album) {
       db.prepare("UPDATE music_albums SET monitored = 1 WHERE id = ?").run(album.id);
+      let existingGenres = [];
+      try { existingGenres = JSON.parse(album.genres || '[]'); } catch { /* treat malformed genres as missing */ }
+      if (!Array.isArray(existingGenres) || existingGenres.length === 0) {
+        const albumData = await musicMetadataService.getAlbumById(mbid);
+        if (albumData?.genres?.length > 0) {
+          db.prepare("UPDATE music_albums SET genres = ? WHERE id = ? AND (genres IS NULL OR genres = '[]')")
+            .run(JSON.stringify(albumData.genres), album.id);
+        }
+      }
       return res.json({ status: 'success', data: musicLibraryService.getAlbumById(album.id) });
     }
 
@@ -673,9 +686,12 @@ router.post('/albums', async (req, res, next) => {
     if (!album && artist) {
       const profileId = qualityProfileId || artist.quality_profile_id;
       const resInsert = db.prepare(`
-        INSERT INTO music_albums (mbid, artist_id, title, release_date, year, album_type, status, monitored, quality_profile_id, expected_track_count)
-        VALUES (?, ?, ?, ?, ?, ?, 'monitored', 1, ?, ?)
-      `).run(mbid, artist.id, albumData.title, albumData.releaseDate, albumData.year, albumData.albumType, profileId, albumData.trackCount || 0);
+        INSERT INTO music_albums (mbid, artist_id, title, release_date, year, album_type, status, monitored, quality_profile_id, expected_track_count, genres)
+        VALUES (?, ?, ?, ?, ?, ?, 'monitored', 1, ?, ?, ?)
+      `).run(
+        mbid, artist.id, albumData.title, albumData.releaseDate, albumData.year,
+        albumData.albumType, profileId, albumData.trackCount || 0, JSON.stringify(albumData.genres || [])
+      );
       album = db.prepare('SELECT * FROM music_albums WHERE id = ?').get(resInsert.lastInsertRowid);
     } else if (album) {
       db.prepare("UPDATE music_albums SET monitored = 1 WHERE id = ?").run(album.id);

@@ -243,15 +243,16 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
     const match = findMatchingAlbum(existingAlbums, rg);
 
     if (match) {
-      // Update existing album with MBID, release date, and album type if missing
+      const genresJson = JSON.stringify(rg.genres || []);
       db.prepare(`
         UPDATE music_albums SET
           mbid = COALESCE(mbid, ?),
           release_date = COALESCE(release_date, ?),
           year = COALESCE(year, ?),
-          album_type = COALESCE(NULLIF(album_type, 'Album'), ?)
+          album_type = COALESCE(NULLIF(album_type, 'Album'), ?),
+          genres = CASE WHEN genres IS NULL OR genres = '[]' THEN ? ELSE genres END
         WHERE id = ?
-      `).run(rg.mbid, rg.releaseDate, rg.year, rg.albumType || 'Album', match.id);
+      `).run(rg.mbid, rg.releaseDate, rg.year, rg.albumType || 'Album', genresJson, match.id);
 
       match.mbid = match.mbid || rg.mbid;
     } else if (insertMissing) {
@@ -264,8 +265,8 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
         const artistMonitored = artist.monitored ? 1 : 0;
         const insertRes = db.prepare(`
           INSERT INTO music_albums (
-            mbid, artist_id, title, release_date, year, album_type, status, monitored, quality_profile_id
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            mbid, artist_id, title, release_date, year, album_type, status, monitored, quality_profile_id, genres
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           rg.mbid,
           artistId,
@@ -275,7 +276,8 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
           rg.albumType || 'Album',
           artistMonitored ? 'monitored' : 'unmonitored',
           artistMonitored,
-          profileId
+          profileId,
+          JSON.stringify(rg.genres || [])
         );
 
         existingAlbums.push({

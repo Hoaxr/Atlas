@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import {
   ArrowLeft, Mic2, Disc, RefreshCw, Search, Plus, Trash2, Bookmark, BookmarkMinus,
   AlertCircle, Loader2, ExternalLink,
-  Play, Pause, ChevronLeft, ChevronRight, Zap
+  Play, Pause, ChevronLeft, ChevronRight, Zap, Tag
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
@@ -15,6 +15,8 @@ import ModalShell from '../components/shared/ModalShell';
 import ManualSearchModal from '../components/ManualSearchModal';
 import AddArtistModal from '../components/music/AddArtistModal';
 import AlbumCard from '../components/music/AlbumCard';
+import { MultiFilterSelect } from '../components/shared/FilterSelect';
+import { addArtistGenreFallback, collectGenreNames, matchesAnyGenre, standardizeMusicGenres } from '../lib/genreUtils';
 
 export default function ArtistDetails() {
   const { id } = useParams();
@@ -29,6 +31,7 @@ export default function ArtistDetails() {
 
   // Tab: 'albums' | 'singles' | 'all'
   const [activeTab, setActiveTab] = useState('albums');
+  const [genreFilter, setGenreFilter] = useState([]);
 
   // Modals
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -73,6 +76,7 @@ export default function ArtistDetails() {
     setArtist(null);
     setLoading(true);
     setActiveTab('albums');
+    setGenreFilter([]);
     setDeleteModalOpen(false);
     setDeleteFiles(false);
     setManualSearchAlbum(null);
@@ -141,19 +145,31 @@ export default function ArtistDetails() {
     });
   }, [artist]);
 
+  const albumsWithGenreFallback = useMemo(
+    () => addArtistGenreFallback(artist?.albums || [], artist ? [artist] : []),
+    [artist]
+  );
+  const genreOptions = useMemo(
+    () => collectGenreNames(albumsWithGenreFallback, standardizeMusicGenres),
+    [albumsWithGenreFallback]
+  );
+
   const filteredAlbums = useMemo(() => {
     if (!artist || !artist.albums) return [];
+    const selectedGenres = new Set(genreFilter.map((genre) => genre.toLowerCase()));
+    let albums;
     if (!hasSinglesOrEPs || activeTab === 'albums') {
-      return artist.albums.filter((a) => (a.album_type || '').toLowerCase() === 'album');
-    }
-    if (activeTab === 'singles') {
-      return artist.albums.filter((a) => {
+      albums = albumsWithGenreFallback.filter((a) => (a.album_type || '').toLowerCase() === 'album');
+    } else if (activeTab === 'singles') {
+      albums = albumsWithGenreFallback.filter((a) => {
         const type = (a.album_type || '').toLowerCase();
         return type === 'single' || type === 'ep';
       });
+    } else {
+      albums = albumsWithGenreFallback;
     }
-    return artist.albums;
-  }, [artist, activeTab, hasSinglesOrEPs]);
+    return albums.filter((album) => matchesAnyGenre(album.genres, selectedGenres, standardizeMusicGenres));
+  }, [artist, albumsWithGenreFallback, activeTab, genreFilter, hasSinglesOrEPs]);
 
   if (loading) {
     return null;
@@ -558,6 +574,19 @@ export default function ArtistDetails() {
                   All
                 </button>
               </div>
+            )}
+            {genreOptions.length > 0 && (
+              <MultiFilterSelect
+                values={genreFilter}
+                onChange={setGenreFilter}
+                label="All Genres"
+                icon={Tag}
+                className="w-40 sm:w-44 shrink-0"
+              >
+                {genreOptions.map((genre) => (
+                  <option key={genre} value={genre}>{genre}</option>
+                ))}
+              </MultiFilterSelect>
             )}
           </div>
 

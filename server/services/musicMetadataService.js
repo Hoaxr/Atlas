@@ -203,6 +203,7 @@ const getArtistById = async (mbid) => {
       secondaryTypes: rg['secondary-types'] || [],
       year: rg['first-release-date'] ? parseInt(rg['first-release-date'].split('-')[0], 10) : null,
       releaseDate: rg['first-release-date'] || null,
+      genres: (rg.genres || []).map(g => g.name),
     })),
   };
 

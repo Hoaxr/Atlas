@@ -15,8 +15,8 @@ test('Music album sync does not auto-add missing discography albums by default',
   ).run(artistId);
 
   const releaseGroups = [
-    { mbid: 'rg-existing-1', title: 'Downloaded Album', releaseDate: '2020-05-01', year: 2020, albumType: 'Album' },
-    { mbid: 'rg-missing-1', title: 'Missing Studio Album', releaseDate: '2022-09-15', year: 2022, albumType: 'Album' },
+    { mbid: 'rg-existing-1', title: 'Downloaded Album', releaseDate: '2020-05-01', year: 2020, albumType: 'Album', genres: ['rock', 'pop'] },
+    { mbid: 'rg-missing-1', title: 'Missing Studio Album', releaseDate: '2022-09-15', year: 2022, albumType: 'Album', genres: ['dance'] },
     { mbid: 'rg-single-1', title: 'Missing Single', releaseDate: '2023-01-10', year: 2023, albumType: 'Single' },
   ];
 
@@ -29,6 +29,7 @@ test('Music album sync does not auto-add missing discography albums by default',
       assert.strictEqual(albums[0].title, 'Downloaded Album');
       assert.strictEqual(albums[0].mbid, 'rg-existing-1');
       assert.strictEqual(albums[0].year, 2020);
+      assert.deepStrictEqual(JSON.parse(albums[0].genres), ['rock', 'pop']);
     });
 
     await t.test('syncArtistAlbums inserts missing Album releases only when insertMissing is true', async () => {
@@ -38,6 +39,7 @@ test('Music album sync does not auto-add missing discography albums by default',
       assert.strictEqual(albums.length, 2);
       assert.strictEqual(albums[1].title, 'Missing Studio Album');
       assert.strictEqual(albums[1].mbid, 'rg-missing-1');
+      assert.deepStrictEqual(JSON.parse(albums[1].genres), ['dance']);
     });
   } finally {
     db.prepare('DELETE FROM music_albums WHERE artist_id = ?').run(artistId);
