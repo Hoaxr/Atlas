@@ -398,15 +398,16 @@ function parseSubtitles(rawInput, options = {}) {
         : (durMatch ? startMs + parseTtmlTime(durMatch[1], options.fps || 23.976) : startMs + 2000);
       const text = m[2]
         .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<[^>]*>/g, '')
-        .replace(/&lt;\/?[^&]*?&gt;/gi, '')
-        .replace(/&(amp|quot|apos|#39);/g, entity => ({
+        .replace(/&(amp|lt|gt|quot|apos|#39);/g, entity => ({
           '&amp;': '&',
+          '&lt;': '<',
+          '&gt;': '>',
           '&quot;': '"',
           '&apos;': "'",
           '&#39;': "'"
         })[entity])
-        .replace(/</g, '&lt;')
+        .replace(/<[^>]*>/g, '')
+        .replace(/<|>/g, '')
         .trim();
       if (!text) continue;
       cues.push({
