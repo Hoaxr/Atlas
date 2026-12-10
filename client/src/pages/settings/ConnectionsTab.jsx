@@ -704,8 +704,15 @@ export default function ConnectionsTab({
                   Connect with Simkl
                 </button>
               )}
-              {settings?.simklAccessToken && (
+              {settings?.simklAccessToken && !simklDeviceCode && (
                 <>
+                  <button
+                    onClick={connectSimkl}
+                    disabled={!settings?.simklClientId}
+                    className="bg-[#15243b] hover:bg-[#1a2d4a] text-amber-300 border border-amber-500/30 font-semibold py-2 px-4 rounded-xl text-xs transition-all whitespace-nowrap active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Reconnect Simkl
+                  </button>
                   <button
                     onClick={handleSimklPull}
                     disabled={simklPulling}

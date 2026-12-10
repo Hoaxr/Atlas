@@ -1081,7 +1081,7 @@ router.get('/issues', async (req, res) => {
           type: 'error',
           message: 'Simkl authentication expired or invalid. Watched sync will fail.',
           actionText: 'Reconnect Simkl',
-          actionLink: '/settings'
+          actionLink: '/settings?tab=connections'
         });
       } else if (stats.error) {
         issues.push({
