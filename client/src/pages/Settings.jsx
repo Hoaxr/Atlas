@@ -628,6 +628,7 @@ export default function Settings() {
         if (res.data.status === 'success') {
           setSimklPolling(false);
           setSimklDeviceCode(null);
+          window.dispatchEvent(new CustomEvent('atlas:simkl-authorized'));
           customAlert('Simkl account linked successfully!', 'success');
           fetchSettings();
           return;

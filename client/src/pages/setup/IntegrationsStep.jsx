@@ -150,6 +150,7 @@ export default function IntegrationsStep({ isPreview, onBack, onSkip, onContinue
           setSimklPolling(false);
           setSimklDeviceCode(null);
           await fetchSettings();
+          window.dispatchEvent(new CustomEvent('atlas:simkl-authorized'));
           customAlert('Simkl account linked successfully!', 'success');
           return;
         }

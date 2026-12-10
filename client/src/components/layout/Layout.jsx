@@ -124,6 +124,24 @@ export default function Layout() {
       return next;
     });
   }, []);
+  const handleSimklAuthorized = useCallback(() => {
+    setAlerts((prev) => {
+      const next = prev.filter((alert) => !alert.message?.startsWith('Simkl authentication expired or invalid.'));
+      try { sessionStorage.setItem('atlas_alerts', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+    api.get('/settings/issues')
+      .then((res) => {
+        if (res.data?.status === 'success') setSystemIssues(res.data.data || []);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('atlas:simkl-authorized', handleSimklAuthorized);
+    return () => window.removeEventListener('atlas:simkl-authorized', handleSimklAuthorized);
+  }, [handleSimklAuthorized]);
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [desktopMode, setDesktopMode] = useState(() => {
     try {
