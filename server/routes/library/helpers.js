@@ -1,5 +1,6 @@
 const { isWatchedSyncEnabled } = require('../../utils/settings');
 const { LANG_TO_CODE } = require('../../utils/constants');
+const fs = require('fs/promises');
 // aiTranslationWorker is lazy-required inside translateSrt to break the
 // circular dependency: helpers → aiTranslationWorker → helpers (for LANG_CODE).
 
@@ -15,6 +16,16 @@ const getSubtitlesInDir = async (dir, fsp, pathLib) => {
     });
   } catch {
     return [];
+  }
+};
+
+const writeFileIfAbsent = async (filePath, content) => {
+  try {
+    await fs.writeFile(filePath, content, { flag: 'wx' });
+    return true;
+  } catch (error) {
+    if (error.code === 'EEXIST') return false;
+    throw error;
   }
 };
 
@@ -38,4 +49,4 @@ const translateSrt = async (enSrtContent, targetLang) => {
 // Re-exported from constants.js — single source of truth for language name → ISO 639-1 code.
 const LANG_CODE = LANG_TO_CODE;
 
-module.exports = { isWatchedSyncEnabled, translateSrt, getSubtitlesInDir, extractLang, LANG_CODE };
+module.exports = { isWatchedSyncEnabled, translateSrt, getSubtitlesInDir, writeFileIfAbsent, extractLang, LANG_CODE };

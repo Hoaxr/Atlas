@@ -13,6 +13,7 @@ const db = require('../server/config/database');
 const bookLibraryService = require('../server/services/bookLibraryService');
 const bookImportService = require('../server/services/bookImportService');
 const imageService = require('../server/services/imageService');
+const musicLibraryService = require('../server/services/musicLibraryService');
 const { recordSubtitleTrack } = require('../server/services/subtitles/index');
 const authMiddleware = require('../server/middleware/authMiddleware');
 const requireAdmin = require('../server/middleware/requireAdmin');
@@ -127,12 +128,21 @@ describe('Full System Audit E2E & Regression Suite', () => {
     fs.writeFileSync(path.join(albumDir, 'spek.png'), 'fake spek');
     fs.writeFileSync(path.join(albumDir, 'spectrum.jpg'), 'fake spectrum');
     fs.writeFileSync(path.join(albumDir, 'aucdtect.png'), 'fake log');
+    fs.writeFileSync(path.join(albumDir, 'poster_back.jpg'), 'back cover');
 
     assert.equal(imageService.findAlbumFolderCover(albumDir), null);
+
+    const validCover = path.join(albumDir, 'comeback.jpg');
+    fs.writeFileSync(validCover, 'valid cover');
+    assert.equal(imageService.findAlbumFolderCover(albumDir), validCover);
 
     const realCover = path.join(albumDir, 'cover.jpg');
     fs.writeFileSync(realCover, 'real cover');
     assert.equal(imageService.findAlbumFolderCover(albumDir), realCover);
+  });
+
+  it('Music folder names normalize long whitespace runs without regular-expression backtracking', () => {
+    assert.equal(musicLibraryService.sanitizeName(`Artist${'\t'.repeat(10000)} Name...`), 'Artist Name');
   });
 
   it('Subtitles: recordSubtitleTrack resets sync_status to unknown on replacement', () => {

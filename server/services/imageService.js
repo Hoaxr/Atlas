@@ -228,6 +228,35 @@ const artistImagePath = (mbid) => {
 // Common cover-art filenames used by scene/rip releases and taggers.
 const COVER_BASENAMES = ['cover', 'folder', 'front', 'album', 'albumart', 'artwork'];
 const COVER_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+const COVER_EXCLUDED_TOKENS = new Set([
+  'back', 'rear', 'inlay', 'tray', 'spine', 'matrix', 'booklet', 'proof',
+  'screenshot', 'aucdtect', 'lossless', 'cutoff', 'freq', 'eac', 'xld', 'flac'
+]);
+
+const isTrackNumberedFilename = (name) => {
+  let digits = 0;
+  while (digits < name.length && name[digits] >= '0' && name[digits] <= '9') digits++;
+  if (digits < 1 || digits > 3) return false;
+  const separator = name[digits];
+  return separator === '.' || separator === '_' || separator === '-' || /\s/.test(separator);
+};
+
+const isDiscImageToken = (token) => {
+  for (const prefix of ['cd', 'disc', 'disk']) {
+    if (token === prefix) return true;
+    if (!token.startsWith(prefix)) continue;
+    const suffix = token.slice(prefix.length);
+    let digitsOnly = suffix.length > 0;
+    for (let i = 0; i < suffix.length; i++) {
+      if (suffix[i] < '0' || suffix[i] > '9') {
+        digitsOnly = false;
+        break;
+      }
+    }
+    if (digitsOnly) return true;
+  }
+  return false;
+};
 
 /**
  * Find a locally stored cover image inside an album's library folder.
@@ -263,10 +292,18 @@ const findAlbumFolderCover = (folderPath) => {
     if (match) return path.join(folderPath, match);
   }
 
-  // Fall back to any image file in the directory that is not back/inlay/disc/screenshot/spectrogram/track-numbered
-  const candidateImages = images.filter(n =>
-    !/^\d{1,3}[\s._-]|back|rear|inlay|tray|spine|cd\d*|disc\d*|matrix|booklet|proof|screenshot|spek|spectr|aucdtect|lossless|cutoff|freq|eac|xld|flac|\.log$/i.test(n)
-  );
+  // Fall back to images whose names do not identify them as non-cover artwork.
+  const candidateImages = images.filter((name) => {
+    const lowerName = name.toLowerCase();
+    if (isTrackNumberedFilename(lowerName) || lowerName.endsWith('.log')) return false;
+    const tokens = path.parse(lowerName).name.split(/[^a-z0-9]+/).filter(Boolean);
+    return !tokens.some(token =>
+      COVER_EXCLUDED_TOKENS.has(token) ||
+      token.startsWith('spek') ||
+      token.startsWith('spectr') ||
+      isDiscImageToken(token)
+    );
+  });
   if (candidateImages.length > 0) {
     return path.join(folderPath, candidateImages[0]);
   }

@@ -20,13 +20,28 @@ const getMusicNamingConfig = () => ({
   trackFile: getSetting('musicTrackFileFormat') || '{TrackNumber:00} - {Track Title}',
 });
 
+const collapseWhitespace = (value) => {
+  const result = [];
+  let inWhitespace = false;
+  for (const character of value) {
+    if (/\s/.test(character)) {
+      if (!inWhitespace) result.push(' ');
+      inWhitespace = true;
+    } else {
+      result.push(character);
+      inWhitespace = false;
+    }
+  }
+  return result.join('');
+};
+
 const sanitizeName = (name) => {
   if (!name) return '';
-  return name
-    .replace(/[<>:"/\\|?*]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.\s]+$/, '');
+  const safeName = name.replace(/[<>:"/\\|?*]/g, '');
+  const normalized = collapseWhitespace(safeName).trim();
+  let end = normalized.length;
+  while (end > 0 && (normalized[end - 1] === '.' || /\s/.test(normalized[end - 1]))) end--;
+  return normalized.slice(0, end);
 };
 
 const formatArtistFolder = (artist, config) =>

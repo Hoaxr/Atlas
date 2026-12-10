@@ -4,6 +4,36 @@ const axios = require('axios');
 const eventBus = require('./eventBus');
 const { getSetting } = require('../utils/settings');
 
+const stripEpisodeSuffix = (title) => {
+  const source = String(title ?? '');
+  let index = 0;
+
+  while (index < source.length) {
+    if (!/\s/.test(source[index])) {
+      index++;
+      continue;
+    }
+
+    const suffixStart = index;
+    while (index < source.length && /\s/.test(source[index])) index++;
+    if (source[index]?.toLowerCase() !== 's') continue;
+
+    let cursor = index + 1;
+    const seasonStart = cursor;
+    while (cursor < source.length && source[cursor] >= '0' && source[cursor] <= '9') cursor++;
+    if (cursor === seasonStart || source[cursor]?.toLowerCase() !== 'e') continue;
+
+    cursor++;
+    const episodeStart = cursor;
+    while (cursor < source.length && source[cursor] >= '0' && source[cursor] <= '9') cursor++;
+    if (cursor === episodeStart) continue;
+
+    return source.slice(0, suffixStart).trim();
+  }
+
+  return source.trim();
+};
+
 class NotificationService {
   constructor() {
     this._logoBuffer = null;
@@ -59,7 +89,7 @@ class NotificationService {
       if (notifyOnRequestAvailable && event.metadata?.title) {
         try {
           const db = require('../config/database');
-          const cleanShowTitle = event.metadata.title.replace(/\s+S\d+E\d+.*$/i, '').trim();
+          const cleanShowTitle = stripEpisodeSuffix(event.metadata.title);
           const reqItem = db.prepare(`
             SELECT r.*, u.username 
             FROM requests r 
@@ -607,4 +637,7 @@ class NotificationService {
   }
 }
 
-module.exports = new NotificationService();
+const notificationService = new NotificationService();
+notificationService.stripEpisodeSuffix = stripEpisodeSuffix;
+
+module.exports = notificationService;

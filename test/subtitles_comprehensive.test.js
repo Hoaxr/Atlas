@@ -36,16 +36,20 @@ test('Subtitle Format Support, Encoding & Validation Suite', async (t) => {
   <body><div>
     <p begin="00:00:05.500" end="00:00:08.750">Hello &amp; welcome!<br/>Line two.</p>
     <p begin="10.25s" dur="2.5s">Second cue</p>
+    <p begin="13s" dur="2s">&lt;script&gt;alert(1)&lt;/script&gt;</p>
+    <p begin="16s" dur="2s">&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;</p>
   </div></body>
 </tt>`;
     const parsed = parseSubtitles(ttml);
     assert.strictEqual(parsed.format, 'ttml');
-    assert.strictEqual(parsed.cues.length, 2);
+    assert.strictEqual(parsed.cues.length, 4);
     assert.strictEqual(parsed.cues[0].startMs, 5500);
     assert.strictEqual(parsed.cues[0].endMs, 8750);
     assert.strictEqual(parsed.cues[0].text, 'Hello & welcome!\nLine two.');
     assert.strictEqual(parsed.cues[1].startMs, 10250);
     assert.strictEqual(parsed.cues[1].endMs, 12750);
+    assert.strictEqual(parsed.cues[2].text, 'alert(1)');
+    assert.strictEqual(parsed.cues[3].text, '&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 
   await t.test('parses MicroDVD (.sub) frame-based subtitles', () => {

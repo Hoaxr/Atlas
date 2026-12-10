@@ -77,11 +77,19 @@ const resolveCompanionSubPath = (destFolder, baseFileName, entry, baseVideoName)
     return null;
   }
 
-  const cleanBase = String(baseFileName || '').replace(/\.+$/, '');
+  const baseName = String(baseFileName || '');
+  let baseNameEnd = baseName.length;
+  while (baseNameEnd > 0 && baseName[baseNameEnd - 1] === '.') baseNameEnd--;
+  const cleanBase = baseName.slice(0, baseNameEnd);
   let rawSuffix = entryBase.startsWith(`${baseVideoName}.`)
     ? entryBase.substring(baseVideoName.length)
     : '';
-  rawSuffix = rawSuffix.toLowerCase().replace(/^\.+|\.+$/g, '').trim();
+  rawSuffix = rawSuffix.toLowerCase();
+  let suffixStart = 0;
+  let suffixEnd = rawSuffix.length;
+  while (suffixStart < suffixEnd && rawSuffix[suffixStart] === '.') suffixStart++;
+  while (suffixEnd > suffixStart && rawSuffix[suffixEnd - 1] === '.') suffixEnd--;
+  rawSuffix = rawSuffix.slice(suffixStart, suffixEnd).trim();
 
   // Strip duplicate numbering at the end, e.g. "en.0", "en.1", "en_0", "en-1"
   rawSuffix = rawSuffix.replace(/[._-]\d+$/, '');

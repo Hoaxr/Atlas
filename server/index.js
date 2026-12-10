@@ -19,6 +19,7 @@ const compression = require('compression');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
 const db = require('./config/database');
 const apiRoutes = require('./routes/api');
 const settingsRoutes = require('./routes/settings');
@@ -526,6 +527,14 @@ app.use(cors({
     return callback(null, false);
   },
   credentials: !allowsWildcardCors
+}));
+app.use('/api', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3000,
+  skip: () => process.env.NODE_ENV === 'test',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 'error', message: 'Too many requests. Please try again later.' }
 }));
 // Defense-in-depth against Node2Shell (CVE-2026-111497):
 // Reject incoming request bodies with Brotli content-encoding before they reach

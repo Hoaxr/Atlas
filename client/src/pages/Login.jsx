@@ -266,7 +266,7 @@ export default function Login() {
         // Start polling
         qcPollIntervalRef.current = setInterval(async () => {
           try {
-            const statusRes = await api.get(`/auth/jellyfin/quickconnect/status?secret=${res.data.data.Secret}`);
+            const statusRes = await api.post('/auth/jellyfin/quickconnect/status', { secret: res.data.data.Secret });
             if (statusRes.data.status === 'success' && statusRes.data.data?.Authenticated) {
               clearInterval(qcPollIntervalRef.current);
               

@@ -136,6 +136,38 @@ const normalizeLanguageCode = (code) => {
   return null;
 };
 
+const splitSubtitleFilenameTokens = (filename) => {
+  const tokens = [];
+  let token = '';
+
+  const pushToken = () => {
+    if (token) tokens.push(token);
+    token = '';
+  };
+
+  for (let i = 0; i < filename.length; i++) {
+    const character = filename[i];
+    if (character === '.' || character === '_' || /\s/.test(character)) {
+      pushToken();
+      if (/\s/.test(character)) {
+        while (i + 1 < filename.length && /\s/.test(filename[i + 1])) i++;
+        if (filename[i + 1] === '-') {
+        const afterHyphen = i + 2;
+          if (afterHyphen < filename.length && /\s/.test(filename[afterHyphen])) {
+            i = afterHyphen;
+            while (i + 1 < filename.length && /\s/.test(filename[i + 1])) i++;
+          }
+        }
+      }
+    } else {
+      token += character;
+    }
+  }
+
+  pushToken();
+  return tokens;
+};
+
 const SCENE_MEDIA_TAGS = new Set([
   'web', 'webdl', 'web-dl', 'webrip', 'bluray', 'blu-ray', 'bdrip', 'brrip', 'dvd', 'dvdrip', 'hdtv', 'pdtv',
   '2160p', '1080p', '720p', '480p', '4k', 'uhd',
@@ -159,7 +191,7 @@ const parseSubtitleMetadata = (filename) => {
   }
 
   const base = String(filename).replace(/\.[^.]+$/, '');
-  const tokens = base.toLowerCase().split(/(?:\s+-\s+|[._\s]+)/).filter(Boolean);
+  const tokens = splitSubtitleFilenameTokens(base.toLowerCase());
 
   let isForced = false;
   let isSdh = false;
@@ -169,7 +201,11 @@ const parseSubtitleMetadata = (filename) => {
 
   for (let i = tokens.length - 1; i >= 0; i--) {
     let t = tokens[i];
-    if (t.startsWith('-') || t.endsWith('-')) t = t.replace(/^-+|-+$/g, '');
+    let start = 0;
+    let end = t.length;
+    while (start < end && t[start] === '-') start++;
+    while (end > start && t[end - 1] === '-') end--;
+    if (start > 0 || end < t.length) t = t.slice(start, end);
     if (!t) continue;
 
     if (t === 'forced') {

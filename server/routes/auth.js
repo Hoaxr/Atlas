@@ -485,12 +485,12 @@ router.get('/jellyfin/quickconnect/initiate', generalLimiter, async (req, res) =
 });
 
 // Jellyfin Quick Connect Status Poll
-router.get('/jellyfin/quickconnect/status', generalLimiter, async (req, res) => {
-  const { secret } = req.query;
+router.post('/jellyfin/quickconnect/status', generalLimiter, async (req, res) => {
+  const { secret } = req.body || {};
   const { getSetting } = require('../utils/settings');
   const jellyfinUrl = getSetting('jellyfinUrl');
   if (!jellyfinUrl) return res.status(400).json({ status: 'error', message: 'Jellyfin not configured' });
-  if (!secret) return res.status(400).json({ status: 'error', message: 'Secret is required' });
+  if (typeof secret !== 'string' || !secret) return res.status(400).json({ status: 'error', message: 'Secret is required' });
 
   try {
     const statusRes = await axios.get(`${jellyfinUrl}/QuickConnect/Connect?Secret=${encodeURIComponent(secret)}`);

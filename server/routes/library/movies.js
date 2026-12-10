@@ -14,7 +14,7 @@ const tmdbService = require('../../services/tmdbService');
 const subtitleService = require('../../services/subtitles');
 const { decodeSubtitleBuffer } = require('../../services/subtitles/parser');
 const { getMediaMetadata, parseAudioFromFileName } = require('../../utils/videoUtils');
-const { extractLang, translateSrt, LANG_CODE } = require('./helpers');
+const { extractLang, translateSrt, writeFileIfAbsent, LANG_CODE } = require('./helpers');
 const { findLargestVideoFile, safelyDeleteMovieFiles } = require('../../utils/fileUtils');
 const { scanSubtitleLangs } = require('../../services/scanner/fileScanner');
 const requireAdmin = require('../../middleware/requireAdmin');
@@ -518,7 +518,9 @@ router.post('/:id/translate-subs', async (req, res, _next) => {
     const enSrtContent = await fsp.readFile(enSubPath, 'utf8');
     console.log(`[translate-subs] Translating movie ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`);
     const translatedText = await translateSrt(enSrtContent, targetLang);
-    await fsp.writeFile(targetSubPath, translatedText);
+    if (!await writeFileIfAbsent(targetSubPath, translatedText)) {
+      return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
+    }
     clearDirCache(parsedPath.dir);
     await syncMovieSubtitles(movie.id, movie.file_path);
 
