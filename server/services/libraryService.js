@@ -522,6 +522,8 @@ const addPath = (pathString, type = 'movies') => {
     return { id: result.lastInsertRowid, path: pathString, type };
   } catch (e) {
     if (e.message.includes('UNIQUE constraint failed')) {
+      const existing = db.prepare('SELECT id, path, type FROM library_paths WHERE path = ?').get(pathString);
+      if (existing) return existing;
       throw new Error('Path already exists in library', { cause: e });
     }
     throw e;

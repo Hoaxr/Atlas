@@ -277,7 +277,9 @@ export default function Setup() {
     if (!trimmed) return;
 
     if (isPreview) {
-      setPaths((prev) => [...prev, { id: Date.now(), path: trimmed, type: newPathType }]);
+      setPaths((prev) => prev.some((item) => item.path === trimmed)
+        ? prev
+        : [...prev, { id: Date.now(), path: trimmed, type: newPathType }]);
       setNewPath('');
       return;
     }
@@ -286,7 +288,9 @@ export default function Setup() {
     try {
       const res = await api.post('/library/paths', { path: trimmed, type: newPathType });
       const created = res.data?.data || { id: Date.now(), path: trimmed, type: newPathType };
-      setPaths((prev) => [...prev, created]);
+      setPaths((prev) => prev.some((item) => item.id === created.id || item.path === created.path)
+        ? prev
+        : [...prev, created]);
       setNewPath('');
       customAlert('Library path added', 'success');
     } catch (err) {

@@ -830,6 +830,52 @@ router.get('/plex/pin/:pinId', requireAdmin, async (req, res, next) => {
 });
 
 // Download Clients
+const normalizeDownloadClientHost = (host) => {
+  const normalized = String(host || '').trim().replace(/\/+$/, '').toLowerCase();
+  return /^https?:\/\//.test(normalized) ? normalized : `http://${normalized}`;
+};
+
+const saveDownloadClient = ({ name, host, port, username, password, type }) => {
+  const normalizedHost = normalizeDownloadClientHost(host);
+  const normalizedType = type || 'qbittorrent';
+  const normalizedUsername = typeof username === 'string' ? username.trim() : '';
+  const portNumber = Number.isFinite(parseInt(port, 10)) ? parseInt(port, 10) : null;
+  const savedPassword = typeof password === 'string' ? password : null;
+
+  return db.transaction(() => {
+    const matches = db.prepare(`
+      SELECT id, host, password FROM download_clients
+      WHERE lower(COALESCE(type, 'qbittorrent')) = lower(?)
+        AND COALESCE(port, 0) = COALESCE(?, 0)
+        AND COALESCE(username, '') = ?
+      ORDER BY id DESC
+    `).all(normalizedType, portNumber, normalizedUsername)
+      .filter((client) => normalizeDownloadClientHost(client.host) === normalizedHost);
+
+    if (matches.length > 0) {
+      const existing = matches[0];
+      db.prepare(`
+        UPDATE download_clients
+        SET name = ?, host = ?, port = ?, username = ?, password = ?, type = ?
+        WHERE id = ?
+      `).run(name.trim(), host.trim(), portNumber, normalizedUsername, savedPassword ?? existing.password, normalizedType, existing.id);
+
+      if (matches.length > 1) {
+        db.prepare(`DELETE FROM download_clients WHERE id IN (${matches.slice(1).map(() => '?').join(',')})`)
+          .run(...matches.slice(1).map((client) => client.id));
+      }
+
+      return { id: existing.id, alreadyConfigured: true };
+    }
+
+    const result = db.prepare(`
+      INSERT INTO download_clients (name, host, port, username, password, type)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(name.trim(), host.trim(), portNumber, normalizedUsername, savedPassword || '', normalizedType);
+    return { id: result.lastInsertRowid, alreadyConfigured: false };
+  })();
+};
+
 router.post('/clients', requireAdmin, (req, res) => {
   const { name, host, port, username, password, type } = req.body;
   if (!name || typeof name !== 'string' || !name.trim()) {
@@ -839,9 +885,8 @@ router.post('/clients', requireAdmin, (req, res) => {
   if (!hostStr || !(/^(https?:\/\/[\w.-]+(:\d+)?)(\/.*)?$/.test(hostStr) || /^[\w.-]+(:\d+)?$/.test(hostStr))) {
     return res.status(400).json({ status: 'error', message: 'Host must be a valid URL (http(s)://host) or a host[:port] address' });
   }
-  const portNum = Number.isFinite(parseInt(port, 10)) ? parseInt(port, 10) : null;
-  const result = db.prepare('INSERT INTO download_clients (name, host, port, username, password, type) VALUES (?, ?, ?, ?, ?, ?)').run(name.trim(), hostStr, portNum, username, password, type);
-  res.json({ status: 'success', data: { id: result.lastInsertRowid } });
+  const result = saveDownloadClient({ name, host: hostStr, port, username, password, type });
+  res.json({ status: 'success', data: result });
 });
 
 router.post('/clients/test', requireAdmin, async (req, res, next) => {
@@ -1871,4 +1916,5 @@ router.post('/pushover/test', requireAdmin, async (req, res) => {
 
 module.exports = router;
 module.exports.restoreHandler = restoreHandler;
+module.exports.saveDownloadClient = saveDownloadClient;
 
