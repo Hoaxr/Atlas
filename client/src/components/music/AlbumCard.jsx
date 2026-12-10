@@ -8,6 +8,7 @@ import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { albumCoverUrl } from '../../lib/posterUrl';
 import { withServerUrl } from '../../lib/serverUrl';
 import { getPosterCardScale } from '../../lib/posterSize';
+import LoadingImage from '../shared/LoadingImage';
 
 export default function AlbumCard({
   album,
@@ -94,7 +95,7 @@ export default function AlbumCard({
         </div>
 
         {!imgFailed && coverUrl ? (
-          <img
+          <LoadingImage
             src={coverUrl}
             alt={album.title || 'Album artwork'}
             onError={() => setImgFailed(true)}

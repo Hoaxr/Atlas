@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BookOpen, Search, AlertCircle, CheckCircle2, CheckSquare, Square, Headphones, Play } from 'lucide-react';
 import { bookCoverUrl } from '../../lib/posterUrl';
 import { getPosterCardScale } from '../../lib/posterSize';
+import LoadingImage from '../shared/LoadingImage';
 
 export default function BookCard({
   book,
@@ -59,7 +60,7 @@ export default function BookCard({
         </div>
 
         {!imgFailed && coverUrl && (
-          <img
+          <LoadingImage
             src={coverUrl}
             alt={book.title || 'Book cover'}
             onError={() => setImgFailed(true)}

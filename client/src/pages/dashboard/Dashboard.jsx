@@ -19,6 +19,7 @@ import {
   isBadgeEnabled,
 } from '../../lib/posterBadgeLayout';
 import { useGlobalPosterSize } from '../../lib/posterSize';
+import LoadingImage from '../../components/shared/LoadingImage';
 
 import { SortIcon, FilterSelect, MultiFilterSelect } from '../../components/shared/FilterSelect';
 import BulkActions from '../../components/dashboard/BulkActions';
@@ -1462,7 +1463,7 @@ export default function Dashboard() {
                             );
                           })()}
 
-                          <img
+                          <LoadingImage
                             src={posterUrl(viewMode, item.tmdb_id, item.poster_path)}
                             alt={item.title}
                             width="500"
