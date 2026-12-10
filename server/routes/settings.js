@@ -831,8 +831,11 @@ router.get('/plex/pin/:pinId', requireAdmin, async (req, res, next) => {
 
 // Download Clients
 const normalizeDownloadClientHost = (host) => {
-  const normalized = String(host || '').trim().replace(/\/+$/, '').toLowerCase();
-  return /^https?:\/\//.test(normalized) ? normalized : `http://${normalized}`;
+  let normalized = String(host || '').trim().toLowerCase();
+  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
+  return normalized.startsWith('http://') || normalized.startsWith('https://')
+    ? normalized
+    : `http://${normalized}`;
 };
 
 const saveDownloadClient = ({ name, host, port, username, password, type }) => {

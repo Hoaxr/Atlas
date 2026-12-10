@@ -19,31 +19,23 @@ router.get('/', (req, res) => {
   }
 });
 
-const validateRegexArray = (arr) => {
+const validateTerms = (arr) => {
   if (!Array.isArray(arr)) return [];
-  return arr.filter(item => {
-    if (typeof item !== 'string' || !item.trim()) return false;
-    const trimmed = item.trim();
-    if (trimmed.length > 100) return false;
-    // Reject dangerous nested quantifiers prone to catastrophic backtracking e.g. (a+)+ or (.*)*
-    if (/(\+|\*|\{[0-9]+,?[0-9]*\})\s*\)(\+|\*|\{[0-9]+,?[0-9]*\})/.test(trimmed)) {
-      return false;
-    }
-    try {
-      new RegExp(trimmed, 'i');
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  return arr
+    .filter((item) => (
+      typeof item === 'string' &&
+      item.trim().length > 0 &&
+      item.trim().length <= 100
+    ))
+    .map((item) => item.trim());
 };
 
 // Create a release profile
 router.post('/', (req, res, next) => {
   try {
     const { name, enabled, must_contain, must_not_contain, indexer_id, apply_to } = req.body;
-    const cleanMustContain = validateRegexArray(must_contain);
-    const cleanMustNotContain = validateRegexArray(must_not_contain);
+    const cleanMustContain = validateTerms(must_contain);
+    const cleanMustNotContain = validateTerms(must_not_contain);
 
     const stmt = db.prepare(`
       INSERT INTO release_profiles (name, enabled, must_contain, must_not_contain, indexer_id, apply_to)
@@ -68,8 +60,8 @@ router.put('/:id', (req, res, next) => {
   try {
     const { id } = req.params;
     const { name, enabled, must_contain, must_not_contain, indexer_id, apply_to } = req.body;
-    const cleanMustContain = validateRegexArray(must_contain);
-    const cleanMustNotContain = validateRegexArray(must_not_contain);
+    const cleanMustContain = validateTerms(must_contain);
+    const cleanMustNotContain = validateTerms(must_not_contain);
 
     const stmt = db.prepare(`
       UPDATE release_profiles 
@@ -104,3 +96,4 @@ router.delete('/:id', (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.validateTerms = validateTerms;

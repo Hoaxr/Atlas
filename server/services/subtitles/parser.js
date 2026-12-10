@@ -8,10 +8,10 @@
  * - Tag & formatting protection (HTML, ASS, Sound/Music, Speakers)
  */
 
-const fs = require('fs');
 const fsp = require('fs').promises;
 const zlib = require('zlib');
 const AdmZip = (() => { try { return require('adm-zip'); } catch { return null; } })();
+const MAX_SUBTITLE_FILE_BYTES = 5 * 1024 * 1024;
 
 /**
  * Decodes a raw Buffer into a normalized UTF-8 string,
@@ -152,14 +152,40 @@ function decodeSubtitleBuffer(input, options = {}) {
  * @returns {Promise<string>}
  */
 async function readSubtitleFile(filePath) {
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`Subtitle file not found: ${filePath}`);
+  let handle;
+  try {
+    handle = await fsp.open(filePath, 'r');
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      throw new Error(`Subtitle file not found: ${filePath}`, { cause: err });
+    }
+    throw err;
   }
-  const stat = await fsp.stat(filePath);
-  if (stat.size > 5 * 1024 * 1024) {
-    throw new Error(`Subtitle file exceeds 5MB size limit (${stat.size} bytes)`);
+
+  let buf;
+  try {
+    const stat = await handle.stat();
+    if (stat.size > MAX_SUBTITLE_FILE_BYTES) {
+      throw new Error(`Subtitle file exceeds 5MB size limit (${stat.size} bytes)`);
+    }
+
+    const chunks = [];
+    let bytesReadTotal = 0;
+    while (bytesReadTotal <= MAX_SUBTITLE_FILE_BYTES) {
+      const chunk = Buffer.alloc(Math.min(64 * 1024, MAX_SUBTITLE_FILE_BYTES + 1 - bytesReadTotal));
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      if (bytesRead === 0) break;
+      bytesReadTotal += bytesRead;
+      if (bytesReadTotal > MAX_SUBTITLE_FILE_BYTES) {
+        throw new Error(`Subtitle file exceeds 5MB size limit (${bytesReadTotal} bytes)`);
+      }
+      chunks.push(chunk.subarray(0, bytesRead));
+    }
+    buf = Buffer.concat(chunks, bytesReadTotal);
+  } finally {
+    await handle.close();
   }
-  const buf = await fsp.readFile(filePath);
+
   if (buf.length === 0) {
     throw new Error('Subtitle file is empty (0 bytes)');
   }

@@ -12,6 +12,7 @@ const eventBus = require('./eventBus');
 
 const EBOOK_EXTS = new Set(['.epub', '.pdf', '.mobi', '.azw3', '.cbz', '.cbr']);
 const AUDIOBOOK_EXTS = new Set(['.m4b', '.mp3', '.flac', '.m4a', '.ogg', '.opus', '.aac', '.wav']);
+const MAX_BOOK_IMPORT_FILES = 1000;
 
 const classifyBookFile = (filePath) => {
   const ext = path.extname(filePath || '').toLowerCase();
@@ -43,7 +44,7 @@ const probeAudioFile = (filePath) => new Promise((resolve) => {
   );
 });
 
-const collectBookFiles = (targetPath) => {
+const collectBookFiles = (targetPath, maxFiles = Infinity) => {
   const results = [];
   if (!targetPath || !fs.existsSync(targetPath)) return results;
 
@@ -53,6 +54,13 @@ const collectBookFiles = (targetPath) => {
     return results;
   }
 
+  const addBookFile = (filePath) => {
+    results.push(filePath);
+    if (results.length > maxFiles) {
+      throw new Error(`Book download contains more than ${maxFiles} supported files`);
+    }
+  };
+
   const walk = (dir) => {
     let entries;
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
@@ -61,7 +69,7 @@ const collectBookFiles = (targetPath) => {
       if (entry.isDirectory()) {
         if (!entry.name.startsWith('.') && !entry.name.startsWith('#')) walk(full);
       } else if (entry.isFile() && isBookFile(full)) {
-        results.push(full);
+        addBookFile(full);
       }
     }
   };
@@ -127,7 +135,7 @@ const importBookDownload = async (bookId, sourcePath) => {
   const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(book.author_id);
   if (!author) throw new Error(`Author ${book.author_id} not found`);
 
-  const allFiles = collectBookFiles(sourcePath);
+  const allFiles = collectBookFiles(sourcePath, MAX_BOOK_IMPORT_FILES);
   if (allFiles.length === 0) {
     throw new Error(`No supported book/audiobook files found in ${sourcePath}`);
   }
@@ -146,7 +154,8 @@ const importBookDownload = async (bookId, sourcePath) => {
   const extSeen = new Map();
 
   const imported = [];
-  for (let i = 0; i < files.length; i++) {
+  for (let i = 0; i < MAX_BOOK_IMPORT_FILES; i++) {
+    if (i >= files.length) break;
     const src = files[i];
     const ext = path.extname(src).toLowerCase();
     const mediaKind = classifyBookFile(src);
@@ -395,6 +404,7 @@ const renameBookFiles = (targetBookId = null) => {
 module.exports = {
   EBOOK_EXTS,
   AUDIOBOOK_EXTS,
+  MAX_BOOK_IMPORT_FILES,
   classifyBookFile,
   isBookFile,
   collectBookFiles,

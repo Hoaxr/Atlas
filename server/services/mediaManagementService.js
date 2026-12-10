@@ -739,7 +739,10 @@ const runMediaManagement = async () => {
           if (contentPath && fs.existsSync(contentPath)) {
             try {
               const bookImportService = require('./bookImportService');
-              const bookFiles = bookImportService.collectBookFiles(contentPath);
+              const bookFiles = bookImportService.collectBookFiles(
+                contentPath,
+                bookImportService.MAX_BOOK_IMPORT_FILES
+              );
               if (bookFiles.length > 0) {
                 const downloadingBooks = db.prepare(`
                   SELECT b.id, b.title, a.name as author_name

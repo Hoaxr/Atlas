@@ -20,7 +20,7 @@ test('setup saves reuse existing download client and library path records', () =
 
     const savedClient = settingsRouter.saveDownloadClient({
       name: 'qBittorrent',
-      host: `${host}/`,
+      host: `${host}////`,
       port: 23451,
       username: 'setup-test',
       password: 'new-password',
@@ -29,7 +29,7 @@ test('setup saves reuse existing download client and library path records', () =
 
     assert.equal(savedClient.id, latestId);
     assert.equal(savedClient.alreadyConfigured, true);
-    const clientRows = db.prepare('SELECT * FROM download_clients WHERE host IN (?, ?)').all(host, `${host}/`);
+    const clientRows = db.prepare('SELECT * FROM download_clients WHERE host IN (?, ?)').all(host, `${host}////`);
     assert.equal(clientRows.length, 1);
     assert.equal(clientRows[0].name, 'qBittorrent');
     assert.equal(clientRows[0].password, 'new-password');

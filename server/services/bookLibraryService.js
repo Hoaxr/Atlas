@@ -11,15 +11,46 @@ const imageService = require('./imageService');
 const eventBus = require('./eventBus');
 const { getSetting } = require('../utils/settings');
 
-const RECYCLE_PATH_RE = /(^|[\\/])(#recycle|@recycle|@recycle\.bin|\$recycle\.bin|\.recycle|\.trash|\.trash-\d+|\.trashes|@eadir)([\\/]|$)/i;
+const RECYCLE_PATH_NAMES = new Set([
+  '#recycle',
+  '@recycle',
+  '@recycle.bin',
+  '$recycle.bin',
+  '.recycle',
+  '.trash',
+  '.trashes',
+  '@eadir',
+]);
+
+const isRecyclePath = (filePath) => String(filePath).replaceAll('\\', '/').split('/').some((part) => {
+  const name = part.toLowerCase();
+  if (RECYCLE_PATH_NAMES.has(name)) return true;
+  if (!name.startsWith('.trash-')) return false;
+  const suffix = name.slice('.trash-'.length);
+  return suffix.length > 0 && [...suffix].every((char) => char >= '0' && char <= '9');
+});
 
 const sanitizeName = (name) => {
   if (!name) return '';
-  return String(name)
-    .replace(/[<>:"/\\|?*]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.\s]+$/, '');
+  const invalidCharacters = new Set(['<', '>', ':', '"', '/', '\\', '|', '?', '*']);
+  let sanitized = '';
+  let previousWasSpace = false;
+  for (const character of String(name)) {
+    if (invalidCharacters.has(character)) continue;
+    if (character.trim() === '') {
+      if (!previousWasSpace) sanitized += ' ';
+      previousWasSpace = true;
+    } else {
+      sanitized += character;
+      previousWasSpace = false;
+    }
+  }
+
+  sanitized = sanitized.trim();
+  while (sanitized.endsWith('.') || sanitized.endsWith(' ')) {
+    sanitized = sanitized.slice(0, -1);
+  }
+  return sanitized;
 };
 
 const getBookNamingConfig = () => ({
@@ -51,7 +82,7 @@ const getBookRoots = () =>
 
 const isUsableBookPath = (p, roots) => {
   if (!p) return false;
-  if (RECYCLE_PATH_RE.test(p)) return false;
+  if (isRecyclePath(p)) return false;
   const list = roots || getBookRoots();
   if (list.length === 0) return true;
   return list.some((root) => path.resolve(p).startsWith(path.resolve(root) + path.sep));
@@ -725,6 +756,7 @@ const getBookStats = () => {
 
 module.exports = {
   getBookRoots,
+  isUsableBookPath,
   ensureAuthorFolder,
   ensureBookFolder,
   bookCoverCachePath,

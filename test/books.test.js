@@ -1,5 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 const db = require('../server/config/database');
 const bookMetadataService = require('../server/services/bookMetadataService');
 const bookLibraryService = require('../server/services/bookLibraryService');
@@ -68,6 +71,35 @@ test('Books Library & Metadata Suite', async (t) => {
     assert.strictEqual(bookImportService.classifyBookFile('/movies/Dune.mkv'), null);
     assert.strictEqual(bookImportService.isBookFile('/books/Dune.azw3'), true);
     assert.strictEqual(bookImportService.isBookFile('/downloads/setup.exe'), false);
+  });
+
+  await t.test('bookImportService rejects imports with too many supported files', (t) => {
+    const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-book-import-limit-'));
+    t.after(() => fs.rmSync(sourceDir, { recursive: true, force: true }));
+    for (const name of ['one.epub', 'two.epub', 'three.epub']) {
+      fs.writeFileSync(path.join(sourceDir, name), 'book');
+    }
+
+    assert.throws(
+      () => bookImportService.collectBookFiles(sourceDir, 2),
+      /more than 2 supported files/
+    );
+    assert.equal(bookImportService.collectBookFiles(sourceDir, 3).length, 3);
+  });
+
+  await t.test('bookLibraryService rejects recycle-bin path segments', () => {
+    assert.equal(
+      bookLibraryService.isUsableBookPath('/books/@Recycle.Bin/Novel', ['/books']),
+      false
+    );
+    assert.equal(
+      bookLibraryService.isUsableBookPath('/books/.trash-123/Novel', ['/books']),
+      false
+    );
+    assert.equal(
+      bookLibraryService.isUsableBookPath('/books/Novel', ['/books']),
+      true
+    );
   });
 
   await t.test('indexerService allows book categories (7000-7999) while blocking software-only (4000)', () => {
