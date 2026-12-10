@@ -74,8 +74,10 @@ export default function BackupTab() {
     reader.readAsDataURL(restoreFile);
   };
 
+  const isPurgeConfirmed = confirmText.trim().toUpperCase() === 'PURGE';
+
   const handlePurge = async () => {
-    if (purgeMode === 'full' && confirmText !== 'PURGE') {
+    if (purgeMode === 'full' && !isPurgeConfirmed) {
       customAlert('Please type PURGE to confirm full database reset', 'warning');
       return;
     }
@@ -91,6 +93,7 @@ export default function BackupTab() {
           // Clear session and redirect to setup
           localStorage.removeItem('atlas_token');
           localStorage.removeItem('atlas_user');
+          sessionStorage.removeItem('atlas_setup_step');
           window.location.href = '/setup';
         } else {
           // Reload page to reflect empty library
@@ -261,7 +264,7 @@ export default function BackupTab() {
               <button
                 type="button"
                 onClick={handlePurge}
-                disabled={purging || (purgeMode === 'full' && confirmText !== 'PURGE')}
+                disabled={purging || (purgeMode === 'full' && !isPurgeConfirmed)}
                 className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-colors disabled:opacity-50 cursor-pointer shadow-lg shadow-rose-950/40"
               >
                 {purging ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
@@ -340,7 +343,7 @@ export default function BackupTab() {
                 <input
                   type="text"
                   value={confirmText}
-                  onChange={(e) => setConfirmText(e.target.value)}
+                  onChange={(e) => setConfirmText(e.target.value.toUpperCase())}
                   placeholder="PURGE"
                   className="w-full bg-[#0c1624] border border-rose-500/40 rounded-xl px-3.5 py-2 text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/50 uppercase font-mono"
                 />
