@@ -71,6 +71,15 @@ const app = express();
 app.set('trust proxy', 1);
 app.set('query parser', 'extended');
 
+const requestRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3000,
+  skip: () => process.env.NODE_ENV === 'test',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { status: 'error', message: 'Too many requests. Please try again later.' }
+});
+
 const server = http.createServer(app);
 // Enable Keep-Alive with sensible timeouts to accelerate high-volume concurrent asset requests (posters)
 server.keepAliveTimeout = 65000;
@@ -528,14 +537,7 @@ app.use(cors({
   },
   credentials: !allowsWildcardCors
 }));
-app.use('/api', rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 3000,
-  skip: () => process.env.NODE_ENV === 'test',
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { status: 'error', message: 'Too many requests. Please try again later.' }
-}));
+app.use('/api', requestRateLimiter);
 // Defense-in-depth against Node2Shell (CVE-2026-111497):
 // Reject incoming request bodies with Brotli content-encoding before they reach
 // body-parser's native zlib Brotli decompressor.
@@ -791,7 +793,7 @@ app.use('/api', (_req, res) => res.status(404).json({ status: 'error', message: 
 // ---- Production: serve the built client ----
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(path.join(__dirname, '../client/dist')));
-  app.get('{*splat}', (req, res) => {
+  app.get('{*splat}', requestRateLimiter, (req, res) => {
     res.sendFile(path.join(__dirname, '../client/dist', 'index.html'));
   });
 }
