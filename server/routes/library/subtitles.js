@@ -56,6 +56,44 @@ const resolveMedia = (mediaType, mediaId) => {
 };
 
 /**
+ * Resolves a supported subtitle file only when its real path is inside the media directory.
+ */
+const resolveSourceSubtitleWithinDirectory = async (directory, candidate) => {
+  if (
+    !directory ||
+    typeof candidate !== 'string' ||
+    !candidate ||
+    candidate.includes('\0') ||
+    !SUBTITLE_EXTENSIONS.has(path.extname(candidate).toLowerCase()) ||
+    isBitmapSubtitleExt(candidate)
+  ) {
+    return null;
+  }
+
+  try {
+    const [resolvedDir, resolvedCandidate] = await Promise.all([
+      fsp.realpath(directory),
+      fsp.realpath(candidate),
+    ]);
+    const relative = path.relative(resolvedDir, resolvedCandidate);
+    if (
+      !relative ||
+      relative === '..' ||
+      relative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(relative)
+    ) {
+      return null;
+    }
+
+    const stats = await fsp.stat(resolvedCandidate);
+    return stats.isFile() ? resolvedCandidate : null;
+  } catch (err) {
+    if (['ENOENT', 'ENOTDIR', 'ERR_INVALID_ARG_VALUE'].includes(err.code)) return null;
+    throw err;
+  }
+};
+
+/**
  * Finds the correct English source subtitle for a specific movie or episode
  */
 const findSourceSubtitle = async (resolved, preferredSourceFile) => {
@@ -69,12 +107,12 @@ const findSourceSubtitle = async (resolved, preferredSourceFile) => {
   // 1. If media has a filePath on disk, check exact matching basename first
   if (resolved.filePath) {
     const parsed = path.parse(resolved.filePath);
-    const exactEn = path.join(parsed.dir, `${parsed.name}.en.srt`);
-    if (fs.existsSync(exactEn)) return exactEn;
-    const exactEng = path.join(parsed.dir, `${parsed.name}.eng.srt`);
-    if (fs.existsSync(exactEng)) return exactEng;
-    const exactSrt = path.join(parsed.dir, `${parsed.name}.srt`);
-    if (fs.existsSync(exactSrt)) return exactSrt;
+    const exactEn = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(parsed.dir, `${parsed.name}.en.srt`));
+    if (exactEn) return exactEn;
+    const exactEng = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(parsed.dir, `${parsed.name}.eng.srt`));
+    if (exactEng) return exactEng;
+    const exactSrt = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(parsed.dir, `${parsed.name}.srt`));
+    if (exactSrt) return exactSrt;
   }
 
   // 2. For TV episodes, match specifically by season/episode pattern (e.g. S01E09 or 1x09)
@@ -89,24 +127,36 @@ const findSourceSubtitle = async (resolved, preferredSourceFile) => {
       const fLower = f.toLowerCase();
       return (fLower.includes(pattern1) || fLower.includes(pattern2)) && (fLower.endsWith('.en.srt') || fLower.endsWith('.eng.srt'));
     });
-    if (enEpFile) return path.join(resolved.dir, enEpFile);
+    if (enEpFile) {
+      const sourceFile = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(resolved.dir, enEpFile));
+      if (sourceFile) return sourceFile;
+    }
 
     // Fallback to any srt for this episode
     const anyEpSrt = files.find(f => {
       const fLower = f.toLowerCase();
       return (fLower.includes(pattern1) || fLower.includes(pattern2)) && fLower.endsWith('.srt');
     });
-    if (anyEpSrt) return path.join(resolved.dir, anyEpSrt);
+    if (anyEpSrt) {
+      const sourceFile = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(resolved.dir, anyEpSrt));
+      if (sourceFile) return sourceFile;
+    }
 
     return null;
   }
 
   // 3. For movies, look for English subtitle in the movie folder
   const enFile = files.find(f => f.toLowerCase().endsWith('.en.srt') || f.toLowerCase().endsWith('.eng.srt'));
-  if (enFile) return path.join(resolved.dir, enFile);
+  if (enFile) {
+    const sourceFile = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(resolved.dir, enFile));
+    if (sourceFile) return sourceFile;
+  }
 
   const anySrt = files.find(f => f.toLowerCase().endsWith('.srt'));
-  if (anySrt) return path.join(resolved.dir, anySrt);
+  if (anySrt) {
+    const sourceFile = await resolveSourceSubtitleWithinDirectory(resolved.dir, path.join(resolved.dir, anySrt));
+    if (sourceFile) return sourceFile;
+  }
 
   return null;
 };
@@ -149,7 +199,17 @@ router.post('/translate', async (req, res, _next) => {
     }
 
     // Determine source subtitle file
-    const chosenSourceFile = await findSourceSubtitle(resolved, sourceFile);
+    let preferredSourceFile = sourceFile;
+    if (sourceFile !== undefined && sourceFile !== null && sourceFile !== '') {
+      preferredSourceFile = await resolveSourceSubtitleWithinDirectory(resolved.dir, sourceFile);
+      if (!preferredSourceFile) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Source subtitle must be a supported subtitle file inside the media directory',
+        });
+      }
+    }
+    const chosenSourceFile = await findSourceSubtitle(resolved, preferredSourceFile);
 
     if (!chosenSourceFile || !fs.existsSync(chosenSourceFile)) {
       return res.status(400).json({
@@ -194,6 +254,23 @@ router.get('/jobs', (req, res) => {
     }
     const jobs = translationQueue.getJobs(limit ? parseInt(limit, 10) : 30);
     res.json({ status: 'success', data: jobs });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+/**
+ * POST /api/library/subtitles/jobs/cancel
+ */
+router.post('/jobs/cancel', (req, res) => {
+  const { jobId } = req.body || {};
+  if (typeof jobId !== 'string' || !jobId || jobId.length > 128) {
+    return res.status(400).json({ status: 'error', message: 'A valid jobId is required' });
+  }
+
+  try {
+    const success = translationQueue.cancelJob(jobId);
+    res.json({ status: 'success', cancelled: success });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
   }

@@ -1,7 +1,42 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const dns = require('dns').promises;
-const { getSafeExternalUrl } = require('../server/services/imageService');
+const { getSafeExternalUrl, validateSafeExternalUrl } = require('../server/services/imageService');
+
+test('safe external URL validation rejects non-public IPv4 and IPv6 ranges', async () => {
+  const nonPublicUrls = [
+    'http://192.0.2.1',
+    'http://100.64.0.1',
+    'http://[fec0::1]',
+    'http://[64:ff9b:1::a00:1]',
+    'http://[2001:20::1]',
+    'http://[::ffff:10.0.0.1]',
+  ];
+
+  for (const url of nonPublicUrls) {
+    await assert.rejects(validateSafeExternalUrl(url), /private IP addresses is forbidden/i);
+  }
+
+  await assert.doesNotReject(validateSafeExternalUrl('http://8.8.8.8'));
+  await assert.doesNotReject(validateSafeExternalUrl('http://[2001:4860:4860::8888]'));
+});
+
+test('safe external URL validation rejects a hostname with any non-public DNS answer', async () => {
+  const originalLookup = dns.lookup;
+  dns.lookup = async () => [
+    { address: '8.8.8.8', family: 4 },
+    { address: '192.168.1.1', family: 4 },
+  ];
+
+  try {
+    await assert.rejects(
+      validateSafeExternalUrl('http://mixed-addresses.example'),
+      /non-public network range|private or special-use network range/i
+    );
+  } finally {
+    dns.lookup = originalLookup;
+  }
+});
 
 test('safe external requests pin DNS results and validate every redirect', async () => {
   const originalLookup = dns.lookup;

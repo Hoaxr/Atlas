@@ -12,6 +12,7 @@
 const fs   = require('fs');
 const path = require('path');
 const net  = require('net');
+const ipaddr = require('ipaddr.js');
 const dns  = require('dns').promises;
 const http = require('http');
 const https = require('https');
@@ -352,29 +353,13 @@ const extractEmbeddedCover = async (audioFilePath, destPath) => {
   return null;
 };
 
-const isPrivateIp = (ip) => {
-  if (!ip) return true;
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
-    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
-    if (parts[0] >= 224) return true;
-    return false;
+const isNonPublicIp = (ip) => {
+  if (!ip || !net.isIP(ip)) return true;
+  try {
+    return ipaddr.parse(ip).range() !== 'unicast';
+  } catch {
+    return true;
   }
-  if (net.isIPv6(ip)) {
-    const normalized = ip.toLowerCase();
-    if (normalized === '::1' || normalized === '::') return true;
-    if (/^fe[89ab]/i.test(normalized)) return true;
-    if (/^f[cd]/i.test(normalized)) return true;
-    if (normalized.startsWith('::ffff:')) {
-      return isPrivateIp(normalized.slice(7));
-    }
-    return false;
-  }
-  return true;
 };
 
 const resolveSafeExternalUrl = async (rawUrl) => {
@@ -401,8 +386,8 @@ const resolveSafeExternalUrl = async (rawUrl) => {
 
   let addresses;
   if (net.isIP(hostname)) {
-    if (isPrivateIp(hostname)) {
-      throw new Error('Access to private IP addresses is forbidden');
+    if (isNonPublicIp(hostname)) {
+      throw new Error('Access to private IP addresses is forbidden, including other special-use ranges');
     }
     addresses = [{ address: hostname, family: net.isIP(hostname) }];
   } else {
@@ -414,8 +399,8 @@ const resolveSafeExternalUrl = async (rawUrl) => {
     }
   }
 
-  if (!addresses.length || addresses.some((address) => isPrivateIp(address.address))) {
-    throw new Error('Resolved IP is in a forbidden private network range');
+  if (!addresses.length || addresses.some((address) => isNonPublicIp(address.address))) {
+    throw new Error('Resolved IP is in a forbidden private or special-use network range');
   }
   return { parsed, addresses };
 };

@@ -7,55 +7,12 @@ import {
 } from 'lucide-react';
 import api from '../../lib/api';
 import { bookFileStreamUrl } from '../../lib/posterUrl';
+import { resolveEpubRelativePath, sanitizeEpubChapterHtml } from '../../lib/epubHtmlSanitizer';
 
 const THEMES = {
   dark: { label: 'Dark', bg: 'bg-[#0b1320]', text: 'text-slate-200', prose: 'prose-invert', border: 'border-[#1c2d46]', balloon: 'bg-[#0d1829]/85 border-[#1c2d46] text-cyan-400 hover:text-white' },
   sepia: { label: 'Sepia', bg: 'bg-[#f4ecd8]', text: 'text-[#3b2f1e]', prose: '', border: 'border-[#dccbb0]', balloon: 'bg-[#ebe0c6]/90 border-[#d2bea0] text-[#5c4931] hover:text-[#3b2f1e]' },
   light: { label: 'Light', bg: 'bg-white', text: 'text-slate-900', prose: '', border: 'border-slate-200', balloon: 'bg-slate-100/90 border-slate-300 text-slate-700 hover:text-slate-950' },
-};
-
-const resolveRelativePath = (baseDir, relPath) => {
-  if (!relPath) return '';
-  const cleanRel = relPath.split('#')[0].split('?')[0];
-  if (!baseDir) return cleanRel.replace(/^\/+/, '');
-  const stack = baseDir.split('/').filter(Boolean);
-  for (const part of cleanRel.split('/')) {
-    if (!part || part === '.') continue;
-    if (part === '..') stack.pop();
-    else stack.push(part);
-  }
-  return stack.join('/');
-};
-
-const sanitizeChapterHtml = (rawHtml, chapterDir, assetUrlMap) => {
-  const parser = new window.DOMParser();
-  const doc = parser.parseFromString(rawHtml, 'text/html');
-
-  doc.querySelectorAll('script, iframe, object, embed, link[rel="stylesheet"], style').forEach((el) => el.remove());
-
-  doc.querySelectorAll('*').forEach((el) => {
-    for (const attr of Array.from(el.attributes)) {
-      if (attr.name.toLowerCase().startsWith('on')) {
-        el.removeAttribute(attr.name);
-      } else if ((attr.name === 'href' || attr.name === 'src') && attr.value.trim().toLowerCase().startsWith('javascript:')) {
-        el.removeAttribute(attr.name);
-      }
-    }
-  });
-
-  doc.querySelectorAll('img, image').forEach((img) => {
-    const srcAttr = img.hasAttribute('src') ? 'src' : img.hasAttribute('xlink:href') ? 'xlink:href' : null;
-    if (!srcAttr) return;
-    const val = img.getAttribute(srcAttr);
-    if (!val || val.startsWith('data:') || val.startsWith('blob:') || val.startsWith('http')) return;
-    const resolved = resolveRelativePath(chapterDir, val);
-    const blobUrl = assetUrlMap.get(resolved) || assetUrlMap.get(decodeURIComponent(resolved));
-    if (blobUrl) {
-      img.setAttribute(srcAttr, blobUrl);
-    }
-  });
-
-  return doc.body ? doc.body.innerHTML : rawHtml;
 };
 
 export default function BookReaderModal({ open, onClose, book, file, initialProgress, onProgressSaved }) {
@@ -176,7 +133,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
           const mediaType = item.getAttribute('media-type') || '';
           if (id && href) {
             manifestMap.set(id, {
-              href: resolveRelativePath(opfDir, href),
+              href: resolveEpubRelativePath(opfDir, href),
               mediaType,
               properties: item.getAttribute('properties') || '',
             });
@@ -206,7 +163,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
             const label = np.querySelector('navLabel > text')?.textContent?.trim();
             const src = np.querySelector('content')?.getAttribute('src');
             if (label && src) {
-              tocTitles.set(resolveRelativePath(ncxDir, src), label);
+              tocTitles.set(resolveEpubRelativePath(ncxDir, src), label);
             }
           });
         }
@@ -279,7 +236,7 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
       const html = await zf.async('text');
       if (cancelled) return;
       const chapterDir = current.href.includes('/') ? current.href.slice(0, current.href.lastIndexOf('/')) : '';
-      setChapterHtml(sanitizeChapterHtml(html, chapterDir, assetUrlsRef.current));
+      setChapterHtml(sanitizeEpubChapterHtml(html, chapterDir, assetUrlsRef.current));
       const restoreScroll = pendingScrollPercentRef.current;
       pendingScrollPercentRef.current = null;
       const nextScroll = restoreScroll !== null ? restoreScroll : 0;
