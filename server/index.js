@@ -458,6 +458,7 @@ setTimeout(broadcastTorrentsUpdate, 1000);
 app.use(compression());
 app.use(helmet({
   hsts: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: {
     useDefaults: false,
     directives: {

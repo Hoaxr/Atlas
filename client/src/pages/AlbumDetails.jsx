@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { albumCoverUrl } from '../lib/posterUrl';
+import { withServerUrl } from '../lib/serverUrl';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import ModalShell from '../components/shared/ModalShell';
 import ManualSearchModal from '../components/ManualSearchModal';
@@ -163,7 +164,7 @@ export default function AlbumDetails() {
     );
   }
 
-  const baseCoverUrl = album.cover_url || albumCoverUrl(album);
+  const baseCoverUrl = withServerUrl(album.cover_url || albumCoverUrl(album));
   const coverUrl = baseCoverUrl && coverBust ? `${baseCoverUrl}${baseCoverUrl.includes('?') ? '&' : '?'}v=${coverBust}` : baseCoverUrl;
   const source = fullTracklist || album.tracks || [];
   const totalTracks = source.length || album.expected_track_count || album.track_count || 0;

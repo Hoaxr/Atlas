@@ -110,16 +110,22 @@ export const trackStreamUrl = (trackId) => {
     : `/api/library/music/tracks/${trackId}/stream`);
 };
 
-export const bookCoverUrl = (book) => {
-  if (!book) return null;
-  if (book.id) return withServerUrl(`/api/library/books/${book.id}/cover`);
-  return book.cover_url || null;
+export const bookCoverUrl = (bookOrId) => {
+  if (!bookOrId) return null;
+  if (typeof bookOrId === 'object') {
+    if (bookOrId.id) return withServerUrl(`/api/library/books/${bookOrId.id}/cover`);
+    return withServerUrl(bookOrId.cover_url || null);
+  }
+  return withServerUrl(`/api/library/books/${bookOrId}/cover`);
 };
 
-export const bookAuthorImageUrl = (author) => {
-  if (!author) return null;
-  if (author.id) return withServerUrl(`/api/library/books/authors/${author.id}/image`);
-  return author.image_url || null;
+export const bookAuthorImageUrl = (authorOrId) => {
+  if (!authorOrId) return null;
+  if (typeof authorOrId === 'object') {
+    if (authorOrId.id) return withServerUrl(`/api/library/books/authors/${authorOrId.id}/image`);
+    return withServerUrl(authorOrId.image_url || null);
+  }
+  return withServerUrl(`/api/library/books/authors/${authorOrId}/image`);
 };
 
 export const bookFileStreamUrl = (fileId, download = false) => {

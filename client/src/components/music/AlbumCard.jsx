@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { albumCoverUrl } from '../../lib/posterUrl';
+import { withServerUrl } from '../../lib/serverUrl';
 import { getPosterCardScale } from '../../lib/posterSize';
 
 export default function AlbumCard({
@@ -35,7 +36,7 @@ export default function AlbumCard({
     ((currentTrack?.album_mbid && currentTrack.album_mbid === album.mbid) ||
       currentTrack?.album_id === album.id);
 
-  const coverUrl = album.cover_url || albumCoverUrl(album);
+  const coverUrl = withServerUrl(album.cover_url || albumCoverUrl(album));
   const hasFiles = isDownloaded || isPartial || downloadedTracks > 0;
 
   const handleCardClick = (e) => {

@@ -14,6 +14,7 @@ import api from '../lib/api';
 import { cachedMusic, setCachedMusic } from '../lib/libraryCache';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { artistImageUrl, albumCoverUrl } from '../lib/posterUrl';
+import { withServerUrl } from '../lib/serverUrl';
 import { useGlobalPosterSize, getPosterCardScale } from '../lib/posterSize';
 import useWebSocket from '../lib/useWebSocket';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
@@ -948,7 +949,7 @@ export default function Music() {
                         data={filteredArtists}
                         components={gridComponents}
                         itemContent={(_index, artist) => {
-                          const imgUrl = artist.image_url || artistImageUrl(artist);
+                          const imgUrl = withServerUrl(artist.image_url || artistImageUrl(artist));
                           const downloadedAlbums = artist.downloaded_albums || 0;
                           const totalAlbums = artist.album_count || 0;
                           const partialAlbums = artist.partial_albums || 0;

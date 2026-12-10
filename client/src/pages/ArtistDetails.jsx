@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import api from '../lib/api';
 import { formatSize, formatAudioDuration as formatDuration } from '../lib/format';
 import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
+import { withServerUrl } from '../lib/serverUrl';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import ModalShell from '../components/shared/ModalShell';
 import ManualSearchModal from '../components/ManualSearchModal';
@@ -286,7 +287,7 @@ export default function ArtistDetails() {
     );
   }
 
-  const baseArtistImg = artist.image_url || artistImageUrl(artist);
+  const baseArtistImg = withServerUrl(artist.image_url || artistImageUrl(artist));
   const artistImg = baseArtistImg
     ? `${baseArtistImg}${imageBust ? `${baseArtistImg.includes('?') ? '&' : '?'}t=${imageBust}` : ''}`
     : null;
@@ -367,7 +368,7 @@ export default function ArtistDetails() {
     }
   };
 
-  const selectedAlbumCover = selectedAlbum ? (selectedAlbum.cover_url || albumCoverUrl(selectedAlbum)) : null;
+  const selectedAlbumCover = selectedAlbum ? withServerUrl(selectedAlbum.cover_url || albumCoverUrl(selectedAlbum)) : null;
   const downloadedTracksCount = (tracklist || []).filter(
     (t) => !t.missing && (t.status === 'downloaded' || t.file_path)
   ).length;
