@@ -17,7 +17,7 @@
     "dompurify": "^3.5.1",
     "framer-motion": "^15.0.1",
     "jszip": "^3.10.2",
-    "lucide-react": "^1.55.0",
+    "lucide-react": "^1.89.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-hot-toast": "^2.6.1",
