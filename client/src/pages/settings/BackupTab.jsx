@@ -3,6 +3,12 @@ import api from '../../lib/api';
 import { Download, RefreshCw, FileUp, X, Database, Trash2, AlertTriangle, ShieldAlert, Check } from 'lucide-react';
 import { customAlert, customConfirm } from '../../utils/alerts';
 import ModalShell from '../../components/shared/ModalShell';
+import Button from '../../components/shared/Button';
+import {
+  SettingsSection,
+  SettingRow,
+  AdvancedSection,
+} from '../../components/settings/layout';
 
 export default function BackupTab() {
   const [backingUp, setBackingUp] = useState(false);
@@ -109,140 +115,110 @@ export default function BackupTab() {
   };
 
   return (
-    <div className="glass-panel rounded-2xl p-5 sm:p-6 border border-white/10 shadow-sm space-y-6">
-      <div>
-        <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
-          <Database className="w-5 h-5 text-cyan-400 shrink-0" /> Database
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-          Export snapshots of your library and settings, restore from a previous point, or purge database records.
-        </p>
-      </div>
+    <>
+      <SettingsSection
+        title="Database & Backups"
+        icon={Database}
+        description="Export snapshots of your library and settings, or restore from a previous backup."
+        divided
+      >
+        <SettingRow
+          title="Download Backup"
+          description="Download a complete snapshot of your Atlas database for safekeeping."
+          icon={Download}
+        >
+          <Button
+            variant="primary"
+            size="sm"
+            icon={backingUp ? RefreshCw : Download}
+            loading={backingUp}
+            onClick={handleBackup}
+          >
+            {backingUp ? 'Downloading...' : 'Download Backup'}
+          </Button>
+        </SettingRow>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Backup Action */}
-        <div className="flex flex-col justify-between space-y-4 p-4 rounded-xl bg-[#090f1d] border border-[#1c2d46]">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold font-display text-slate-200 flex items-center gap-2">
-              <Download className="w-4 h-4 text-cyan-400 shrink-0" /> Backup
-            </h3>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Download a complete snapshot of your Atlas database for safekeeping.
-            </p>
-          </div>
-          <div>
-            <button
-              onClick={handleBackup}
-              disabled={backingUp}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-b from-[#38a7f4] to-[#2291ea] text-slate-950 font-bold hover:brightness-110 transition-all shadow-md disabled:opacity-50 text-sm cursor-pointer"
+        <SettingRow
+          title="Restore Backup"
+          description="Restore from a previous .sqlite or .db snapshot. A safety backup is created automatically."
+          icon={RefreshCw}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".sqlite,.db"
+            className="hidden"
+            onChange={(e) => {
+              if (e.target.files && e.target.files[0]) {
+                setRestoreFile(e.target.files[0]);
+              }
+            }}
+          />
+          {!restoreFile ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={FileUp}
+              onClick={() => fileInputRef.current?.click()}
             >
-              {backingUp ? (
-                <RefreshCw className="w-4 h-4 animate-spin" />
-              ) : (
-                <Download className="w-4 h-4" />
-              )}
-              {backingUp ? 'Downloading...' : 'Download Backup'}
-            </button>
-          </div>
-        </div>
-
-        {/* Restore Action */}
-        <div className="flex flex-col justify-between space-y-4 p-4 rounded-xl bg-[#090f1d] border border-[#1c2d46]">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold font-display text-slate-200 flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 text-amber-400 shrink-0" /> Restore
-            </h3>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Restore from a previous backup. A safety backup of the current database will be saved automatically.
-            </p>
-          </div>
-
-          <div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".sqlite,.db"
-              className="hidden"
-              onChange={(e) => {
-                if (e.target.files && e.target.files[0]) {
-                  setRestoreFile(e.target.files[0]);
-                }
-              }}
-            />
-
-            {!restoreFile ? (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#101e31] hover:bg-[#16273d] text-slate-200 border border-[#1c2d46] hover:border-slate-500 font-semibold transition-all text-sm w-fit shadow-sm cursor-pointer"
+              Select Restore File
+            </Button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                icon={RefreshCw}
+                loading={restoring}
+                onClick={handleRestore}
               >
-                <FileUp className="w-4 h-4 text-amber-400" />
-                Select Restore File
-              </button>
-            ) : (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                {restoring ? 'Restoring...' : 'Restore'}
+              </Button>
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0b111a] border border-[#1c2d46] text-xs text-amber-300">
+                <span className="truncate max-w-[140px]" title={restoreFile.name}>
+                  {restoreFile.name}
+                </span>
                 <button
                   type="button"
-                  onClick={handleRestore}
-                  disabled={restoring}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 transition-colors shadow-lg shadow-amber-500/20 disabled:opacity-50 text-sm w-fit cursor-pointer"
+                  onClick={() => {
+                    setRestoreFile(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="text-slate-400 hover:text-rose-400"
+                  title="Clear selected file"
                 >
-                  {restoring ? (
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <RefreshCw className="w-4 h-4" />
-                  )}
-                  {restoring ? 'Restoring...' : 'Restore Backup'}
+                  <X className="w-3.5 h-3.5" />
                 </button>
-
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0c1624] border border-[#1c2d46] text-xs text-slate-300 w-fit max-w-full">
-                  <span className="truncate max-w-[180px] text-amber-300 font-medium" title={restoreFile.name}>
-                    {restoreFile.name}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRestoreFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = '';
-                    }}
-                    className="p-0.5 text-slate-400 hover:text-rose-400 transition-colors rounded cursor-pointer"
-                    title="Clear selected file"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
-            )}
-          </div>
-        </div>
+            </div>
+          )}
+        </SettingRow>
 
-        {/* Purge Action */}
-        <div className="flex flex-col justify-between space-y-4 p-4 rounded-xl bg-[#090f1d] border border-[#1c2d46]">
-          <div>
-            <h3 className="text-sm sm:text-base font-bold font-display text-slate-200 flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-rose-400 shrink-0" /> Purge
-            </h3>
-            <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-              Purge media database records and history without touching any files on your disk, or perform a complete reset.
-            </p>
-          </div>
-
-          <div>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmText('');
-                setPurgeMode('library');
-                setPurgeModalOpen(true);
-              }}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 hover:border-rose-500/50 font-semibold transition-all text-sm w-fit shadow-sm cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-              Purge Database
-            </button>
-          </div>
+        <div className="pt-3">
+          <AdvancedSection
+            title="Danger Zone — Purge Database"
+            description="Clear media database records and history, or perform a full factory reset."
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-slate-400">
+                Purging removes database records without deleting your media files on disk.
+              </p>
+              <Button
+                variant="danger"
+                size="sm"
+                icon={Trash2}
+                onClick={() => {
+                  setConfirmText('');
+                  setPurgeMode('library');
+                  setPurgeModalOpen(true);
+                }}
+              >
+                Purge Database
+              </Button>
+            </div>
+          </AdvancedSection>
         </div>
-      </div>
+      </SettingsSection>
 
       {/* Purge Confirmation Modal */}
       {purgeModalOpen && (
@@ -352,6 +328,6 @@ export default function BackupTab() {
           </div>
         </ModalShell>
       )}
-    </div>
+    </>
   );
 }

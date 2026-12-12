@@ -1,95 +1,136 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import api from '../lib/api';
-import { AlertCircle, CheckCircle2, Loader2, Search, Download, Settings2, FolderTree, Languages, ShieldAlert, Network, Users, Sliders, FileText } from 'lucide-react';
-import { customAlert } from '../utils/alerts';
+import {
+  AlertCircle,
+  ArrowLeft,
+  CheckCircle2,
+  Loader2,
+  Settings2,
+  FolderTree,
+  Network,
+  Users,
+  Sliders,
+  Bell,
+  Search,
+  Download,
+  Languages,
+  Bot,
+  ShieldAlert,
+  FileText,
+} from 'lucide-react';
+import { customAlert, customConfirm } from '../utils/alerts';
 import { invalidateSettingsCache } from '../lib/useSettings';
 import StickyBar from '../components/shared/StickyBar';
 import { useStickyBar } from '../lib/useStickyBar';
 import LoadingState from '../components/shared/LoadingState';
+import Button from '../components/shared/Button';
+import { SettingsBadge } from '../components/settings/layout';
+import SettingsHub from './settings/SettingsHub';
+import SectionGrid from './settings/SectionGrid';
 
-const IndexersTab = lazy(() => import('./settings/IndexersTab'));
-const ClientsTab = lazy(() => import('./settings/ClientsTab'));
-const ProfilesTab = lazy(() => import('./settings/ProfilesTab'));
-const SubtitlesTab = lazy(() => import('./settings/SubtitlesTab'));
-const LibraryTab = lazy(() => import('./settings/LibraryTab'));
-const NamingTab = lazy(() => import('./settings/NamingTab'));
-const ReleaseProfilesTab = lazy(() => import('./settings/ReleaseProfilesTab'));
-const ConnectionsTab = lazy(() => import('./settings/ConnectionsTab'));
+const ServicesPage = lazy(() => import('./settings/ServicesPage'));
+const MediaRulesPage = lazy(() => import('./settings/MediaRulesPage'));
 const GeneralTab = lazy(() => import('./settings/GeneralTab'));
 const UsersTab = lazy(() => import('./settings/UsersTab'));
 
-const SETTINGS_GROUPS = [
+const SETTINGS_PAGES = [
   {
     id: 'general',
-    label: 'General',
+    label: 'Account & General',
+    description: 'Authentication, two-factor security, preferences, layout and backups.',
     icon: Sliders,
-    tabs: [
-      { id: 'general', label: 'General', icon: Sliders },
-    ]
   },
   {
-    id: 'integrations',
-    label: 'Services & Integrations',
+    id: 'users',
+    label: 'Users & Access',
+    description: 'User accounts, roles, request quotas and media server imports.',
+    icon: Users,
+  },
+  {
+    id: 'services',
+    label: 'Services & Connections',
+    description: 'Media servers, metadata, notifications, indexers, download clients, subtitles and AI.',
     icon: Network,
-    tabs: [
-      { id: 'connections', label: 'Connections', icon: Network },
-      { id: 'indexers', label: 'Indexers', icon: Search },
-      { id: 'clients', label: 'Download Clients', icon: Download },
-      { id: 'subtitles', label: 'Subtitles & AI', icon: Languages },
-    ]
   },
   {
     id: 'media',
     label: 'Media Rules',
+    description: 'Quality profiles, release filters, media naming and library management.',
     icon: FolderTree,
-    tabs: [
-      { id: 'profiles', label: 'Quality Profiles', icon: Settings2 },
-      { id: 'release-profiles', label: 'Release Profiles', icon: ShieldAlert },
-      { id: 'naming', label: 'Media Naming', icon: FileText },
-      { id: 'library', label: 'Library Management', icon: FolderTree },
-    ]
   },
-  {
-    id: 'users',
-    label: 'Users',
-    icon: Users,
-    tabs: [
-      { id: 'users', label: 'Users', icon: Users },
-    ]
-  }
 ];
 
-// Legacy tab ids that now live inside the General tab
-const LEGACY_TAB_ALIASES = { security: 'general', backup: 'general' };
+const SERVICES_SECTION_ALIASES = {
+  connections: 'connections',
+  indexers: 'indexers',
+  clients: 'clients',
+  subtitles: 'subtitles',
+  ai: 'ai',
+};
+
+const MEDIA_SECTION_ALIASES = new Set(['profiles', 'release-profiles', 'naming', 'library']);
+
+function resolveTabParam(tabParam) {
+  if (!tabParam || tabParam === 'hub') return { page: 'hub' };
+  if (tabParam === 'general') {
+    return { page: 'general', generalSection: 'all' };
+  }
+  if (tabParam === 'preferences' || tabParam === 'security' || tabParam === 'backup') {
+    return { page: 'general', generalSection: 'preferences' };
+  }
+  if (tabParam === 'notifications') {
+    return { page: 'general', generalSection: 'notifications' };
+  }
+  if (tabParam === 'users') return { page: 'users' };
+  if (tabParam === 'services') return { page: 'services' };
+  if (SERVICES_SECTION_ALIASES[tabParam]) {
+    return { page: 'services', serviceSection: SERVICES_SECTION_ALIASES[tabParam] };
+  }
+  if (tabParam === 'media') return { page: 'media', mediaSection: 'all' };
+  if (MEDIA_SECTION_ALIASES.has(tabParam)) {
+    return { page: 'media', mediaSection: tabParam };
+  }
+  return { page: 'hub' };
+}
 
 export default function Settings() {
   const { headerRef, stickyVisible } = useStickyBar();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState(() => {
-    if (initialTab && SETTINGS_GROUPS.some(g => g.tabs.some(t => t.id === initialTab))) {
-      return initialTab;
-    }
-    if (initialTab && LEGACY_TAB_ALIASES[initialTab]) return LEGACY_TAB_ALIASES[initialTab];
-    return 'general';
-  });
+  const initialRoute = resolveTabParam(searchParams.get('tab'));
+  const [activePage, setActivePage] = useState(initialRoute.page);
+  const [generalSection, setGeneralSection] = useState(initialRoute.generalSection || 'all');
+  const [serviceSection, setServiceSection] = useState(initialRoute.serviceSection || null);
+  const [mediaSection, setMediaSection] = useState(initialRoute.mediaSection || 'all');
 
-  const navigateToTab = (tabId) => {
-    const resolved = LEGACY_TAB_ALIASES[tabId] || tabId;
-    if (SETTINGS_GROUPS.some(g => g.tabs.some(t => t.id === resolved))) {
-      setActiveTab(resolved);
-      setSearchParams({ tab: resolved });
+  const navigateToTab = async (tabId) => {
+    if (showSaveBar) {
+      const ok = await customConfirm('You have unsaved changes. Discard them and leave this page?');
+      if (!ok) return;
+      if (savedSnapshot) setSettings(savedSnapshot);
     }
+    if (!tabId || tabId === 'hub') {
+      setActivePage('hub');
+      setGeneralSection('all');
+      setServiceSection(null);
+      setMediaSection('all');
+      setSearchParams({});
+      return;
+    }
+    const resolved = resolveTabParam(tabId);
+    setActivePage(resolved.page);
+    setGeneralSection(resolved.generalSection || 'all');
+    setServiceSection(resolved.serviceSection || null);
+    if (resolved.mediaSection) setMediaSection(resolved.mediaSection);
+    setSearchParams({ tab: tabId });
   };
 
   useEffect(() => {
-    const tabParam = searchParams.get('tab');
-    const resolved = LEGACY_TAB_ALIASES[tabParam] || tabParam;
-    if (resolved && SETTINGS_GROUPS.some(g => g.tabs.some(t => t.id === resolved))) {
-      setActiveTab(resolved);
-    }
+    const resolved = resolveTabParam(searchParams.get('tab'));
+    setActivePage(resolved.page);
+    setGeneralSection(resolved.generalSection || 'all');
+    setServiceSection(resolved.serviceSection || null);
+    if (resolved.mediaSection) setMediaSection(resolved.mediaSection);
   }, [searchParams]);
 
   const [settings, setSettings] = useState({
@@ -113,6 +154,8 @@ export default function Settings() {
     colonReplacement: 'dash',
     standardMovieFormat: '{Movie Title} - {Release Year}',
     renameEpisodes: true,
+    renameMusic: true,
+    renameBooks: true,
     standardEpisodeFormat: '{Show Title} - S{Season}E{Episode} - {Episode Title}',
     seasonFolderFormat: 'Season {Season Number}',
     seriesFolderFormat: '{Show Title}',
@@ -175,7 +218,6 @@ export default function Settings() {
 
   const [newPath, setNewPath] = useState('');
   const [newPathType, setNewPathType] = useState('movies');
-  const [newClient, setNewClient] = useState({ name: '', host: '', port: 8080, username: '', password: '', type: 'qbittorrent' });
   const [newProfile, setNewProfile] = useState({ name: '', qualities: ['720p', '1080p', '2160p'], cutoff: '1080p', upgrade_allowed: true, media_type: 'both' });
   const [editingProfile, setEditingProfile] = useState(null);
   const [newReleaseProfile, setNewReleaseProfile] = useState({ name: '', enabled: true, must_contain: [], must_not_contain: [], indexer_id: null, apply_to: 'all' });
@@ -193,6 +235,7 @@ export default function Settings() {
   const [simklVerificationUrl, setSimklVerificationUrl] = useState('');
   const [simklPolling, setSimklPolling] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState(null);
   const simklTimerRef = useRef(null);
   const mountedRef = useRef(true);
 
@@ -337,23 +380,23 @@ export default function Settings() {
   };
 
   useEffect(() => {
-    if (activeTab === 'subtitles' || activeTab === 'connections') {
+    if (activePage === 'services') {
       fetchKeyStatuses();
     }
-  }, [activeTab]);
+  }, [activePage]);
 
   const fetchSettings = async () => {
     try {
       const res = await api.get('/settings');
       if (res.data.status === 'success') {
-        setSettings({
+        const normalized = {
           authEnabled: res.data.data.authEnabled === 'true',
           timezone: res.data.data.timezone || '',
           tmdbApiKey: res.data.data.tmdbApiKey || '',
           osApiKey: res.data.data.osApiKey || '',
           geminiApiKey: res.data.data.geminiApiKey || '',
           targetLang: res.data.data.targetLang || 'Dutch',
-          translationProvider: (res.data.data.translationProvider && res.data.data.translationProvider !== 'googleTranslate') ? res.data.data.translationProvider : 'gemini',
+          translationProvider: res.data.data.translationProvider || 'googleTranslate',
           subdlApiKey: res.data.data.subdlApiKey || '',
           subsourceApiKey: res.data.data.subsourceApiKey || '',
           targetLangs: res.data.data.targetLangs || ['Dutch'],
@@ -377,6 +420,8 @@ export default function Settings() {
           colonReplacement: res.data.data.colonReplacement || 'dash',
           standardMovieFormat: res.data.data.standardMovieFormat || '{Movie Title} - {Release Year}',
           renameEpisodes: res.data.data.renameEpisodes ?? true,
+          renameMusic: res.data.data.renameMusic ?? true,
+          renameBooks: res.data.data.renameBooks ?? true,
           standardEpisodeFormat: res.data.data.standardEpisodeFormat || '{Show Title} - S{Season}E{Episode} - {Episode Title}',
           seasonFolderFormat: res.data.data.seasonFolderFormat || 'Season {Season Number}',
           seriesFolderFormat: res.data.data.seriesFolderFormat || '{Show Title}',
@@ -423,7 +468,9 @@ export default function Settings() {
           notifyOnTaskRun: res.data.data.notifyOnTaskRun === 'true',
           notifyOnFailedLogin: res.data.data.notifyOnFailedLogin === 'true',
           autoApproveRequests: res.data.data.autoApproveRequests === true || res.data.data.autoApproveRequests === 'true'
-        });
+        };
+        setSettings(normalized);
+        setSavedSnapshot(normalized);
         setIndexers(res.data.data.indexers || []);
         setClients(res.data.data.clients || []);
         
@@ -458,34 +505,6 @@ export default function Settings() {
   };
 
   // Tab-specific saves — only send the fields that tab manages
-  const saveIndexers = async () => {
-    try {
-      await api.post('/settings', {
-        prowlarrUrl: settings.prowlarrUrl,
-        prowlarrApiKey: settings.prowlarrApiKey
-      });
-      invalidateSettingsCache();
-      customAlert('Indexer settings saved!', 'success');
-    } catch {
-      customAlert('Failed to save indexer settings.', 'error');
-    }
-  };
-
-  const saveClients = async () => {
-    try {
-      await api.post('/settings', {
-        hideCompletedDownloads: settings.hideCompletedDownloads,
-        removeCompletedDownloads: settings.removeCompletedDownloads,
-        deleteTorrentFiles: settings.deleteTorrentFiles,
-        downloadPathMapping: settings.downloadPathMapping
-      });
-      invalidateSettingsCache();
-      customAlert('Client settings saved!', 'success');
-    } catch {
-      customAlert('Failed to save client settings.', 'error');
-    }
-  };
-
   const saveNaming = async () => {
     try {
       await api.post('/settings', {
@@ -512,28 +531,6 @@ export default function Settings() {
     }
   };
 
-  const saveSubtitles = async () => {
-    try {
-      await api.post('/settings', {
-        osApiKey: settings.osApiKey,
-        subdlApiKey: settings.subdlApiKey,
-        subsourceApiKey: settings.subsourceApiKey,
-        providerLangs: settings.providerLangs,
-        translationProvider: settings.translationProvider,
-        geminiApiKey: settings.geminiApiKey,
-        deepseekApiKey: settings.deepseekApiKey,
-        claudeApiKey: settings.claudeApiKey,
-        targetLangs: settings.targetLangs,
-        autoTranslate: settings.autoTranslate,
-        preferNativeBeforeTranslate: settings.preferNativeBeforeTranslate
-      });
-      invalidateSettingsCache();
-      customAlert('Subtitle settings saved!', 'success');
-    } catch {
-      customAlert('Failed to save subtitle settings.', 'error');
-    }
-  };
-
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
@@ -549,6 +546,7 @@ export default function Settings() {
       });
       if (payload.autoApproveRequests !== undefined) payload.autoApproveRequests = payload.autoApproveRequests.toString();
       await api.post('/settings', payload);
+      setSavedSnapshot(settings);
       invalidateSettingsCache();
       customAlert('Settings saved!', 'success');
       if (settings.simklWatchedSync && settings.simklAccessToken) {
@@ -611,8 +609,17 @@ export default function Settings() {
 
   const handleStopScan = async () => {
     try {
-      await api.post('/library/scan/stop');
-    } catch { /* ignore */ }
+      const res = await api.post('/library/scan/stop');
+      if (res.data?.message === 'No scan in progress') {
+        setIsScanning(false);
+        setScanProgress(null);
+      } else {
+        setScanProgress((prev) => (prev ? { ...prev, currentPhase: 'Cancelling scan...' } : prev));
+        customAlert('Stopping library scan...', 'info');
+      }
+    } catch {
+      customAlert('Failed to stop library scan', 'error');
+    }
   };
 
   // Simkl helpers
@@ -709,234 +716,414 @@ export default function Settings() {
     }
   };
 
-  const currentGroup = SETTINGS_GROUPS.find(g => g.tabs.some(t => t.id === activeTab)) || SETTINGS_GROUPS[0];
+  const currentPageMeta = SETTINGS_PAGES.find((p) => p.id === activePage);
+  const PageIcon = currentPageMeta?.icon || Settings2;
+  const isDirty = Boolean(savedSnapshot) && JSON.stringify(settings) !== JSON.stringify(savedSnapshot);
+  const showSaveBar =
+    isDirty &&
+    ((activePage === 'general' && generalSection !== 'all') ||
+      (activePage === 'services' && Boolean(serviceSection)) ||
+      (activePage === 'media' && (mediaSection === 'naming' || mediaSection === 'library')));
+
+  useEffect(() => {
+    if (!showSaveBar) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [showSaveBar]);
+
+  const mediaConnCount = [
+    settings.tmdbApiKey,
+    settings.simklAccessToken || (settings.simklClientId && settings.simklClientSecret),
+    settings.plexUrl && settings.plexToken,
+    settings.jellyfinUrl && settings.jellyfinApiKey,
+    settings.embyUrl && settings.embyApiKey,
+  ].filter(Boolean).length;
+
+  const notifConnCount = [
+    settings.discordWebhookUrl,
+    settings.telegramBotToken && settings.telegramChatId,
+    settings.pushoverAppToken && settings.pushoverUserKey,
+  ].filter(Boolean).length;
+
+  const subConnCount = [settings.osApiKey, settings.subdlApiKey, settings.subsourceApiKey].filter(Boolean).length;
+  const aiConnCount = [settings.geminiApiKey, settings.deepseekApiKey, settings.claudeApiKey].filter(Boolean).length;
+  const prowlarrConfigured = Boolean(settings.prowlarrUrl && settings.prowlarrApiKey);
+  const totalIndexers = (prowlarrConfigured ? 1 : 0) + indexers.length;
+
+  const backTarget =
+    activePage === 'general' && generalSection !== 'all'
+      ? { tab: 'general', label: 'Back to General' }
+      : activePage === 'services' && serviceSection
+        ? { tab: 'services', label: 'Back to Services' }
+        : activePage === 'media' && mediaSection !== 'all'
+          ? { tab: 'media', label: 'Back to Media' }
+          : { tab: 'hub', label: 'Back to Settings' };
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <div ref={headerRef} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+    <div className="space-y-5 max-w-5xl mx-auto">
+      <div ref={headerRef} className="flex flex-col gap-3">
+        {activePage !== 'hub' && (
+          <div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={ArrowLeft}
+              onClick={() => navigateToTab(backTarget.tab)}
+            >
+              {backTarget.label}
+            </Button>
+          </div>
+        )}
+
         <div className="min-w-0">
           <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-100 font-display flex items-center gap-2.5 sm:gap-3 !mb-0">
-            <Settings2 className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" /> <span className="truncate">Settings</span>
+            <PageIcon className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 shrink-0" />
+            <span className="truncate">{currentPageMeta ? currentPageMeta.label : 'Settings'}</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 hidden sm:block !mb-0 font-sans">
-            Manage your integrations, indexers, and application preferences.
+          <p className="text-xs sm:text-sm text-slate-400 mt-1 !mb-0 font-sans">
+            {currentPageMeta
+              ? currentPageMeta.description
+              : 'Configure your account, connected services, and media automation rules.'}
           </p>
         </div>
       </div>
 
       <StickyBar visible={stickyVisible} />
 
-      {/* Top Level Categories */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none w-fit max-w-full overflow-x-auto no-scrollbar gap-1">
-          {SETTINGS_GROUPS.map(group => {
-            const isGroupActive = currentGroup.id === group.id;
-            const GroupIcon = group.icon;
-            return (
-              <button
-                key={group.id}
-                type="button"
-                onClick={() => {
-                  if (currentGroup.id !== group.id) {
-                    navigateToTab(group.tabs[0].id);
-                  }
-                }}
-                className={`relative px-4 sm:px-5 py-2 flex items-center justify-center gap-2 rounded-lg text-xs sm:text-sm font-bold tracking-tight whitespace-nowrap transition-colors duration-150 ${
-                  isGroupActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
-                }`}
-              >
-                {isGroupActive && (
-                  <motion.div
-                    layoutId="settings-group-slider"
-                    className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                  />
-                )}
-                <GroupIcon className={`relative z-10 w-4 h-4 shrink-0 transition-colors duration-150 ${
-                  isGroupActive ? 'text-slate-950' : 'text-slate-400'
-                }`} />
-                <span className="relative z-10">{group.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Sub-Navigation for Active Category */}
-      <AnimatePresence mode="wait" initial={false}>
-        {currentGroup.tabs.length > 1 && (
-          <motion.div
-            key={currentGroup.id}
-            initial={{ opacity: 0, y: -2 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -2 }}
-            transition={{ duration: 0.12 }}
-            className="flex items-center gap-1 p-1 bg-[#0c1624] border border-[#1c2d46] rounded-xl shadow-inner w-fit max-w-full overflow-x-auto no-scrollbar select-none"
-          >
-            {currentGroup.tabs.map(tab => {
-              const isTabActive = activeTab === tab.id;
-              const TabIcon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    navigateToTab(tab.id);
-                  }}
-                  className={`relative flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-colors duration-150 ${
-                    isTabActive
-                      ? 'text-cyan-300 font-semibold'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {isTabActive && (
-                    <motion.div
-                      layoutId={`settings-subtab-slider-${currentGroup.id}`}
-                      className="absolute inset-0 rounded-lg bg-cyan-500/15 border border-cyan-500/30 shadow-sm"
-                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                    />
-                  )}
-                  <TabIcon className={`relative z-10 w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-colors duration-150 ${
-                    isTabActive ? 'text-cyan-400' : 'text-slate-500'
-                  }`} />
-                  <span className="relative z-10">{tab.label}</span>
-                </button>
-              );
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Main Content Area */}
-      <div className="space-y-6 pt-1 pb-24 min-h-[60vh]" style={{ paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))' }}>
+      <div
+        className="space-y-6 pt-1 pb-24 min-h-[60vh]"
+        style={{ paddingBottom: 'calc(6rem + env(safe-area-inset-bottom))' }}
+      >
         {status.message && (
-          <div className={`w-full flex items-center space-x-2 p-4 rounded-xl ${status.type === 'success' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
-            {status.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
+          <div
+            className={`w-full flex items-center space-x-2 p-4 rounded-xl ${
+              status.type === 'success'
+                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                : 'bg-red-500/10 text-red-400 border border-red-500/20'
+            }`}
+          >
+            {status.type === 'success' ? (
+              <CheckCircle2 className="w-5 h-5" />
+            ) : (
+              <AlertCircle className="w-5 h-5" />
+            )}
             <span className="font-medium">{status.message}</span>
           </div>
         )}
 
-        <Suspense fallback={<LoadingState className="py-16" />}>
-          {activeTab === 'connections' && (
-            <ConnectionsTab
-              settings={settings}
-              setSettings={setSettings}
-              handleSave={handleSave}
-              simklDeviceCode={simklDeviceCode}
-              setSimklDeviceCode={setSimklDeviceCode}
-              simklUserCode={simklUserCode}
-              simklVerificationUrl={simklVerificationUrl}
-              simklPolling={simklPolling}
-              setSimklPolling={setSimklPolling}
-              connectSimkl={connectSimkl}
-              fetchSettings={fetchSettings}
-              keyStatuses={keyStatuses}
-            />
-          )}
-          {(activeTab === 'general' || activeTab === 'security') && (
-            <GeneralTab
-              settings={settings}
-              setSettings={setSettings}
-              onNavigateTab={navigateToTab}
-              handleSave={handleSave}
-            />
-          )}
-          {activeTab === 'users' && <UsersTab />}
+        {activePage === 'hub' ? (
+          <SettingsHub
+            settings={settings}
+            clients={clients}
+            profiles={profiles}
+            paths={paths}
+            onSelectPage={navigateToTab}
+          />
+        ) : (
+          <Suspense fallback={<LoadingState className="py-16" />}>
+            {activePage === 'general' && generalSection === 'all' && (
+              <SectionGrid
+                onSelect={navigateToTab}
+                items={[
+                  {
+                    id: 'preferences',
+                    title: 'Preferences',
+                    description: 'Authentication, 2FA, timezone, menu visibility, poster layout and backups.',
+                    icon: Sliders,
+                    badge: (
+                      <SettingsBadge tone={settings.authEnabled ? 'success' : 'neutral'}>
+                        {settings.authEnabled ? 'Auth enabled' : 'Auth off'}
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'notifications',
+                    title: 'Notifications',
+                    description: 'Discord, Telegram, Pushover channels and alert triggers.',
+                    icon: Bell,
+                    badge: (
+                      <SettingsBadge tone={notifConnCount > 0 ? 'success' : 'neutral'}>
+                        {notifConnCount} connected
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'users',
+                    title: 'Users & Access',
+                    description: 'Accounts, roles, request quotas and media server user imports.',
+                    icon: Users,
+                    badge: <SettingsBadge tone="info">Access control</SettingsBadge>,
+                  },
+                ]}
+              />
+            )}
 
-          {activeTab === 'indexers' && (
-            <IndexersTab
-              settings={settings}
-              setSettings={setSettings}
-              handleSave={saveIndexers}
-            />
-          )}
+            {activePage === 'general' && generalSection === 'preferences' && (
+              <GeneralTab
+                settings={settings}
+                setSettings={setSettings}
+                onNavigateTab={navigateToTab}
+                handleSave={handleSave}
+              />
+            )}
 
-          {activeTab === 'clients' && (
-            <ClientsTab
-              clients={clients}
-              newClient={newClient}
-              setNewClient={setNewClient}
-              clientStatuses={clientStatuses}
-              handleAddEntity={handleAddEntity}
-              handleDeleteEntity={handleDeleteEntity}
-              settings={settings}
-              setSettings={setSettings}
-              handleSave={saveClients}
-            />
-          )}
+            {activePage === 'general' && generalSection === 'notifications' && (
+              <ServicesPage
+                settings={settings}
+                setSettings={setSettings}
+                clients={clients}
+                indexers={indexers}
+                clientStatuses={clientStatuses}
+                handleAddEntity={handleAddEntity}
+                handleDeleteEntity={handleDeleteEntity}
+                fetchSettings={fetchSettings}
+                keyStatuses={keyStatuses}
+                simklDeviceCode={simklDeviceCode}
+                simklUserCode={simklUserCode}
+                simklVerificationUrl={simklVerificationUrl}
+                simklPolling={simklPolling}
+                connectSimkl={connectSimkl}
+                initialSection="notifications"
+                onPersisted={(patch) =>
+                  setSavedSnapshot((prev) => (prev ? { ...prev, ...patch } : prev))
+                }
+              />
+            )}
 
-          {activeTab === 'profiles' && (
-            <ProfilesTab
-              profiles={profiles}
-              newProfile={newProfile}
-              setNewProfile={setNewProfile}
-              editingProfile={editingProfile}
-              setEditingProfile={setEditingProfile}
-              handleAddEntity={handleAddEntity}
-              handleDeleteEntity={handleDeleteEntity}
-              fetchSettings={fetchSettings}
-              setStatus={setStatus}
-              settings={settings}
-              setSettings={setSettings}
-              handleSave={handleSave}
-            />
-          )}
+            {activePage === 'users' && <UsersTab />}
 
-          {activeTab === 'release-profiles' && (
-            <ReleaseProfilesTab
-              releaseProfiles={releaseProfiles}
-              indexers={indexers}
-              newProfile={newReleaseProfile}
-              setNewProfile={setNewReleaseProfile}
-              editingProfile={editingReleaseProfile}
-              setEditingProfile={setEditingReleaseProfile}
-              handleAddProfile={handleAddReleaseProfile}
-              handleUpdateProfile={handleUpdateReleaseProfile}
-              handleDeleteProfile={handleDeleteReleaseProfile}
-            />
-          )}
+            {activePage === 'services' && !serviceSection && (
+              <SectionGrid
+                onSelect={navigateToTab}
+                items={[
+                  {
+                    id: 'connections',
+                    title: 'Media & Metadata',
+                    description: 'TMDB, Simkl, Plex, Jellyfin and Emby connections.',
+                    icon: Network,
+                    badge: (
+                      <SettingsBadge tone={mediaConnCount > 0 ? 'success' : 'neutral'}>
+                        {mediaConnCount} connected
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'indexers',
+                    title: 'Indexers',
+                    description: 'Prowlarr, Jackett, Torznab and Newznab search feeds.',
+                    icon: Search,
+                    badge: (
+                      <SettingsBadge tone={totalIndexers > 0 ? 'success' : 'neutral'}>
+                        {totalIndexers > 0 ? `${totalIndexers} configured` : 'Not configured'}
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'clients',
+                    title: 'Download Clients',
+                    description: 'qBittorrent, Deluge, Transmission, SABnzbd, NZBGet and path mapping.',
+                    icon: Download,
+                    badge: (
+                      <SettingsBadge tone={clients.length > 0 ? 'success' : 'neutral'}>
+                        {clients.length} {clients.length === 1 ? 'client' : 'clients'}
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'subtitles',
+                    title: 'Subtitle Providers',
+                    description: 'OpenSubtitles, SubDL, SubSource and search languages.',
+                    icon: Languages,
+                    badge: (
+                      <SettingsBadge tone={subConnCount > 0 ? 'success' : 'neutral'}>
+                        {subConnCount} connected
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'ai',
+                    title: 'AI Providers',
+                    description: 'Google Translate (Free), Gemini, DeepSeek and Claude.',
+                    icon: Bot,
+                    badge: (
+                      <SettingsBadge tone={aiConnCount > 0 ? 'success' : 'info'}>
+                        {aiConnCount > 0 ? `${aiConnCount} connected` : 'Free built-in'}
+                      </SettingsBadge>
+                    ),
+                  },
+                ]}
+              />
+            )}
 
-          {activeTab === 'naming' && (
-            <NamingTab
-              settings={settings}
-              setSettings={setSettings}
-              handleSave={saveNaming}
-            />
-          )}
+            {activePage === 'services' && serviceSection && (
+              <ServicesPage
+                settings={settings}
+                setSettings={setSettings}
+                clients={clients}
+                indexers={indexers}
+                clientStatuses={clientStatuses}
+                handleAddEntity={handleAddEntity}
+                handleDeleteEntity={handleDeleteEntity}
+                fetchSettings={fetchSettings}
+                keyStatuses={keyStatuses}
+                simklDeviceCode={simklDeviceCode}
+                simklUserCode={simklUserCode}
+                simklVerificationUrl={simklVerificationUrl}
+                simklPolling={simklPolling}
+                connectSimkl={connectSimkl}
+                initialSection={serviceSection}
+                onPersisted={(patch) =>
+                  setSavedSnapshot((prev) => (prev ? { ...prev, ...patch } : prev))
+                }
+              />
+            )}
 
-          {activeTab === 'subtitles' && (
-            <SubtitlesTab
-              settings={settings}
-              setSettings={setSettings}
-              keyStatuses={keyStatuses}
-              handleSave={saveSubtitles}
-            />
-          )}
+            {activePage === 'media' && mediaSection === 'all' && (
+              <SectionGrid
+                onSelect={navigateToTab}
+                items={[
+                  {
+                    id: 'profiles',
+                    title: 'Quality Profiles',
+                    description: 'Resolutions and formats automated searches may grab.',
+                    icon: Settings2,
+                    badge: (
+                      <SettingsBadge tone={profiles.length > 0 ? 'info' : 'neutral'}>
+                        {profiles.length} {profiles.length === 1 ? 'profile' : 'profiles'}
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'release-profiles',
+                    title: 'Release Profiles',
+                    description: 'Require preferred terms or block unwanted releases.',
+                    icon: ShieldAlert,
+                    badge: (
+                      <SettingsBadge tone={releaseProfiles.length > 0 ? 'info' : 'neutral'}>
+                        {releaseProfiles.length} {releaseProfiles.length === 1 ? 'rule' : 'rules'}
+                      </SettingsBadge>
+                    ),
+                  },
+                  {
+                    id: 'naming',
+                    title: 'Media Naming',
+                    description: 'Folder and file naming templates for movies, TV, music and books.',
+                    icon: FileText,
+                    badge: <SettingsBadge tone="neutral">Templates</SettingsBadge>,
+                  },
+                  {
+                    id: 'library',
+                    title: 'Library Management',
+                    description: 'Root folders, library scanning and duplicate cleanup.',
+                    icon: FolderTree,
+                    badge: (
+                      <SettingsBadge tone={paths.length > 0 ? 'success' : 'neutral'}>
+                        {paths.length} {paths.length === 1 ? 'folder' : 'folders'}
+                      </SettingsBadge>
+                    ),
+                  },
+                ]}
+              />
+            )}
 
-          {activeTab === 'library' && (
-            <LibraryTab
-              paths={paths} newPath={newPath} newPathType={newPathType} setNewPath={setNewPath} setNewPathType={setNewPathType}
-              handleAddPath={handleAddPath} fetchPaths={fetchPaths}
-              handleScan={handleScan} handleStopScan={handleStopScan} isScanning={isScanning} scanProgress={scanProgress}
-              scanResults={scanResults} isStaleResults={isStaleResults} setScanResults={setScanResults} setIsStaleResults={setIsStaleResults}
-              settings={settings} setSettings={setSettings} onNavigateTab={navigateToTab}
-            />
-          )}
-        </Suspense>
+            {activePage === 'media' && mediaSection !== 'all' && (
+              <MediaRulesPage
+                initialSection={mediaSection}
+                onSectionChange={(sec) => {
+                  setMediaSection(sec);
+                  setSearchParams({ tab: sec });
+                }}
+                profilesProps={{
+                  profiles,
+                  newProfile,
+                  setNewProfile,
+                  editingProfile,
+                  setEditingProfile,
+                  handleAddEntity,
+                  handleDeleteEntity,
+                  fetchSettings,
+                  setStatus,
+                  settings,
+                  setSettings,
+                  handleSave,
+                }}
+                releaseProfilesProps={{
+                  releaseProfiles,
+                  indexers,
+                  newProfile: newReleaseProfile,
+                  setNewProfile: setNewReleaseProfile,
+                  editingProfile: editingReleaseProfile,
+                  setEditingProfile: setEditingReleaseProfile,
+                  handleAddProfile: handleAddReleaseProfile,
+                  handleUpdateProfile: handleUpdateReleaseProfile,
+                  handleDeleteProfile: handleDeleteReleaseProfile,
+                }}
+                namingProps={{
+                  settings,
+                  setSettings,
+                  handleSave: saveNaming,
+                }}
+                libraryProps={{
+                  paths,
+                  newPath,
+                  newPathType,
+                  setNewPath,
+                  setNewPathType,
+                  handleAddPath,
+                  fetchPaths,
+                  handleScan,
+                  handleStopScan,
+                  isScanning,
+                  scanProgress,
+                  scanResults,
+                  isStaleResults,
+                  setScanResults,
+                  setIsStaleResults,
+                  settings,
+                  setSettings,
+                  onNavigateTab: navigateToTab,
+                }}
+              />
+            )}
+          </Suspense>
+        )}
       </div>
 
-      {/* Bottom Fixed Bar */}
-      {['general', 'security', 'connections', 'indexers', 'clients', 'naming', 'subtitles', 'library'].includes(activeTab) && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#101b2b]/95 backdrop-blur-md border-t border-slate-800/80 px-3 py-3 lg:h-20 flex items-center" style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-          <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-end">
-            <button
-              onClick={handleSave}
-              disabled={saving}
-              className="px-6 py-2.5 text-sm font-bold text-slate-950 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:brightness-110 rounded-xl transition-all flex items-center justify-center gap-2 w-full sm:w-auto shadow-[0_0_15px_rgba(56,167,244,0.3)] active:scale-95 disabled:opacity-60 disabled:pointer-events-none"
-            >
-              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
+      {showSaveBar && (
+        <div
+          className="sticky bottom-5 z-50 mx-auto w-full max-w-xl rounded-2xl border border-cyan-500/45 bg-[#132238]/95 backdrop-blur-md px-4 py-3 ring-1 ring-cyan-500/15 shadow-[0_14px_40px_rgba(0,0,0,0.85),0_0_24px_rgba(34,211,238,0.14)] animate-fade-in-fast"
+          style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-300">
+              <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" />
+              Unsaved changes
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={saving}
+                onClick={() => savedSnapshot && setSettings(savedSnapshot)}
+              >
+                Reset
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                icon={saving ? Loader2 : CheckCircle2}
+                loading={saving}
+                onClick={handleSave}
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </Button>
+            </div>
           </div>
         </div>
       )}

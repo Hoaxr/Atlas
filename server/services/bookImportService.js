@@ -163,7 +163,9 @@ const importBookDownload = async (bookId, sourcePath) => {
     const partOfExt = (extSeen.get(ext) || 0) + 1;
     extSeen.set(ext, partOfExt);
 
-    const destName = bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt);
+    const destName = bookLibraryService.getBookNamingConfig().renameBooks
+      ? bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt)
+      : path.basename(src);
     const destPath = path.join(destDir, destName);
 
     if (path.resolve(src) !== path.resolve(destPath)) {
@@ -382,7 +384,9 @@ const renameBookFiles = (targetBookId = null) => {
       extSeen.set(ext, partOfExt);
 
       const destDir = path.dirname(f.file_path);
-      const destName = bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt);
+      const destName = bookLibraryService.getBookNamingConfig().renameBooks
+      ? bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt)
+      : path.basename(src);
       const destPath = path.join(destDir, destName);
 
       if (path.resolve(f.file_path) === path.resolve(destPath)) continue;

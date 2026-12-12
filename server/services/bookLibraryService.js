@@ -54,6 +54,7 @@ const sanitizeName = (name) => {
 };
 
 const getBookNamingConfig = () => ({
+  renameBooks: getSetting('renameBooks') !== 'false',
   authorFolder: getSetting('bookAuthorFolderFormat') || '{Author Name}',
   bookFolder: getSetting('bookFolderFormat') || '{Book Title} ({Year})',
   bookFile: getSetting('bookFileFormat') || '{Book Title}',
@@ -774,6 +775,7 @@ module.exports = {
   getBookProgress,
   upsertBookProgress,
   resetBookProgress,
+  getBookNamingConfig,
   formatBookFileName,
   getFiles,
   getBookStats,

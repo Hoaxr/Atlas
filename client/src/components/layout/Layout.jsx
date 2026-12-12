@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, BookOpen, ChevronLeft } from 'lucide-react';
+import { Search, SlidersHorizontal, Film, ListTodo, Tv as TvIcon, DownloadCloud, Inbox, Calendar as CalendarIcon, BarChart3, Eye, TrendingUp, Music, BookOpen, ChevronLeft, ChevronDown, Sliders, Network, FolderTree, Bell, Download, Languages, Bot, Settings2, ShieldAlert, FileText, Loader2 } from 'lucide-react';
 import bdekkerLogo from '../../assets/bdekker-logo.png';
 import AtlasLogo from '../common/AtlasLogo';
 import TopBar from './TopBar';
@@ -48,11 +48,80 @@ const navSections = [
   }
 ];
 
+const SETTINGS_SUB_ITEMS = [
+  {
+    id: 'general',
+    name: 'General',
+    path: '/settings?tab=general',
+    icon: Sliders,
+    tabs: ['general', 'preferences', 'security', 'backup', 'notifications'],
+    children: [
+      { name: 'Preferences', path: '/settings?tab=preferences', tab: 'preferences', icon: Sliders },
+      { name: 'Notifications', path: '/settings?tab=notifications', tab: 'notifications', icon: Bell },
+    ],
+  },
+  {
+    id: 'services',
+    name: 'Services',
+    path: '/settings?tab=services',
+    icon: Network,
+    tabs: ['services', 'connections', 'indexers', 'clients', 'subtitles', 'ai'],
+    children: [
+      { name: 'Media & Metadata', path: '/settings?tab=connections', tab: 'connections', icon: Network },
+      { name: 'Indexers', path: '/settings?tab=indexers', tab: 'indexers', icon: Search },
+      { name: 'Download Clients', path: '/settings?tab=clients', tab: 'clients', icon: Download },
+      { name: 'Subtitles', path: '/settings?tab=subtitles', tab: 'subtitles', icon: Languages },
+      { name: 'AI Providers', path: '/settings?tab=ai', tab: 'ai', icon: Bot },
+    ],
+  },
+  {
+    id: 'media',
+    name: 'Media',
+    path: '/settings?tab=media',
+    icon: FolderTree,
+    tabs: ['media', 'profiles', 'release-profiles', 'naming', 'library'],
+    children: [
+      { name: 'Quality Profiles', path: '/settings?tab=profiles', tab: 'profiles', icon: Settings2 },
+      { name: 'Release Profiles', path: '/settings?tab=release-profiles', tab: 'release-profiles', icon: ShieldAlert },
+      { name: 'Media Naming', path: '/settings?tab=naming', tab: 'naming', icon: FileText },
+      { name: 'Library Management', path: '/settings?tab=library', tab: 'library', icon: FolderTree },
+    ],
+  },
+];
+
 export default function Layout() {
   const { onEvent } = useWebSocket(); // Connect to real-time event stream
   const navigate = useNavigate();
   const location = useLocation();
   const { disabledMenuItems } = useSettings();
+  const [settingsExpanded, setSettingsExpanded] = useState(() => location.pathname.startsWith('/settings'));
+  const [expandedGroups, setExpandedGroups] = useState({ general: false, services: false, media: false });
+
+  const activeSettingsTab = useMemo(() => {
+    if (!location.pathname.startsWith('/settings')) return null;
+    return new URLSearchParams(location.search).get('tab') || 'hub';
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const inSettings = location.pathname.startsWith('/settings');
+    setSettingsExpanded(inSettings);
+    if (!inSettings) {
+      setExpandedGroups({ general: false, services: false, media: false });
+    }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!activeSettingsTab || activeSettingsTab === 'hub') {
+      setExpandedGroups({ general: false, services: false, media: false });
+      return;
+    }
+    const matched = SETTINGS_SUB_ITEMS.find((s) => s.children && s.tabs.includes(activeSettingsTab));
+    setExpandedGroups({
+      general: matched?.id === 'general',
+      services: matched?.id === 'services',
+      media: matched?.id === 'media',
+    });
+  }, [activeSettingsTab]);
 
   const visibleNavSections = useMemo(() => {
     const disabled = new Set(disabledMenuItems || []);
@@ -178,6 +247,8 @@ export default function Layout() {
     }
   });
   const [watcherCount, setWatcherCount] = useState(0);
+  const [busyLibraries, setBusyLibraries] = useState({});
+  const [anyTaskRunning, setAnyTaskRunning] = useState(false);
   const [updateUrl, setUpdateUrl] = useState(null);
   const [isLatest, setIsLatest] = useState(false);
   const { currentTrack } = useAudioPlayer();
@@ -212,6 +283,68 @@ export default function Layout() {
     checkForUpdates();
     return () => { isMounted = false; };
   }, []);
+
+  useEffect(() => {
+    if (user && user.role !== 'admin') return undefined;
+    let cancelled = false;
+
+    const pollActivity = async () => {
+      try {
+        const [scanRes, tasksRes] = await Promise.all([
+          api.get('/library/scan/progress').catch(() => null),
+          api.get('/tasks').catch(() => null),
+        ]);
+        if (cancelled) return;
+
+        const nextBusy = {};
+        const scan = scanRes?.data;
+        if (scan?.isScanning) {
+          const mode = String(scan.mode || 'full').toLowerCase();
+          if (mode === 'movies') nextBusy['/movies'] = true;
+          else if (mode === 'shows') nextBusy['/shows'] = true;
+          else if (mode === 'music') nextBusy['/music'] = true;
+          else if (mode === 'books') nextBusy['/books'] = true;
+          else {
+            nextBusy['/movies'] = true;
+            nextBusy['/shows'] = true;
+            nextBusy['/music'] = true;
+            nextBusy['/books'] = true;
+          }
+        }
+
+        const taskList = Array.isArray(tasksRes?.data?.data) ? tasksRes.data.data : [];
+        const runningTasks = taskList.filter((t) => t.status === 'running');
+        setAnyTaskRunning(runningTasks.length > 0);
+
+        for (const t of runningTasks) {
+          const id = String(t.id || '').toLowerCase();
+          if (id.includes('music')) nextBusy['/music'] = true;
+          else if (id.includes('book')) nextBusy['/books'] = true;
+          else if (id.includes('movie')) nextBusy['/movies'] = true;
+          else if (id.includes('show') || id.includes('episode') || id.includes('tv')) nextBusy['/shows'] = true;
+          else if (id.includes('library') || id.includes('subtitle') || id.includes('metadata') || id.includes('health')) {
+            nextBusy['/movies'] = true;
+            nextBusy['/shows'] = true;
+            if (id.includes('library')) {
+              nextBusy['/music'] = true;
+              nextBusy['/books'] = true;
+            }
+          }
+        }
+
+        setBusyLibraries(nextBusy);
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+
+    pollActivity();
+    const timer = setInterval(pollActivity, 5000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [user]);
 
   const handleLogout = async () => {
     try {
@@ -566,7 +699,7 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden absolute top-8 right-0 translate-x-1/2 -translate-y-1/2 z-[60] w-8 h-8 flex items-center justify-center rounded-full border border-slate-600 bg-[#0c192c] text-slate-300 shadow-lg hover:border-cyan-500/60 hover:text-white transition-colors"
+            className="lg:hidden absolute top-[calc(env(safe-area-inset-top)+5.25rem)] right-0 translate-x-1/2 -translate-y-1/2 z-[60] w-8 h-8 flex items-center justify-center rounded-full border border-slate-600 bg-[#0c192c] text-slate-300 shadow-lg hover:border-cyan-500/60 hover:text-white transition-colors"
             title="Close navigation menu"
             aria-label="Close navigation menu"
           >
@@ -616,104 +749,227 @@ export default function Layout() {
                     <div className="hidden lg:block mx-2 my-1 border-t border-slate-200 dark:border-slate-800/80" />
                   )}
                   <div className="space-y-0.5">
-                    {section.items.map((item) => (
-                      <NavLink
-                        key={item.name}
-                        to={item.path}
-                        onClick={() => setSidebarOpen(false)}
-                        title={desktopCollapsed ? item.name : undefined}
-                        aria-label={item.name}
-                        className={({ isActive }) =>
-                          clsx(
-                            'group relative flex items-center py-2 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
-                            desktopCollapsed ? 'justify-between pl-5 pr-3.5 lg:justify-center lg:px-0' : 'justify-between pl-5 pr-3.5',
-                            isActive
-                              ? 'font-semibold'
-                              : 'font-medium text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40'
-                          )
-                        }
-                      >
-                        {({ isActive }) => {
-                          const libraryCount =
-                            item.path === '/movies' ? libStats?.movies
-                              : item.path === '/shows' ? libStats?.shows
-                                : item.path === '/music' ? libStats?.albums
-                                  : item.path === '/books' ? libStats?.books
-                                    : null;
-                          return (
-                          <>
-                            {isActive && (
-                              <div className="absolute inset-0 bg-[#0d274a] rounded-xl border border-[#1b3d68]/60 shadow-sm animate-fade-in-fast">
-                                <div className={clsx(
-                                  "absolute top-2 bottom-2 w-1 bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)] rounded-full",
-                                  desktopCollapsed ? "left-1.5 lg:left-1" : "left-1.5"
+                    {section.items.map((item) => {
+                      const isSettingsItem = item.path === '/settings';
+                      return (
+                      <div key={item.name} className="space-y-0.5">
+                        <NavLink
+                          to={item.path}
+                          end={isSettingsItem}
+                          onClick={() => {
+                            setSidebarOpen(false);
+                            if (isSettingsItem) {
+                              setSettingsExpanded((prev) => {
+                                const next = location.pathname.startsWith('/settings') ? !prev : true;
+                                if (!next) setExpandedGroups({ general: false, services: false, media: false });
+                                return next;
+                              });
+                            }
+                          }}
+                          title={desktopCollapsed ? item.name : undefined}
+                          aria-label={item.name}
+                          className={({ isActive }) => {
+                            const highlight = isSettingsItem
+                              ? isActive && (!activeSettingsTab || activeSettingsTab === 'hub')
+                              : isActive;
+                            return clsx(
+                              'group relative flex items-center py-2 rounded-xl transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sky-500 text-[14px]',
+                              desktopCollapsed ? 'justify-between pl-5 pr-3.5 lg:justify-center lg:px-0' : 'justify-between pl-5 pr-3.5',
+                              highlight
+                                ? 'font-semibold'
+                                : 'font-medium text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40'
+                            );
+                          }}
+                        >
+                          {({ isActive }) => {
+                            const highlight = isSettingsItem
+                              ? isActive && (!activeSettingsTab || activeSettingsTab === 'hub')
+                              : isActive;
+                            const libraryCount =
+                              item.path === '/movies' ? libStats?.movies
+                                : item.path === '/shows' ? libStats?.shows
+                                  : item.path === '/music' ? libStats?.albums
+                                    : item.path === '/books' ? libStats?.books
+                                      : null;
+                            return (
+                            <>
+                              {highlight && (
+                                <div className="absolute inset-0 bg-[#0d274a] rounded-xl border border-[#1b3d68]/60 shadow-sm animate-fade-in-fast">
+                                  <div className={clsx(
+                                    "absolute top-2 bottom-2 w-1 bg-white shadow-[0_0_8px_rgba(255,255,255,0.45)] rounded-full",
+                                    desktopCollapsed ? "left-1.5 lg:left-1" : "left-1.5"
+                                  )} />
+                                </div>
+                              )}
+                              <div className={clsx("relative z-10 flex items-center", desktopCollapsed ? "space-x-3 lg:space-x-0" : "space-x-3")}>
+                                <item.icon className={clsx(
+                                  "w-[18px] h-[18px] shrink-0 transition-colors",
+                                  highlight
+                                    ? "text-white"
+                                    : "text-[#839eb5] group-hover:text-slate-200"
                                 )} />
+                                <span className={clsx(
+                                  "truncate transition-colors",
+                                  desktopCollapsed && "lg:hidden",
+                                  highlight
+                                    ? "text-white"
+                                    : "text-[#839eb5] group-hover:text-slate-200"
+                                )}>
+                                  {item.name}
+                                </span>
                               </div>
-                            )}
-                            <div className={clsx("relative z-10 flex items-center", desktopCollapsed ? "space-x-3 lg:space-x-0" : "space-x-3")}>
-                              <item.icon className={clsx(
-                                "w-[18px] h-[18px] shrink-0 transition-colors",
-                                isActive
-                                  ? "text-white"
-                                  : "text-[#839eb5] group-hover:text-slate-200"
-                              )} />
-                              <span className={clsx(
-                                "truncate transition-colors",
-                                desktopCollapsed && "lg:hidden",
-                                isActive
-                                  ? "text-white"
-                                  : "text-[#839eb5] group-hover:text-slate-200"
-                              )}>
-                                {item.name}
-                              </span>
-                            </div>
-                            <div className={clsx("relative z-10 flex items-center", desktopCollapsed && "lg:hidden")}>
-                              {libraryCount > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
-                                    : "bg-slate-800/80 border-white/10 text-slate-400 group-hover:bg-sky-500/15 group-hover:border-sky-500/30 group-hover:text-sky-300"
-                                )}>
-                                  {libraryCount.toLocaleString()}
-                                </span>
-                              )}
-                              {item.name === 'Requests' && pendingRequests > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-amber-500/20 border-amber-400/40 text-amber-200 font-bold"
-                                    : "bg-amber-500/10 border-amber-500/25 text-amber-400 group-hover:bg-amber-500/20 group-hover:border-amber-500/40 group-hover:text-amber-300"
-                                )}>
-                                  {pendingRequests}
-                                </span>
-                              )}
-                              {item.name === 'Downloads' && downloadCount > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200 font-bold"
-                                    : "bg-emerald-500/10 border-emerald-500/25 text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-500/40 group-hover:text-emerald-300"
-                                )}>
-                                  {downloadCount}
-                                </span>
-                              )}
-                              {item.name === 'Watchers' && watcherCount > 0 && (
-                                <span className={clsx(
-                                  "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
-                                  isActive
-                                    ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-200 font-bold"
-                                    : "bg-cyan-500/10 border-cyan-500/25 text-cyan-400 group-hover:bg-cyan-500/20 group-hover:border-cyan-500/40 group-hover:text-cyan-300"
-                                )}>
-                                  {watcherCount}
-                                </span>
-                              )}
-                            </div>
-                          </>
-                          );
-                        }}
-                      </NavLink>
-                    ))}
+                              <div className={clsx("relative z-10 flex items-center gap-1.5", desktopCollapsed && "lg:hidden")}>
+                                {isSettingsItem && (
+                                  <span
+                                    role="button"
+                                    tabIndex={-1}
+                                    aria-label={settingsExpanded ? 'Collapse settings menu' : 'Expand settings menu'}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setSettingsExpanded((prev) => {
+                                        const next = !prev;
+                                        if (!next) setExpandedGroups({ general: false, services: false, media: false });
+                                        return next;
+                                      });
+                                    }}
+                                    className="p-0.5 rounded-md text-[#839eb5] hover:text-white transition-colors"
+                                  >
+                                    <ChevronDown className={clsx("w-4 h-4 transition-transform duration-150", settingsExpanded && "rotate-180")} />
+                                  </span>
+                                )}
+                                {libraryCount > 0 && (
+                                  <span className={clsx(
+                                    "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                    highlight
+                                      ? "bg-sky-500/20 border-sky-400/40 text-sky-200 font-bold"
+                                      : "bg-slate-800/80 border-white/10 text-slate-400 group-hover:bg-sky-500/15 group-hover:border-sky-500/30 group-hover:text-sky-300"
+                                  )}>
+                                    {libraryCount.toLocaleString()}
+                                  </span>
+                                )}
+                                {(busyLibraries[item.path] || (item.path === '/tasks' && anyTaskRunning)) && (
+                                  <Loader2
+                                    className="w-3.5 h-3.5 text-cyan-400 animate-spin shrink-0"
+                                    aria-label={`${item.name} busy`}
+                                  />
+                                )}
+                                {item.name === 'Requests' && pendingRequests > 0 && (
+                                  <span className={clsx(
+                                    "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                    highlight
+                                      ? "bg-amber-500/20 border-amber-400/40 text-amber-200 font-bold"
+                                      : "bg-amber-500/10 border-amber-500/25 text-amber-400 group-hover:bg-amber-500/20 group-hover:border-amber-500/40 group-hover:text-amber-300"
+                                  )}>
+                                    {pendingRequests}
+                                  </span>
+                                )}
+                                {item.name === 'Downloads' && downloadCount > 0 && (
+                                  <span className={clsx(
+                                    "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                    highlight
+                                      ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-200 font-bold"
+                                      : "bg-emerald-500/10 border-emerald-500/25 text-emerald-400 group-hover:bg-emerald-500/20 group-hover:border-emerald-500/40 group-hover:text-emerald-300"
+                                  )}>
+                                    {downloadCount}
+                                  </span>
+                                )}
+                                {item.name === 'Watchers' && watcherCount > 0 && (
+                                  <span className={clsx(
+                                    "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
+                                    highlight
+                                      ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-200 font-bold"
+                                      : "bg-cyan-500/10 border-cyan-500/25 text-cyan-400 group-hover:bg-cyan-500/20 group-hover:border-cyan-500/40 group-hover:text-cyan-300"
+                                  )}>
+                                    {watcherCount}
+                                  </span>
+                                )}
+                              </div>
+                            </>
+                            );
+                          }}
+                        </NavLink>
+
+                        {isSettingsItem && settingsExpanded && (
+                          <div className={clsx("ml-5 pl-3 border-l border-[#1c2d46] space-y-0.5 py-0.5", desktopCollapsed && "lg:hidden")}>
+                            {SETTINGS_SUB_ITEMS.map((sub) => {
+                              const SubIcon = sub.icon;
+                              const isSubActive = Boolean(activeSettingsTab && sub.tabs.includes(activeSettingsTab));
+                              const hasChildren = Boolean(sub.children?.length);
+                              const isGroupOpen = hasChildren && expandedGroups[sub.id];
+                              return (
+                                <div key={sub.path} className="space-y-0.5">
+                                  <NavLink
+                                    to={sub.path}
+                                    onClick={() => {
+                                      setSidebarOpen(false);
+                                      if (hasChildren) {
+                                        setExpandedGroups((prev) => ({
+                                          ...prev,
+                                          [sub.id]: isSubActive ? !prev[sub.id] : true,
+                                        }));
+                                      }
+                                    }}
+                                    className={clsx(
+                                      'flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[13px] transition-colors',
+                                      isSubActive
+                                        ? 'bg-[#0d274a]/80 text-white font-semibold border border-[#1b3d68]/60'
+                                        : 'text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/40 font-medium border border-transparent'
+                                    )}
+                                  >
+                                    <span className="flex items-center gap-2.5 min-w-0">
+                                      <SubIcon className={clsx('w-3.5 h-3.5 shrink-0', isSubActive ? 'text-cyan-400' : 'text-[#839eb5]')} />
+                                      <span className="truncate">{sub.name}</span>
+                                    </span>
+                                    {hasChildren && (
+                                      <span
+                                        role="button"
+                                        tabIndex={-1}
+                                        aria-label={isGroupOpen ? `Collapse ${sub.name}` : `Expand ${sub.name}`}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          setExpandedGroups((prev) => ({ ...prev, [sub.id]: !prev[sub.id] }));
+                                        }}
+                                        className="p-0.5 rounded text-[#839eb5] hover:text-white shrink-0"
+                                      >
+                                        <ChevronDown className={clsx('w-3.5 h-3.5 transition-transform duration-150', isGroupOpen && 'rotate-180')} />
+                                      </span>
+                                    )}
+                                  </NavLink>
+
+                                  {hasChildren && isGroupOpen && (
+                                    <div className="ml-3.5 pl-2.5 border-l border-[#1c2d46]/80 space-y-0.5 py-0.5">
+                                      {sub.children.map((child) => {
+                                        const ChildIcon = child.icon;
+                                        const isChildActive = activeSettingsTab === child.tab;
+                                        return (
+                                          <NavLink
+                                            key={child.path}
+                                            to={child.path}
+                                            onClick={() => setSidebarOpen(false)}
+                                            className={clsx(
+                                              'flex items-center gap-2 rounded-md px-2 py-1 text-[12px] transition-colors',
+                                              isChildActive
+                                                ? 'text-white bg-white/[0.06] font-semibold'
+                                                : 'text-[#839eb5] hover:text-slate-100 hover:bg-slate-800/30 font-medium'
+                                            )}
+                                          >
+                                            <ChildIcon className={clsx('w-3 h-3 shrink-0', isChildActive ? 'text-cyan-400' : 'text-[#839eb5]')} />
+                                            <span className="truncate">{child.name}</span>
+                                          </NavLink>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))}
@@ -757,49 +1013,51 @@ export default function Layout() {
           </div>
 
           <div className={clsx(
-            "relative shrink-0 flex gap-2 px-3 py-3 border-t border-slate-200 dark:border-slate-800/80",
-            desktopCollapsed ? "justify-end lg:flex-col lg:items-center lg:px-2" : "justify-end items-center lg:h-20"
+            "relative shrink-0 px-3 pb-3 pt-1",
+            desktopCollapsed && "lg:px-2 lg:pb-2"
           )}>
-            <a
-              href="https://bdekker.nl"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setSidebarOpen(false)}
-              className={clsx(
-                "flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-800/40 transition-colors",
-                desktopCollapsed ? "absolute left-3 lg:static" : "absolute left-3"
-              )}
-              aria-label="Created by BDekker.nl"
-              title="Created by BDekker.nl"
-            >
-              <img src={bdekkerLogo} alt="Created by BDekker.nl" className="h-6 w-6 object-contain" />
-            </a>
-            <a
-              href="https://github.com/Hoaxr/Atlas"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setSidebarOpen(false)}
-              className="group flex h-9 w-9 items-center justify-center rounded-lg text-white hover:bg-slate-800/40 transition-colors"
-              aria-label="Atlas on GitHub (opens in new tab)"
-              title="Atlas on GitHub"
-            >
-              <svg className="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.67 2.3 3.82 1.61.1-.72.39-1.21.71-1.49-2.47-.28-5.07-1.24-5.07-5.51 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.53.23 2.67.11 2.95.71.78 1.15 1.78 1.15 3 0 4.28-2.61 5.23-5.09 5.51.4.35.76 1.02.76 2.06v3.05c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
-              </svg>
-            </a>
-            <a
-              href="https://hub.docker.com/r/bdekkernl/atlas"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setSidebarOpen(false)}
-              className="group flex h-9 w-9 items-center justify-center rounded-lg text-white hover:bg-slate-800/40 transition-colors"
-              aria-label="Atlas on Docker Hub (opens in new tab)"
-              title="Atlas on Docker Hub"
-            >
-              <svg className="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M1.5 13.5h20.2c-.3 3.8-3.2 6.5-7.4 6.5H9c-4.2 0-7.1-2.3-7.5-6.5Zm5.1-4.1h2.7v2.7H6.6V9.4Zm3.2 0h2.7v2.7H9.8V9.4Zm3.2 0h2.7v2.7H13V9.4Zm-3.2-3.2h2.7v2.7H9.8V6.2Zm3.2 0h2.7v2.7H13V6.2Zm3.2 3.2h2.7v2.7h-2.7V9.4Zm5.6 1.3c.1-.9-.3-1.7-1-2.2.7-.2 1.5-.1 2.2.3-.2.9-.6 1.5-1.2 1.9Z" />
-              </svg>
-            </a>
+            <div className={clsx(
+              "flex items-center justify-around",
+              desktopCollapsed && "lg:flex-col lg:gap-0.5"
+            )}>
+              <a
+                href="https://bdekker.nl"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setSidebarOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg opacity-70 hover:opacity-100 hover:bg-white/5 transition-all"
+                aria-label="Created by BDekker.nl"
+                title="Created by BDekker.nl"
+              >
+                <img src={bdekkerLogo} alt="" className="h-5 w-5 object-contain" />
+              </a>
+              <a
+                href="https://github.com/Hoaxr/Atlas"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setSidebarOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+                aria-label="Atlas on GitHub (opens in new tab)"
+                title="Atlas on GitHub"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.1c-3.1.67-3.76-1.32-3.76-1.32-.5-1.29-1.24-1.63-1.24-1.63-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15 1 .1.67 2.3 3.82 1.61.1-.72.39-1.21.71-1.49-2.47-.28-5.07-1.24-5.07-5.51 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.95 0 0 .94-.3 3.05 1.15a10.6 10.6 0 0 1 5.55 0c2.11-1.45 3.05-1.15 3.05-1.15.61 1.53.23 2.67.11 2.95.71.78 1.15 1.78 1.15 3 0 4.28-2.61 5.23-5.09 5.51.4.35.76 1.02.76 2.06v3.05c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z" />
+                </svg>
+              </a>
+              <a
+                href="https://hub.docker.com/r/bdekkernl/atlas"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setSidebarOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors"
+                aria-label="Atlas on Docker Hub (opens in new tab)"
+                title="Atlas on Docker Hub"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M1.5 13.5h20.2c-.3 3.8-3.2 6.5-7.4 6.5H9c-4.2 0-7.1-2.3-7.5-6.5Zm5.1-4.1h2.7v2.7H6.6V9.4Zm3.2 0h2.7v2.7H9.8V9.4Zm3.2 0h2.7v2.7H13V9.4Zm-3.2-3.2h2.7v2.7H9.8V6.2Zm3.2 0h2.7v2.7H13V6.2Zm3.2 3.2h2.7v2.7h-2.7V9.4Zm5.6 1.3c.1-.9-.3-1.7-1-2.2.7-.2 1.5-.1 2.2.3-.2.9-.6 1.5-1.2 1.9Z" />
+                </svg>
+              </a>
+            </div>
           </div>
         </div>
       </aside>

@@ -309,6 +309,7 @@ const scanLibrarySubtitles = async (scanProgress, nextStage, mode = 'full') => {
   if (mode !== 'shows') {
     scanProgress.currentPhase = 'Scanning movie subtitles...';
     for (const m of subMoviesList) {
+      if (scanProgress.cancelled) throw new Error('Scan cancelled by user');
       scanProgress.currentFile = path.basename(m.file_path);
       try {
         const langs = await scanSubtitleLangs(m.file_path);
@@ -338,6 +339,7 @@ const scanLibrarySubtitles = async (scanProgress, nextStage, mode = 'full') => {
       } catch { /* skip */ }
 
       for (const ep of eps) {
+        if (scanProgress.cancelled) throw new Error('Scan cancelled by user');
         scanProgress.currentFile = path.basename(ep.file_path);
         const baseName = path.basename(ep.file_path, path.extname(ep.file_path));
         const s = ep.season_number;

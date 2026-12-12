@@ -4,6 +4,7 @@ const { safeLogValue } = require('../utils/safeLog');
 const db = require('../config/database');
 const eventBus = require('./eventBus');
 const { getSetting } = require('../utils/settings');
+const { resolveDownloadPath } = require('../utils/downloadPaths');
 const { isVideoFile } = require('../utils/fileUtils');
 const adapters = {
   qbittorrent: require('./clients/qbittorrent'),
@@ -464,13 +465,7 @@ const quarantineMaliciousTorrent = async (torrent, badFileName) => {
   // 2. Clean up any disk artifacts
   try {
     let contentPath = torrent.content_path || torrent.contentPath || (torrent.save_path ? path.join(torrent.save_path, torrent.name) : null);
-    const pathMapping = db.prepare("SELECT value FROM settings WHERE key = 'downloadPathMapping'").get();
-    if (pathMapping?.value && contentPath) {
-      try {
-        const [from, to] = JSON.parse(pathMapping.value);
-        if (contentPath.startsWith(from)) contentPath = contentPath.replace(from, to);
-      } catch { /* ignore */ }
-    }
+    if (contentPath) contentPath = resolveDownloadPath(contentPath, torrent.save_path);
     const { isSafeToPurgePath } = require('./mediaManagementService');
     if (contentPath && fs.existsSync(contentPath) && isSafeToPurgePath(contentPath, torrent)) {
       await fs.promises.rm(contentPath, { recursive: true, force: true });
@@ -478,13 +473,7 @@ const quarantineMaliciousTorrent = async (torrent, badFileName) => {
     }
     // Also check if an .exe matching torrent name exists in save_path
     if (torrent.save_path) {
-      let saveDir = torrent.save_path;
-      if (pathMapping?.value) {
-        try {
-          const [from, to] = JSON.parse(pathMapping.value);
-          if (saveDir.startsWith(from)) saveDir = saveDir.replace(from, to);
-        } catch { /* ignore */ }
-      }
+      const saveDir = resolveDownloadPath(torrent.save_path);
       const directExe = path.join(saveDir, `${torrent.name}.exe`);
       if (fs.existsSync(directExe) && isSafeToPurgePath(directExe, torrent)) {
         await fs.promises.rm(directExe, { force: true });

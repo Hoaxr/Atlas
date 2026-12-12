@@ -722,9 +722,6 @@ export default function Dashboard() {
               <Tv className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
             )}
             <span className="truncate">{viewMode === 'movies' ? 'Movies' : 'TV Shows'}</span>
-            <span className="shrink-0 text-sm sm:text-base font-semibold text-slate-400">
-              ({displayItems.length})
-            </span>
           </h1>
           <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
             Your tracked and imported media collection.

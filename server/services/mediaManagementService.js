@@ -11,6 +11,7 @@ const tmdbService = require('./tmdbService');
 const imageService = require('./imageService');
 
 const { getSetting } = require('../utils/settings');
+const { resolveDownloadPath } = require('../utils/downloadPaths');
 const { isVideoFile, isSubtitleFile, findLargestVideoFile, isDangerousFile, findDangerousFiles } = require('../utils/fileUtils');
 const { getMediaMetadata, parseAudioFromFileName } = require('../utils/videoUtils');
 const subtitleService = require('./subtitles');
@@ -447,26 +448,10 @@ const matchSeasonPackToTorrent = (torrent, showTitle, seasonNumber) => {
 // post-processing cycle. Also recalculates show status when a show has no more
 // active downloads.
 const getMappedDownloadPath = (torrent) => {
-  let contentPath = torrent.content_path || torrent.contentPath || (torrent.save_path ? path.join(torrent.save_path, torrent.name) : null);
-  if (!contentPath) return null;
+  const reportedPath = torrent.content_path || torrent.contentPath || (torrent.save_path ? path.join(torrent.save_path, torrent.name) : null);
+  if (!reportedPath) return null;
 
-  const pathMapping = db.prepare("SELECT value FROM settings WHERE key = 'downloadPathMapping'").get();
-  const applyMapping = (p) => {
-    if (!pathMapping?.value) return p;
-    try {
-      const [from, to] = JSON.parse(pathMapping.value);
-      return p.startsWith(from) ? p.replace(from, to) : p;
-    } catch { return p; }
-  };
-
-  contentPath = applyMapping(contentPath);
-
-  if (!fs.existsSync(contentPath) && torrent.save_path) {
-    const altPath = applyMapping(path.join(torrent.save_path, torrent.name));
-    if (fs.existsSync(altPath)) contentPath = altPath;
-  }
-
-  return contentPath;
+  return resolveDownloadPath(reportedPath, torrent.save_path);
 };
 
 /**

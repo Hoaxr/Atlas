@@ -36,6 +36,7 @@ const getScanProgress = () => {
 const stopScan = () => {
   if (!scanProgress.isScanning) return false;
   scanProgress.cancelled = true;
+  scanProgress.currentPhase = 'Cancelling scan...';
   return true;
 };
 
@@ -386,6 +387,7 @@ const doScan = async (mode = 'full') => {
   } catch (error) {
     const isCancelled = error?.message === 'Scan cancelled by user';
     if (isCancelled) {
+      scanProgress.currentPhase = 'Scan cancelled by user';
       console.log('[Scanner] Scan cancelled by user');
     } else {
       console.error('Scan error:', error);
@@ -440,6 +442,7 @@ const scanLibrary = async (mode = 'full') => {
   
   scanProgress = {
     isScanning: true,
+    mode,
     totalFiles: 0,
     processedFiles: 0,
     currentFile: 'Starting...',

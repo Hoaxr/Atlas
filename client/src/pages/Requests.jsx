@@ -337,69 +337,63 @@ export default function Requests() {
             requests.map(req => {
               const unreleased = req.status === 'approved' && isNotYetReleased(req.release_date);
               return (
-              <div key={req.id} className="p-4 space-y-3 hover:bg-[#101e31]/40 transition-colors">
+              <div key={req.id} className="px-3.5 py-3 hover:bg-[#101e31]/40 transition-colors">
                 <div className="flex items-start gap-3">
                   {renderMediaIcon(req.type)}
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-1">
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           handleOpenDetails(req);
                         }}
-                        className="font-bold text-slate-100 text-sm truncate text-left hover:text-cyan-400 transition-colors cursor-pointer block"
+                        className="min-w-0 flex-1 font-semibold text-slate-100 text-sm leading-snug line-clamp-2 text-left hover:text-cyan-400 transition-colors cursor-pointer"
                       >
                         {req.title}
                       </button>
-                      <div className="shrink-0">
-                        {renderStatusBadge(req.status)}
-                      </div>
+                      <button
+                        onClick={() => handleDelete(req.id)}
+                        disabled={!!actionBusy}
+                        className="shrink-0 -mr-1 -mt-1 p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-[#101e31] transition-colors disabled:opacity-50 disabled:pointer-events-none"
+                        title="Delete Request"
+                        aria-label="Delete request"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                    <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                      <span className="text-[10px] text-slate-400 font-medium">
+                    <div className="flex items-center gap-x-2 gap-y-1 mt-1.5 flex-wrap">
+                      {renderStatusBadge(req.status)}
+                      <span className="text-[11px] text-slate-500 font-medium tabular-nums">
                         {new Date(req.created_at).toLocaleDateString()}
                       </span>
-                      {unreleased && (
-                        <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
-                          <CalendarClock className="w-3 h-3" />
-                          Coming Soon
-                        </span>
-                      )}
+                      <span className="text-[11px] text-slate-400 truncate max-w-full">
+                        by <span className="text-slate-200 font-semibold">{req.requested_by}</span>
+                      </span>
                     </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-xs text-slate-400">
-                    by <span className="text-slate-200 font-semibold">{req.requested_by}</span>
-                  </span>
-                  <div className="flex items-center gap-2">
+                    {unreleased && (
+                      <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+                        <CalendarClock className="w-3 h-3" />
+                        Coming Soon
+                      </span>
+                    )}
                     {req.status === 'pending' && (
-                      <>
+                      <div className="mt-2.5 grid grid-cols-2 gap-2">
                         <button
                           onClick={() => handleApproveInit(req)}
                           disabled={!!actionBusy}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition-colors text-xs shadow-xs disabled:opacity-50 disabled:pointer-events-none"
+                          className="px-3 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 font-semibold transition-colors text-xs disabled:opacity-50 disabled:pointer-events-none"
                         >
                           Approve
                         </button>
                         <button
                           onClick={() => handleDeny(req.id)}
                           disabled={actionBusy === `${req.id}:deny`}
-                          className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold transition-colors text-xs shadow-xs disabled:opacity-50 disabled:pointer-events-none"
+                          className="px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 font-semibold transition-colors text-xs disabled:opacity-50 disabled:pointer-events-none"
                         >
                           Deny
                         </button>
-                      </>
+                      </div>
                     )}
-                    <button
-                      onClick={() => handleDelete(req.id)}
-                      disabled={!!actionBusy}
-                      className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-[#101e31] border border-transparent hover:border-[#1c2d46] transition-colors disabled:opacity-50 disabled:pointer-events-none"
-                      title="Delete Request"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
                 </div>
               </div>
@@ -410,7 +404,7 @@ export default function Requests() {
       </div>
 
       {/* Bottom Icon Legend */}
-      <div className="flex items-center justify-center gap-6 text-xs text-slate-400 font-medium pt-2">
+      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-6 text-xs text-slate-400 font-medium pt-1">
         <div className="flex items-center gap-2">
           <div className="p-1.5 rounded-lg bg-[#101e31] border border-[#1c2d46] text-sky-400">
             <Film className="w-3.5 h-3.5" />

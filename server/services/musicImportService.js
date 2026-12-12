@@ -422,7 +422,9 @@ const importMusicDownload = async (downloadPath, downloadName) => {
     for (const { srcPath, tags } of group.files) {
       try {
         const fileExt = path.extname(srcPath).toLowerCase();
-        const destFilename = formatTrackFilename(tags, fileExt, config);
+        const destFilename = config.renameMusic
+          ? formatTrackFilename(tags, fileExt, config)
+          : path.basename(srcPath);
         const destPath = path.join(albumFolder, destFilename);
 
         if (fs.existsSync(destPath)) {

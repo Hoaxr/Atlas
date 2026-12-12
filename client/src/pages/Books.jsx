@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
@@ -210,8 +210,6 @@ export default function Books() {
   }, [files, typeFilter]);
 
   const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (typeFilter !== 'all' ? 1 : 0) + (activeTab === 'books' && genreFilter.length > 0 ? 1 : 0);
-  const activeCount = activeTab === 'authors' ? filteredAuthors.length : activeTab === 'books' ? filteredBooks.length : filteredFiles.length;
-
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
   const cardScale = useMemo(() => getPosterCardScale(posterSize), [posterSize]);
 
@@ -223,9 +221,6 @@ export default function Books() {
             <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
               <BookOpen className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Books</span>
-              <span className="shrink-0 text-sm sm:text-base font-semibold text-slate-400">
-                ({activeCount})
-              </span>
             </h1>
             <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
               Your tracked eBooks, audiobooks, and authors.
@@ -255,7 +250,7 @@ export default function Books() {
             </div>
           </div>
           <button
-            onClick={() => navigate('/settings?tab=library')}
+            onClick={() => navigate('/settings/media/library')}
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0 shadow-sm"
           >
             Configure in Settings
@@ -292,31 +287,36 @@ export default function Books() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-3">
           <div className="relative flex w-full sm:w-auto items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-hidden">
             {[
-              { key: 'books', label: 'Books', icon: BookOpen, count: books.length },
-              { key: 'authors', label: 'Authors', icon: User, count: authors.length },
-              { key: 'files', label: 'Files', icon: FileText, count: files.length },
-            ].map(({ key, label, icon: Icon, count }) => {
+              { key: 'books', label: 'Books', icon: BookOpen },
+              { key: 'authors', label: 'Authors', icon: User },
+              { key: 'files', label: 'Files', icon: FileText },
+            ].map(({ key, label, icon: Icon }, index, tabs) => {
               const isActive = activeTab === key;
+              const neighborActive = isActive || activeTab === tabs[index - 1]?.key;
               return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  className={`relative flex flex-1 sm:flex-none min-w-0 h-9 px-2 sm:px-4 rounded-lg text-sm font-semibold items-center justify-center gap-1 sm:gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
-                >
-                  {isActive && (
-                    <motion.div
-                      layoutId="books-tab-slider"
-                      className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                      transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                <Fragment key={key}>
+                  {index > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`w-px h-4 shrink-0 rounded-full bg-slate-600/80 transition-opacity ${neighborActive ? 'opacity-0' : 'opacity-100'}`}
                     />
                   )}
-                  <Icon className={`relative z-10 w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
-                  <span className="relative z-10 truncate">{label}</span>
-                  <span className={`relative z-10 text-xs shrink-0 ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
-                    ({count})
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab(key)}
+                    className={`relative flex flex-1 sm:flex-none min-w-0 h-9 px-2 sm:px-4 rounded-lg text-sm font-semibold items-center justify-center gap-1 sm:gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'}`}
+                  >
+                    {isActive && (
+                      <motion.div
+                        layoutId="books-tab-slider"
+                        className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                      />
+                    )}
+                    <Icon className={`relative z-10 w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
+                    <span className="relative z-10 truncate">{label}</span>
+                  </button>
+                </Fragment>
               );
             })}
           </div>
@@ -333,6 +333,7 @@ export default function Books() {
                 mobileIconOnly
                 title="Sort"
                 hideAll
+                defaultValue="added_desc"
                 className="shrink-0"
               >
                 {activeTab === 'books' ? (

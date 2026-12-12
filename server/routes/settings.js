@@ -10,6 +10,7 @@ const db = require('../config/database');
 const { getSetting, setSetting, isAuthEnabled, invalidateSettingsCache } = require('../utils/settings');
 const { getVersionInfo } = require('../utils/version');
 const downloadClientService = require('../services/downloadClientService');
+const { getActiveMapping, detectMapping } = require('../services/downloadMappingService');
 const { invalidateAuthCache } = require('../middleware/authMiddleware');
 const requireAdmin = require('../middleware/requireAdmin');
 
@@ -43,6 +44,8 @@ router.get('/', (req, res, next) => {
     const colonReplacement = getSetting('colonReplacement') || 'delete';
     const standardMovieFormat = getSetting('standardMovieFormat') || '{Movie Title} ({Release Year})';
     const renameEpisodes = getSetting('renameEpisodes') !== 'false';
+    const renameMusic = getSetting('renameMusic') !== 'false';
+    const renameBooks = getSetting('renameBooks') !== 'false';
     const standardEpisodeFormat = getSetting('standardEpisodeFormat') || '{Show Title} - S{Season}E{Episode} - {Episode Title}';
     const seasonFolderFormat = getSetting('seasonFolderFormat') || 'Season {Season Number}';
     const seriesFolderFormat = getSetting('seriesFolderFormat') || '{Show Title}';
@@ -70,6 +73,9 @@ router.get('/', (req, res, next) => {
     
     const clients = isAdmin
       ? db.prepare('SELECT id, name, host, port, type, username FROM download_clients').all()
+      : [];
+    const indexers = isAdmin
+      ? db.prepare('SELECT id, name, url, api_key, type FROM indexers').all()
       : [];
     const profiles = db.prepare('SELECT * FROM quality_profiles').all();
     const libraryPaths = isAdmin
@@ -103,6 +109,8 @@ router.get('/', (req, res, next) => {
         colonReplacement,
         standardMovieFormat,
         renameEpisodes,
+        renameMusic,
+        renameBooks,
         standardEpisodeFormat,
         seasonFolderFormat,
         seriesFolderFormat,
@@ -120,6 +128,7 @@ router.get('/', (req, res, next) => {
         hideCompletedDownloads,
         downloadPathMapping: isAdmin ? downloadPathMapping : ['', ''],
         defaultQualityProfileId: defaultQualityProfileId ? parseInt(defaultQualityProfileId) : null,
+        indexers,
         clients,
         profiles,
         libraryPaths,
@@ -192,6 +201,8 @@ const SETTING_SCHEMA = {
   colonReplacement:         { type: 'string' },
   standardMovieFormat:      { type: 'string' },
   renameEpisodes:           { type: 'boolean' },
+  renameMusic:              { type: 'boolean' },
+  renameBooks:              { type: 'boolean' },
   standardEpisodeFormat:    { type: 'string' },
   seasonFolderFormat:       { type: 'string' },
   seriesFolderFormat:       { type: 'string' },
@@ -892,9 +903,36 @@ router.post('/clients', requireAdmin, (req, res) => {
   res.json({ status: 'success', data: result });
 });
 
+router.put('/clients/:id', requireAdmin, (req, res) => {
+  const existing = db.prepare('SELECT id, password FROM download_clients WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ status: 'error', message: 'Download client not found' });
+  }
+  const { name, host, port, username, password, type } = req.body;
+  if (!name || typeof name !== 'string' || !name.trim()) {
+    return res.status(400).json({ status: 'error', message: 'Client name is required' });
+  }
+  const hostStr = typeof host === 'string' ? host.trim() : '';
+  if (!hostStr || !(/^(https?:\/\/[\w.-]+(:\d+)?)(\/.*)?$/.test(hostStr) || /^[\w.-]+(:\d+)?$/.test(hostStr))) {
+    return res.status(400).json({ status: 'error', message: 'Host must be a valid URL (http(s)://host) or a host[:port] address' });
+  }
+  const portNumber = Number.isFinite(parseInt(port, 10)) ? parseInt(port, 10) : null;
+  const nextPassword = typeof password === 'string' && password.length > 0 ? password : existing.password;
+  const normalizedType = typeof type === 'string' && type.trim() ? type.trim() : 'qbittorrent';
+  const normalizedUsername = typeof username === 'string' ? username : '';
+
+  db.prepare(`
+    UPDATE download_clients
+    SET name = ?, host = ?, port = ?, username = ?, password = ?, type = ?
+    WHERE id = ?
+  `).run(name.trim(), hostStr, portNumber, normalizedUsername, nextPassword, normalizedType, existing.id);
+
+  res.json({ status: 'success', data: { id: existing.id } });
+});
+
 router.post('/clients/test', requireAdmin, async (req, res, next) => {
   try {
-    const { host, port, username, password, type } = req.body;
+    const { id, host, port, username, password, type } = req.body;
     const hostStr = typeof host === 'string' ? host.trim() : '';
     if (!hostStr || !(/^(https?:\/\/[\w.-]+(:\d+)?)(\/.*)?$/.test(hostStr) || /^[\w.-]+(:\d+)?$/.test(hostStr))) {
       return res.status(400).json({ status: 'error', message: 'Host must be a valid URL (http(s)://host) or a host[:port] address' });
@@ -907,11 +945,17 @@ router.post('/clients/test', requireAdmin, async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Port must be between 1 and 65535' });
     }
 
+    let resolvedPassword = typeof password === 'string' ? password : '';
+    if (!resolvedPassword && id) {
+      const existing = db.prepare('SELECT password FROM download_clients WHERE id = ?').get(id);
+      if (existing?.password) resolvedPassword = existing.password;
+    }
+
     const result = await downloadClientService.testClientConnection({
       host: hostStr,
       port: portNum,
       username: typeof username === 'string' ? username : '',
-      password: typeof password === 'string' ? password : '',
+      password: resolvedPassword,
       type,
     });
     res.json({
@@ -920,6 +964,125 @@ router.post('/clients/test', requireAdmin, async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+});
+
+const ALLOWED_INDEXER_TYPES = new Set(['torznab', 'newznab', 'jackett']);
+
+const validateIndexerUrl = (rawUrl) => {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return { ok: false, message: 'Invalid URL format' };
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return { ok: false, message: 'Only http and https protocols are allowed' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === '169.254.169.254' ||
+    host.startsWith('169.254.') ||
+    host === '0.0.0.0' ||
+    host === 'metadata.google.internal' ||
+    host.includes('@')
+  ) {
+    return { ok: false, message: 'Access to cloud metadata or link-local addresses is prohibited' };
+  }
+  return { ok: true, url: String(rawUrl).trim().replace(/\/+$/, '') };
+};
+
+router.post('/indexers', requireAdmin, (req, res) => {
+  const { name, url, apiKey, api_key, type } = req.body;
+  const cleanType = String(type || '').toLowerCase();
+  if (!ALLOWED_INDEXER_TYPES.has(cleanType)) {
+    return res.status(400).json({ status: 'error', message: 'Invalid indexer type (torznab, newznab, or jackett)' });
+  }
+  if (!String(name || '').trim()) {
+    return res.status(400).json({ status: 'error', message: 'Indexer name is required' });
+  }
+  const check = validateIndexerUrl(url);
+  if (!check.ok) {
+    return res.status(400).json({ status: 'error', message: check.message });
+  }
+  const key = String(apiKey ?? api_key ?? '').trim();
+  const result = db
+    .prepare('INSERT INTO indexers (name, url, api_key, type) VALUES (?, ?, ?, ?)')
+    .run(String(name).trim(), check.url, key, cleanType);
+  res.json({ status: 'success', data: { id: result.lastInsertRowid } });
+});
+
+router.put('/indexers/:id', requireAdmin, (req, res) => {
+  const existing = db.prepare('SELECT * FROM indexers WHERE id = ?').get(req.params.id);
+  if (!existing) {
+    return res.status(404).json({ status: 'error', message: 'Indexer not found' });
+  }
+  const { name, url, apiKey, api_key, type } = req.body;
+  const cleanType = String(type || existing.type).toLowerCase();
+  if (!ALLOWED_INDEXER_TYPES.has(cleanType)) {
+    return res.status(400).json({ status: 'error', message: 'Invalid indexer type' });
+  }
+  const cleanName = String(name ?? existing.name).trim();
+  if (!cleanName) {
+    return res.status(400).json({ status: 'error', message: 'Indexer name is required' });
+  }
+  const check = validateIndexerUrl(url ?? existing.url);
+  if (!check.ok) {
+    return res.status(400).json({ status: 'error', message: check.message });
+  }
+  const rawKey = apiKey ?? api_key;
+  const finalKey = rawKey !== undefined && !/^\*+$/.test(String(rawKey)) ? String(rawKey).trim() : existing.api_key;
+  db.prepare('UPDATE indexers SET name = ?, url = ?, api_key = ?, type = ? WHERE id = ?').run(
+    cleanName,
+    check.url,
+    finalKey,
+    cleanType,
+    req.params.id
+  );
+  res.json({ status: 'success' });
+});
+
+router.delete('/indexers/:id', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM indexers WHERE id = ?').run(req.params.id);
+  res.json({ status: 'success' });
+});
+
+router.post('/indexers/test', requireAdmin, async (req, res) => {
+  try {
+    const { id, url, apiKey, api_key } = req.body;
+    const check = validateIndexerUrl(url);
+    if (!check.ok) {
+      return res.status(400).json({ status: 'error', message: check.message });
+    }
+    let finalKey = String(apiKey ?? api_key ?? '').trim();
+    if (id && (!finalKey || /^\*+$/.test(finalKey))) {
+      const existing = db.prepare('SELECT api_key FROM indexers WHERE id = ?').get(id);
+      if (existing?.api_key) finalKey = existing.api_key;
+    }
+
+    const sep = check.url.includes('?') ? '&' : '?';
+    const params = new URLSearchParams({ t: 'caps' });
+    if (finalKey) params.set('apikey', finalKey);
+
+    const response = await axios.get(`${check.url}${sep}${params.toString()}`, {
+      timeout: 8000,
+      headers: { 'User-Agent': 'Atlas/1.0' },
+      responseType: 'text',
+    });
+    const body = String(response.data || '');
+    if (/<error\b/i.test(body)) {
+      const descM = body.match(/description=["']([^"']+)["']/i);
+      return res.status(400).json({ status: 'error', message: descM ? descM[1] : 'Indexer returned an API error' });
+    }
+    if (!/<(caps|rss)\b/i.test(body)) {
+      return res.status(400).json({ status: 'error', message: 'Endpoint did not return valid Torznab/Newznab XML' });
+    }
+    res.json({ status: 'success', message: 'Connected to indexer!' });
+  } catch (err) {
+    res.status(err.response?.status || 502).json({
+      status: 'error',
+      message: err.response?.status ? `Indexer returned HTTP ${err.response.status}` : err.message || 'Connection failed',
+    });
   }
 });
 
@@ -946,116 +1109,26 @@ router.get('/clients/test', requireAdmin, async (req, res) => {
   }
 });
 
+router.get('/naming/detect', requireAdmin, (req, res) => {
+  try {
+    const { detectNamingFromLibrary } = require('../services/namingDetectionService');
+    res.json({ status: 'success', data: detectNamingFromLibrary() });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message || 'Failed to detect naming formats' });
+  }
+});
+
+router.get('/clients/mapping-status', requireAdmin, (req, res) => {
+  try {
+    res.json({ status: 'success', data: getActiveMapping() });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 router.get('/clients/detect-mapping', requireAdmin, async (req, res) => {
   try {
-    const clients = db.prepare('SELECT * FROM download_clients').all();
-    
-    // Build probes: specific paths first, generic fallbacks last
-    const libraryPaths = db.prepare('SELECT path FROM library_paths').all().map(p => p.path);
-    const parentPaths = libraryPaths.map(p => path.dirname(p)).filter(p => p !== '/');
-    const probes = [...parentPaths, ...libraryPaths, '/data', '/media', '/mnt', '/downloads', '/volume1', '/volume2'];
-
-    const tryMapping = (remotePath) => {
-      if (!remotePath) return null;
-      // Strip trailing slash
-      const cleanRemote = remotePath.replace(/\/+$/, '');
-      // Extract the last path component as the subdirectory to match
-      const parts = cleanRemote.split('/').filter(Boolean);
-      if (!parts.length) return null;
-      const remoteRoot = '/' + parts[0];
-      const subPath = cleanRemote.slice(remoteRoot.length);
-      for (const localRoot of probes) {
-        const fullLocalPath = localRoot + subPath;
-        if (fs.existsSync(fullLocalPath)) {
-          return [cleanRemote, fullLocalPath];
-        }
-      }
-      return null;
-    };
-
-    for (const c of clients) {
-      try {
-        let remotePath = '';
-
-        if (c.type === 'qbittorrent') {
-          const qb = require('../services/clients/qbittorrent');
-          const cookie = await qb.login(c);
-          if (cookie) {
-            const prefs = await axios.get(`${c.host}:${c.port}/api/v2/app/preferences`, {
-              headers: { 'Cookie': cookie }, timeout: 5000
-            });
-            remotePath = prefs.data?.save_path || '';
-            if (!remotePath) {
-              const info = await axios.get(`${c.host}:${c.port}/api/v2/torrents/info?limit=1&filter=completed`, {
-                headers: { 'Cookie': cookie }, timeout: 5000
-              });
-              remotePath = info.data?.[0]?.save_path || '';
-            }
-          }
-        } else if (c.type === 'transmission') {
-          const sess = await axios.post(`${c.host}:${c.port}/transmission/rpc`, {
-            method: 'session-get'
-          }, { timeout: 5000 });
-          const cookie = sess.headers['x-transmission-session-id'];
-          const res2 = await axios.post(`${c.host}:${c.port}/transmission/rpc`, {
-            method: 'session-get'
-          }, { headers: { 'X-Transmission-Session-Id': cookie }, timeout: 5000 });
-          remotePath = res2.data?.arguments?.['download-dir'] || '';
-        } else if (c.type === 'deluge') {
-          const res2 = await axios.post(`${c.host}:${c.port}/json`, {
-            method: 'core.get_config',
-            params: [c.password]
-          }, { timeout: 5000 });
-          remotePath = res2.data?.result?.download_location || '';
-        } else if (c.type === 'sabnzbd') {
-          const res2 = await axios.get(`${c.host}:${c.port}/api`, {
-            params: { mode: 'get_config', section: 'misc', apikey: c.password, output: 'json' },
-            timeout: 5000
-          });
-          remotePath = res2.data?.config?.misc?.complete_dir || '';
-        } else if (c.type === 'nzbget') {
-          const res2 = await axios.post(`${c.host}:${c.port}/jsonrpc`, {
-            method: 'config'
-          }, { timeout: 5000 });
-          const cfg = res2.data?.result || [];
-          const destDir = cfg.find(o => o.Name === 'DestDir');
-          remotePath = destDir?.Value || '';
-        }
-
-        // Preference-based mapping
-        let mapping = tryMapping(remotePath);
-        
-        // Fallback: check completed torrent
-        if (!mapping) {
-          const adapter = require('../services/downloadClientService');
-          const torrents = await adapter.getTorrents();
-          const completed = (torrents || []).find(t => t.progress >= 100);
-          if (completed) mapping = tryMapping(completed.save_path || completed.content_path || '');
-        }
-        
-        // DB fallback always takes priority if it exists and is more specific
-        let guessed = false;
-        const downloadsLibPath = db.prepare("SELECT path FROM library_paths WHERE type = 'downloads' LIMIT 1").get();
-        if (downloadsLibPath) {
-          let remote = (remotePath || '/data').replace(/\/+$/, '');
-          // If qBittorrent only reported a root (e.g., /data), append /downloads
-          const parts = remote.split('/').filter(Boolean);
-          if (parts.length === 1 && parts[0] !== 'downloads') {
-            remote += '/downloads';
-          }
-          mapping = [remote, downloadsLibPath.path];
-          guessed = true;
-        }
-
-        if (mapping) {
-          if (guessed) {
-            return res.json({ status: 'success', data: mapping, detected: false, guessed: true, message: 'Could not probe the client directly — applied a best-guess mapping. Please verify it.' });
-          }
-          return res.json({ status: 'success', data: mapping });
-        }
-      } catch { /* ignore */ }
-    }
-    res.json({ status: 'success', data: null, message: 'Could not detect path mapping automatically. Set it manually.' });
+    res.json({ status: 'success', data: await detectMapping() });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
   }
@@ -1142,16 +1215,17 @@ router.get('/issues', async (req, res) => {
       }
     }
 
-    // Check Indexers (Prowlarr)
+    // Check Indexers (Prowlarr or direct Torznab/Newznab/Jackett)
     const prowlarrUrl = getSetting('prowlarrUrl');
     const prowlarrApiKey = getSetting('prowlarrApiKey');
-    if (!prowlarrUrl || !prowlarrApiKey) {
+    const directIndexersCount = db.prepare('SELECT count(*) as count FROM indexers').get().count;
+    if ((!prowlarrUrl || !prowlarrApiKey) && directIndexersCount === 0) {
       issues.push({
         id: 'no_indexers',
         type: 'warning',
-        message: 'Prowlarr is not configured. You will not be able to search for torrents.',
-        actionText: 'Configure Prowlarr',
-        actionLink: '/settings'
+        message: 'No indexers are configured. You will not be able to search for releases.',
+        actionText: 'Configure Indexer',
+        actionLink: '/settings?tab=indexers'
       });
     }
 
@@ -1429,14 +1503,15 @@ router.get('/status', async (req, res) => {
     }
   }
 
-  // ---- Indexers (Prowlarr) ----
+  // ---- Indexers (Prowlarr + Direct) ----
   const prowlUrl = getSetting('prowlarrUrl');
   const prowlKey = getSetting('prowlarrApiKey');
-  const indexerConfigured = prowlUrl && prowlKey;
+  const directIdxCount = db.prepare('SELECT count(*) as count FROM indexers').get().count;
+  const indexerConfigured = Boolean((prowlUrl && prowlKey) || directIdxCount > 0);
   services.indexers = { 
-    count: indexerConfigured ? 1 : 0, 
+    count: (prowlUrl && prowlKey ? 1 : 0) + directIdxCount, 
     status: indexerConfigured ? 'connected' : 'unconfigured',
-    isProwlarr: true
+    isProwlarr: Boolean(prowlUrl && prowlKey)
   };
 
   // ---- Library ----

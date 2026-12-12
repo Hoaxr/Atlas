@@ -15,6 +15,7 @@ const { getSetting } = require('../utils/settings');
 // ── Naming Config ────────────────────────────────────────────────────────────
 
 const getMusicNamingConfig = () => ({
+  renameMusic: getSetting('renameMusic') !== 'false',
   artistFolder: getSetting('musicArtistFolderFormat') || '{Artist Name}',
   albumFolder: getSetting('musicAlbumFolderFormat') || '{Album Title} ({Year})',
   trackFile: getSetting('musicTrackFileFormat') || '{TrackNumber:00} - {Track Title}',

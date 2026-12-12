@@ -1,13 +1,30 @@
 import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 
-export default function PasswordInput({ className = '', defaultShow = false, ...props }) {
+export default function PasswordInput({
+  className = '',
+  defaultShow = false,
+  autoComplete = 'new-password',
+  disableAutofill = false,
+  style,
+  ...props
+}) {
   const [showPassword, setShowPassword] = useState(defaultShow);
 
   return (
     <div className="relative w-full">
       <input
-        type={showPassword ? 'text' : 'password'}
+        type={disableAutofill ? 'text' : showPassword ? 'text' : 'password'}
+        autoComplete={disableAutofill ? 'off' : autoComplete}
+        spellCheck={disableAutofill ? false : props.spellCheck}
+        data-lpignore={disableAutofill ? 'true' : undefined}
+        data-1p-ignore={disableAutofill ? 'true' : undefined}
+        data-bwignore={disableAutofill ? 'true' : undefined}
+        style={
+          disableAutofill
+            ? { ...style, WebkitTextSecurity: showPassword ? 'none' : 'disc' }
+            : style
+        }
         className={`${className} pr-10`}
         {...props}
       />

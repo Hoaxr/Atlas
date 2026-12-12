@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { HelpCircle, FileText, X, Tag, Film, Tv, Music, BookOpen, ShieldCheck, FolderOutput, Copy, Check, RefreshCw } from 'lucide-react';
+import { HelpCircle, X, Tag, Film, Tv, Music, BookOpen, FolderOutput, Copy, Check, RefreshCw, Wand2 } from 'lucide-react';
 import api from '../../lib/api';
-import CustomSelect from '../../components/shared/CustomSelect';
 import Button from '../../components/shared/Button';
-import { SettingsSection, SettingsHeader, SettingsGroup, SettingsLabel, SettingsHelper } from '../../components/settings/layout';
+import { SettingsSection, SettingsHeader, SettingsGroup, SettingsLabel } from '../../components/settings/layout';
 import ToggleRow from '../../components/shared/ToggleRow';
 import { customAlert, customConfirm } from '../../utils/alerts';
 
@@ -77,8 +76,8 @@ const TagsModal = ({ title, tags, onClose }) => {
   );
 };
 
-const FormatInput = ({ label, value, placeholder, onChange, onHelp, disabled = false }) => (
-  <div>
+const FormatInput = ({ label, value, placeholder, onChange, onHelp, disabled = false, className = '' }) => (
+  <div className={className}>
     <SettingsLabel title={label} />
     <div className="flex">
       <input
@@ -102,15 +101,15 @@ const FormatInput = ({ label, value, placeholder, onChange, onHelp, disabled = f
   </div>
 );
 
-const LivePreview = ({ path }) => (
+const LivePreview = ({ path, disabled = false }) => (
   <div className="px-4 py-3 rounded-xl bg-[#08101c] border border-[#1c2d46] flex items-start gap-3">
-    <FolderOutput className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+    <FolderOutput className={`w-4 h-4 shrink-0 mt-0.5 ${disabled ? 'text-slate-500' : 'text-cyan-400'}`} />
     <div className="min-w-0 space-y-0.5">
       <span className="block text-[10px] uppercase tracking-wider font-bold text-slate-400">
         Live Preview
       </span>
-      <p className="font-mono text-xs text-cyan-300 break-all">
-        {path}
+      <p className={`font-mono text-xs break-all ${disabled ? 'text-slate-500 italic' : 'text-cyan-300'}`}>
+        {disabled ? 'Renaming disabled — original filename preserved' : path}
       </p>
     </div>
   </div>
@@ -119,6 +118,28 @@ const LivePreview = ({ path }) => (
 export default function NamingTab({ settings, setSettings }) {
   const [modalType, setModalType] = useState(null);
   const [renamingType, setRenamingType] = useState(null);
+  const [detecting, setDetecting] = useState(false);
+
+  const handleDetectFromLibrary = async () => {
+    setDetecting(true);
+    try {
+      const res = await api.get('/settings/naming/detect');
+      const detected = res.data?.data?.detected || {};
+      const counts = res.data?.data?.sampleCounts || {};
+      const totalSamples = Object.values(counts).reduce((sum, n) => sum + (Number(n) || 0), 0);
+      const keys = Object.keys(detected);
+      if (keys.length === 0 || totalSamples === 0) {
+        customAlert('No scanned media files found to detect naming formats from.', 'info');
+        return;
+      }
+      setSettings((prev) => ({ ...prev, ...detected }));
+      customAlert(`Detected naming patterns from ${totalSamples} scanned item(s). Review and click Save Changes to apply.`, 'success');
+    } catch (err) {
+      customAlert(err.response?.data?.message || 'Failed to detect naming formats', 'error');
+    } finally {
+      setDetecting(false);
+    }
+  };
 
   const handleRenameExisting = async (type, label) => {
     const confirmed = await customConfirm(
@@ -202,48 +223,25 @@ export default function NamingTab({ settings, setSettings }) {
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
-      <div className="mb-6">
-        <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
-          <FileText className="w-5 h-5 text-cyan-400 shrink-0" /> Media Naming
-        </h2>
-        <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-          Configure how Atlas renames and organizes your media files using custom format tags.
-        </p>
-      </div>
-
-      {/* Global Character Handling Rules */}
-      <SettingsSection>
-        <SettingsHeader
-          title="Character Handling"
-          icon={ShieldCheck}
-          description="Global rules applied when sanitizing file and folder names across your library."
-        />
-
-        <div className="space-y-4">
-          <ToggleRow
-            checked={settings.replaceIllegalCharacters}
-            onChange={() => setSettings({ ...settings, replaceIllegalCharacters: !settings.replaceIllegalCharacters })}
-            title="Replace Illegal Characters"
-            description="Replace illegal characters instead of stripping them from filenames."
-          />
-
-          <SettingsGroup>
-            <div>
-              <SettingsLabel title="Colon Replacement" />
-              <CustomSelect
-                value={settings.colonReplacement}
-                onChange={e => setSettings({ ...settings, colonReplacement: e.target.value })}
-                options={[
-                  { label: 'Delete', value: 'delete' },
-                  { label: 'Replace with Dash', value: 'dash' },
-                  { label: 'Replace with Space', value: 'space' }
-                ]}
-              />
-              <SettingsHelper text="How colons (:) are handled in titles." />
-            </div>
-          </SettingsGroup>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[#1c2d46] bg-[#111927]">
+        <div>
+          <p className="text-xs sm:text-sm font-semibold text-slate-200">Auto-Detect Library Naming</p>
+          <p className="text-[11px] sm:text-xs text-slate-400">
+            Read your existing scanned library to fill in matching naming templates without modifying any files.
+          </p>
         </div>
-      </SettingsSection>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          icon={Wand2}
+          loading={detecting}
+          onClick={handleDetectFromLibrary}
+          className="shrink-0 self-start sm:self-auto"
+        >
+          {detecting ? 'Detecting...' : 'Detect from Library'}
+        </Button>
+      </div>
 
       {/* Movie Naming Section */}
       <SettingsSection>
@@ -271,10 +269,11 @@ export default function NamingTab({ settings, setSettings }) {
               onChange={e => setSettings({ ...settings, standardMovieFormat: e.target.value })}
               onHelp={() => setModalType('movie')}
               disabled={!settings.renameMovies}
+              className="md:col-span-2"
             />
           </SettingsGroup>
 
-          <LivePreview path={previewMoviePath} />
+          <LivePreview path={previewMoviePath} disabled={!settings.renameMovies} />
         </div>
       </SettingsSection>
 
@@ -312,10 +311,11 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{Show Title}"
               onChange={e => setSettings({ ...settings, seriesFolderFormat: e.target.value })}
               onHelp={() => setModalType('episode')}
+              disabled={!settings.renameEpisodes}
             />
           </SettingsGroup>
 
-          <LivePreview path={previewTvPath} />
+          <LivePreview path={previewTvPath} disabled={!settings.renameEpisodes} />
         </div>
       </SettingsSection>
 
@@ -330,6 +330,13 @@ export default function NamingTab({ settings, setSettings }) {
         </SettingsHeader>
 
         <div className="space-y-4">
+          <ToggleRow
+            checked={settings.renameMusic}
+            onChange={() => setSettings({ ...settings, renameMusic: !settings.renameMusic })}
+            title="Rename Audio"
+            description="Atlas will use the existing file name if renaming is disabled."
+          />
+
           <SettingsGroup>
             <FormatInput
               label="Artist Folder Format"
@@ -337,6 +344,7 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{Artist Name}"
               onChange={e => setSettings({ ...settings, musicArtistFolderFormat: e.target.value })}
               onHelp={() => setModalType('audio')}
+              disabled={!settings.renameMusic}
             />
 
             <FormatInput
@@ -345,6 +353,7 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{Album Title} ({Year})"
               onChange={e => setSettings({ ...settings, musicAlbumFolderFormat: e.target.value })}
               onHelp={() => setModalType('audio')}
+              disabled={!settings.renameMusic}
             />
 
             <FormatInput
@@ -353,10 +362,12 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{TrackNumber:00} - {Track Title}"
               onChange={e => setSettings({ ...settings, musicTrackFileFormat: e.target.value })}
               onHelp={() => setModalType('audio')}
+              disabled={!settings.renameMusic}
+              className="md:col-span-2"
             />
           </SettingsGroup>
 
-          <LivePreview path={`/data/music/${previewArtist}/${previewAlbum}/${previewTrack}`} />
+          <LivePreview path={`/data/music/${previewArtist}/${previewAlbum}/${previewTrack}`} disabled={!settings.renameMusic} />
         </div>
       </SettingsSection>
 
@@ -371,6 +382,13 @@ export default function NamingTab({ settings, setSettings }) {
         </SettingsHeader>
 
         <div className="space-y-4">
+          <ToggleRow
+            checked={settings.renameBooks}
+            onChange={() => setSettings({ ...settings, renameBooks: !settings.renameBooks })}
+            title="Rename Books"
+            description="Atlas will use the existing file name if renaming is disabled."
+          />
+
           <SettingsGroup>
             <FormatInput
               label="Author Folder Format"
@@ -378,6 +396,7 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{Author Name}"
               onChange={e => setSettings({ ...settings, bookAuthorFolderFormat: e.target.value })}
               onHelp={() => setModalType('book')}
+              disabled={!settings.renameBooks}
             />
 
             <FormatInput
@@ -386,6 +405,7 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{Book Title} ({Year})"
               onChange={e => setSettings({ ...settings, bookFolderFormat: e.target.value })}
               onHelp={() => setModalType('book')}
+              disabled={!settings.renameBooks}
             />
 
             <FormatInput
@@ -394,10 +414,12 @@ export default function NamingTab({ settings, setSettings }) {
               placeholder="{Book Title}"
               onChange={e => setSettings({ ...settings, bookFileFormat: e.target.value })}
               onHelp={() => setModalType('book')}
+              disabled={!settings.renameBooks}
+              className="md:col-span-2"
             />
           </SettingsGroup>
 
-          <LivePreview path={`/data/books/${previewBookAuthor}/${previewBookFolder}/${previewBookFile}`} />
+          <LivePreview path={`/data/books/${previewBookAuthor}/${previewBookFolder}/${previewBookFile}`} disabled={!settings.renameBooks} />
         </div>
       </SettingsSection>
 

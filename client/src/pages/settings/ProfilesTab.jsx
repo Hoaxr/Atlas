@@ -1,27 +1,43 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import api from '../../lib/api';
-import { Save, Plus, Trash2, Settings2, CheckCircle2, Star, Film, Music2, BookOpen, Edit, ListFilter } from 'lucide-react';
+import {
+  Save,
+  Plus,
+  Trash2,
+  Settings2,
+  CheckCircle2,
+  Star,
+  Film,
+  Music2,
+  BookOpen,
+  Edit,
+} from 'lucide-react';
 import { customAlert } from '../../utils/alerts';
 import CustomSelect from '../../components/shared/CustomSelect';
 import Button from '../../components/shared/Button';
+import ModalShell from '../../components/shared/ModalShell';
 import ToggleRow from '../../components/shared/ToggleRow';
-import { SettingsSection, SettingsHeader } from '../../components/settings/layout';
+import {
+  SettingsSection,
+  SettingsBadge,
+  SettingsEmptyState,
+  SettingsLabel,
+  SettingsHelper,
+  INPUT_CLASS,
+} from '../../components/settings/layout';
 
 const AUDIO_FORMAT_OPTIONS = ['FLAC', 'MP3', 'AAC', 'Opus', 'ALAC', 'OGG'];
 const BOOK_FORMAT_OPTIONS = ['EPUB', 'AZW3', 'MOBI', 'PDF', 'CBZ', 'CBR', 'M4B', 'MP3', 'FLAC'];
 const VIDEO_QUALITY_OPTIONS = ['SD', '720p', '1080p', '2160p', 'Unknown'];
 
-// Visual tokens shared with the other settings tabs — keep in sync
-const INPUT_CLASS = 'w-full bg-[#0c1624] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-colors placeholder:text-slate-600';
-const LABEL_CLASS = 'block text-xs sm:text-sm font-medium text-slate-300 mb-1.5 flex items-center gap-1.5';
-const HELPER_CLASS = 'text-xs text-slate-400 mt-2';
-const CHIP_BASE = 'px-4 py-2 rounded-xl text-sm font-medium border transition-colors flex items-center gap-2';
+const CHIP_BASE =
+  'px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors inline-flex items-center gap-1.5 cursor-pointer';
 const CHIP_ON = 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40';
-const CHIP_OFF = 'bg-[#0c1624] border-[#1c2d46] text-slate-400 hover:text-slate-200 hover:border-[#274063]';
-const ROW_LIST_CLASS = 'rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 overflow-hidden';
-const EMPTY_CLASS = 'py-10 px-4 text-center text-xs sm:text-sm text-slate-400';
-const TAG_CLASS = 'text-[11px] font-medium bg-[#101e31] border border-[#1c2d46] px-2 py-0.5 rounded-md text-slate-300';
+const CHIP_OFF =
+  'bg-[#0b111a] border-[#1c2d46] text-slate-400 hover:text-slate-200 hover:border-[#274063]';
+const TAG_CLASS =
+  'text-[11px] font-medium bg-[#0b111a] border border-[#1c2d46] px-2 py-0.5 rounded-md text-slate-300';
 
 const parseAcceptedFormats = (val) => {
   if (Array.isArray(val)) return val;
@@ -37,28 +53,44 @@ const parseAcceptedFormats = (val) => {
 };
 
 function MediaTypeBadge({ mediaType }) {
-  const styles = mediaType === 'movies'
-    ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
-    : mediaType === 'shows'
-      ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-      : 'bg-slate-500/10 text-slate-400 border-slate-500/20';
-  const label = mediaType === 'movies' ? 'Movies' : mediaType === 'shows' ? 'TV Shows' : 'Both';
-  return (
-    <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border whitespace-nowrap ${styles}`}>
-      {label}
-    </span>
-  );
+  const tone = mediaType === 'movies' ? 'info' : mediaType === 'shows' ? 'info' : 'neutral';
+  const label = mediaType === 'movies' ? 'Movies' : mediaType === 'shows' ? 'TV Shows' : 'Movies & TV';
+  return <SettingsBadge tone={tone}>{label}</SettingsBadge>;
 }
 
-function DefaultBadge() {
-  return (
-    <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border bg-amber-500/15 text-amber-400 border-amber-500/30 inline-flex items-center gap-1 whitespace-nowrap">
-      <Star className="w-2.5 h-2.5 fill-amber-400" /> Default
-    </span>
-  );
-}
+const DEFAULT_VIDEO = {
+  name: '',
+  qualities: ['720p', '1080p', '2160p'],
+  cutoff: '1080p',
+  upgrade_allowed: true,
+  media_type: 'both',
+};
 
-export default function ProfilesTab({ profiles, newProfile, setNewProfile, editingProfile, setEditingProfile, handleAddEntity, handleDeleteEntity, fetchSettings, settings, setSettings, _handleSave }) {
+const DEFAULT_AUDIO = {
+  name: '',
+  preferred_format: 'FLAC',
+  accepted_formats: ['FLAC', 'MP3'],
+  min_bitrate: 0,
+  cutoff_format: 'FLAC',
+  upgrade_allowed: true,
+};
+
+const DEFAULT_BOOK = {
+  name: '',
+  preferred_format: 'EPUB',
+  accepted_formats: ['EPUB', 'AZW3', 'MOBI', 'PDF'],
+  cutoff_format: 'EPUB',
+  upgrade_allowed: true,
+};
+
+export default function ProfilesTab({
+  profiles,
+  handleAddEntity,
+  handleDeleteEntity,
+  fetchSettings,
+  settings,
+  setSettings,
+}) {
   const [activeType, setActiveType] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -68,35 +100,17 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     return 'video';
   });
 
-  // Audio Profiles State
   const [audioProfiles, setAudioProfiles] = useState([]);
-  const [editingAudioProfile, setEditingAudioProfile] = useState(null);
-  const [newAudioProfile, setNewAudioProfile] = useState({
-    name: '',
-    preferred_format: 'FLAC',
-    accepted_formats: ['FLAC', 'MP3'],
-    min_bitrate: 0,
-    cutoff_format: 'FLAC',
-    upgrade_allowed: true
-  });
-
-  // Book Profiles State
   const [bookProfiles, setBookProfiles] = useState([]);
-  const [editingBookProfile, setEditingBookProfile] = useState(null);
-  const [newBookProfile, setNewBookProfile] = useState({
-    name: '',
-    preferred_format: 'EPUB',
-    accepted_formats: ['EPUB', 'AZW3', 'MOBI', 'PDF'],
-    cutoff_format: 'EPUB',
-    upgrade_allowed: true
-  });
+
+  // Modal state: { kind: 'video' | 'audio' | 'books', mode: 'add' | 'edit', data: object } | null
+  const [modal, setModal] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   const fetchAudioProfiles = async () => {
     try {
       const res = await api.get('/library/music/quality-profiles');
-      if (res.data.status === 'success') {
-        setAudioProfiles(res.data.data || []);
-      }
+      if (res.data.status === 'success') setAudioProfiles(res.data.data || []);
     } catch (err) {
       console.error('Failed to load audio profiles:', err);
     }
@@ -105,9 +119,7 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
   const fetchBookProfiles = async () => {
     try {
       const res = await api.get('/library/books/quality-profiles');
-      if (res.data.status === 'success') {
-        setBookProfiles(res.data.data || []);
-      }
+      if (res.data.status === 'success') setBookProfiles(res.data.data || []);
     } catch (err) {
       console.error('Failed to load book profiles:', err);
     }
@@ -118,33 +130,51 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     fetchBookProfiles();
   }, []);
 
-  const handleSaveAudioProfile = async () => {
-    const profileData = editingAudioProfile || newAudioProfile;
-    if (!profileData.name.trim()) {
+  const openAddModal = () => {
+    if (activeType === 'video') setModal({ kind: 'video', mode: 'add', data: { ...DEFAULT_VIDEO } });
+    if (activeType === 'audio') setModal({ kind: 'audio', mode: 'add', data: { ...DEFAULT_AUDIO } });
+    if (activeType === 'books') setModal({ kind: 'books', mode: 'add', data: { ...DEFAULT_BOOK } });
+  };
+
+  const handleSaveModal = async () => {
+    if (!modal || !modal.data.name?.trim()) {
       customAlert('Profile name is required', 'error');
       return;
     }
-
+    setSaving(true);
     try {
-      if (editingAudioProfile) {
-        await api.put(`/library/music/quality-profiles/${editingAudioProfile.id}`, editingAudioProfile);
-        setEditingAudioProfile(null);
-        customAlert('Audio quality profile updated!', 'success');
-      } else {
-        await api.post('/library/music/quality-profiles', newAudioProfile);
-        setNewAudioProfile({
-          name: '',
-          preferred_format: 'FLAC',
-          accepted_formats: ['FLAC', 'MP3'],
-          min_bitrate: 0,
-          cutoff_format: 'FLAC',
-          upgrade_allowed: true
-        });
-        customAlert('Audio quality profile created!', 'success');
+      if (modal.kind === 'video') {
+        if (modal.mode === 'edit') {
+          await api.put(`/settings/profiles/${modal.data.id}`, modal.data);
+          fetchSettings?.();
+          customAlert('Profile updated!', 'success');
+        } else {
+          await handleAddEntity?.('profiles', modal.data);
+        }
+      } else if (modal.kind === 'audio') {
+        if (modal.mode === 'edit') {
+          await api.put(`/library/music/quality-profiles/${modal.data.id}`, modal.data);
+          customAlert('Audio quality profile updated!', 'success');
+        } else {
+          await api.post('/library/music/quality-profiles', modal.data);
+          customAlert('Audio quality profile created!', 'success');
+        }
+        fetchAudioProfiles();
+      } else if (modal.kind === 'books') {
+        if (modal.mode === 'edit') {
+          await api.put(`/library/books/quality-profiles/${modal.data.id}`, modal.data);
+          customAlert('Book quality profile updated!', 'success');
+        } else {
+          await api.post('/library/books/quality-profiles', modal.data);
+          customAlert('Book quality profile created!', 'success');
+        }
+        fetchBookProfiles();
       }
-      fetchAudioProfiles();
+      setModal(null);
     } catch (err) {
-      customAlert(err.response?.data?.message || 'Failed to save audio profile', 'error');
+      customAlert(err.response?.data?.message || 'Failed to save profile', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -158,35 +188,6 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     }
   };
 
-  const handleSaveBookProfile = async () => {
-    const profileData = editingBookProfile || newBookProfile;
-    if (!profileData.name.trim()) {
-      customAlert('Profile name is required', 'error');
-      return;
-    }
-
-    try {
-      if (editingBookProfile) {
-        await api.put(`/library/books/quality-profiles/${editingBookProfile.id}`, editingBookProfile);
-        setEditingBookProfile(null);
-        customAlert('Book quality profile updated!', 'success');
-      } else {
-        await api.post('/library/books/quality-profiles', newBookProfile);
-        setNewBookProfile({
-          name: '',
-          preferred_format: 'EPUB',
-          accepted_formats: ['EPUB', 'AZW3', 'MOBI', 'PDF'],
-          cutoff_format: 'EPUB',
-          upgrade_allowed: true
-        });
-        customAlert('Book quality profile created!', 'success');
-      }
-      fetchBookProfiles();
-    } catch (err) {
-      customAlert(err.response?.data?.message || 'Failed to save book profile', 'error');
-    }
-  };
-
   const handleDeleteBookProfile = async (id) => {
     try {
       await api.delete(`/library/books/quality-profiles/${id}`);
@@ -197,647 +198,412 @@ export default function ProfilesTab({ profiles, newProfile, setNewProfile, editi
     }
   };
 
+  const typeTabs = [
+    { id: 'video', label: 'Video (Movies & TV)', short: 'Video', icon: Film },
+    { id: 'audio', label: 'Audio (Music)', short: 'Audio', icon: Music2 },
+    { id: 'books', label: 'Books', short: 'Books', icon: BookOpen },
+  ];
+
+  const activeList =
+    activeType === 'video' ? profiles : activeType === 'audio' ? audioProfiles : bookProfiles;
+
   return (
-    <div className="w-full space-y-6 animate-fade-in">
-      {/* Header & Media Sub-tab Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
-            <Settings2 className="w-5 h-5 text-cyan-400 shrink-0" /> Quality Profiles
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Choose which resolutions or audio formats automated searches are allowed to grab.
-          </p>
-        </div>
-        <div className="relative flex items-center bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveType('video')}
-            className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-              activeType === 'video' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-            }`}
-          >
-            {activeType === 'video' && (
-              <motion.div
-                layoutId="profile-type-slider"
-                className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-              />
-            )}
-            <Film className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeType === 'video' ? 'text-slate-950' : 'text-slate-100'}`} />
-            <span className="relative z-10 hidden sm:inline">Video (Movies & TV)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveType('audio')}
-            className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-              activeType === 'audio' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-            }`}
-          >
-            {activeType === 'audio' && (
-              <motion.div
-                layoutId="profile-type-slider"
-                className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-              />
-            )}
-            <Music2 className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeType === 'audio' ? 'text-slate-950' : 'text-slate-100'}`} />
-            <span className="relative z-10 hidden sm:inline">Audio (Music)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveType('books')}
-            className={`relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
-              activeType === 'books' ? 'text-slate-950 font-bold' : 'text-slate-100 hover:text-white'
-            }`}
-          >
-            {activeType === 'books' && (
-              <motion.div
-                layoutId="profile-type-slider"
-                className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
-                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-              />
-            )}
-            <BookOpen className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeType === 'books' ? 'text-slate-950' : 'text-slate-100'}`} />
-            <span className="relative z-10 hidden sm:inline">Books</span>
-          </button>
-        </div>
+    <div className="space-y-5 w-full animate-fade-in">
+      {/* Media Type Switcher */}
+      <div className="relative flex items-center bg-[#0b111a] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none w-fit max-w-full overflow-x-auto no-scrollbar">
+        {typeTabs.map(({ id, label, short, icon: Icon }) => {
+          const active = activeType === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveType(id)}
+              className={`relative flex items-center justify-center gap-2 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                active ? 'text-slate-950 font-bold' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {active && (
+                <motion.div
+                  layoutId="profile-type-slider"
+                  className="absolute inset-0 rounded-lg bg-gradient-to-b from-[#38a7f4] to-[#2291ea] shadow-sm"
+                  transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                />
+              )}
+              <Icon className={`relative z-10 w-4 h-4 shrink-0 ${active ? 'text-slate-950' : 'text-slate-400'}`} />
+              <span className="relative z-10 hidden sm:inline">{label}</span>
+              <span className="relative z-10 sm:hidden">{short}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* ── VIDEO PROFILES ─────────────────────────────────────────────────── */}
-      {activeType === 'video' && (
-        <>
-          <SettingsSection>
-            <SettingsHeader
-              title={editingProfile ? 'Edit Profile' : 'Add New Profile'}
-              icon={Settings2}
-              description="Quality profiles restrict automated searches to specific resolutions. Higher list position means higher preference."
-            >
-              {editingProfile && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => { setEditingProfile(null); setNewProfile({ name: '', qualities: ['720p', '1080p', '2160p'], cutoff: '1080p', upgrade_allowed: true, media_type: 'both' }); }}
-                >
-                  Cancel Edit
+      {/* Configured Profiles List */}
+      <SettingsSection
+        title={
+          activeType === 'video'
+            ? 'Video Quality Profiles'
+            : activeType === 'audio'
+              ? 'Audio Quality Profiles'
+              : 'Book Quality Profiles'
+        }
+        icon={activeType === 'video' ? Settings2 : activeType === 'audio' ? Music2 : BookOpen}
+        description={
+          activeType === 'video'
+            ? 'Resolutions automated searches may grab for movies and TV shows.'
+            : activeType === 'audio'
+              ? 'Preferred and accepted audio formats for music imports.'
+              : 'Preferred and accepted eBook and audiobook formats.'
+        }
+        actions={
+          <Button variant="primary" size="sm" icon={Plus} onClick={openAddModal}>
+            Add Profile
+          </Button>
+        }
+        divided
+      >
+        {activeList.length === 0 ? (
+          <div className="py-1">
+            <SettingsEmptyState
+              icon={activeType === 'video' ? Settings2 : activeType === 'audio' ? Music2 : BookOpen}
+              title="No quality profiles configured"
+              description="Create a quality profile to control which formats and resolutions Atlas grabs."
+              action={
+                <Button variant="secondary" size="sm" icon={Plus} onClick={openAddModal}>
+                  Add Profile
                 </Button>
-              )}
-            </SettingsHeader>
-            
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Profile Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Strict 1080p"
-                    className={INPUT_CLASS}
-                    value={editingProfile ? editingProfile.name : newProfile.name}
-                    onChange={e => editingProfile ? setEditingProfile({...editingProfile, name: e.target.value}) : setNewProfile({...newProfile, name: e.target.value})}
-                  />
+              }
+            />
+          </div>
+        ) : (
+          activeList.map((p) => {
+            const isVideo = activeType === 'video';
+            const isDefault = isVideo && settings?.defaultQualityProfileId === p.id;
+            const tags = isVideo ? p.qualities || [] : parseAcceptedFormats(p.accepted_formats);
+            const cutoffLabel = isVideo ? p.cutoff : p.cutoff_format || p.preferred_format;
+
+            return (
+              <div
+                key={p.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-3.5 sm:py-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
+                    {isDefault && (
+                      <SettingsBadge tone="warning">
+                        <Star className="w-2.5 h-2.5 fill-amber-400" /> Default
+                      </SettingsBadge>
+                    )}
+                    {isVideo ? (
+                      <MediaTypeBadge mediaType={p.media_type} />
+                    ) : (
+                      <SettingsBadge tone="info">{p.preferred_format}</SettingsBadge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                    {tags.map((tag) => (
+                      <span key={tag} className={TAG_CLASS}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1.5">
+                    Cutoff: <strong className="text-slate-200">{cutoffLabel}</strong> &bull; Upgrades:{' '}
+                    <strong className={p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}>
+                      {p.upgrade_allowed ? 'Yes' : 'No'}
+                    </strong>
+                  </p>
                 </div>
 
-                <div>
-                  <label className={LABEL_CLASS}>Cutoff Quality</label>
-                  <CustomSelect
-                    options={VIDEO_QUALITY_OPTIONS.map(q => ({ label: q, value: q }))}
-                    value={editingProfile ? editingProfile.cutoff : newProfile.cutoff}
-                    onChange={e => editingProfile ? setEditingProfile({...editingProfile, cutoff: e.target.value}) : setNewProfile({...newProfile, cutoff: e.target.value})}
-                  />
-                  <p className={HELPER_CLASS}>Once this quality is met, downloading stops.</p>
-                </div>
-              </div>
+                <div className="shrink-0 flex flex-wrap items-center gap-2">
+                  {isVideo && (
+                    <Button
+                      size="sm"
+                      variant={isDefault ? 'primary' : 'secondary'}
+                      icon={Star}
+                      title={isDefault ? 'Remove as default' : 'Make default'}
+                      onClick={async () => {
+                        if (!setSettings) return;
+                        const newId = isDefault ? null : p.id;
+                        setSettings((prev) => ({ ...prev, defaultQualityProfileId: newId }));
+                        try {
+                          await api.post('/settings', { ...settings, defaultQualityProfileId: newId });
+                          customAlert('Default profile updated!', 'success');
+                        } catch {
+                          customAlert('Failed to update default profile.', 'error');
+                        }
+                      }}
+                    >
+                      {isDefault ? 'Default' : 'Set Default'}
+                    </Button>
+                  )}
 
-              <div>
-                <label className={LABEL_CLASS}>Allowed Qualities</label>
-                <div className="flex flex-wrap gap-2.5">
-                  {VIDEO_QUALITY_OPTIONS.map(q => {
-                    const activeObj = editingProfile ? editingProfile : newProfile;
-                    const isSelected = activeObj.qualities.includes(q);
-                    return (
-                      <button
-                        type="button"
-                        key={q}
-                        onClick={() => {
-                          const newQualities = isSelected
-                            ? activeObj.qualities.filter(i => i !== q)
-                            : [...activeObj.qualities, q];
-                          if (editingProfile) setEditingProfile({...editingProfile, qualities: newQualities});
-                          else setNewProfile({...newProfile, qualities: newQualities});
-                        }}
-                        className={`${CHIP_BASE} ${isSelected ? CHIP_ON : CHIP_OFF}`}
-                      >
-                        {isSelected && <CheckCircle2 className="w-4 h-4" />} {q}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Applies To</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <ToggleRow
-                    checked={(editingProfile ? editingProfile.media_type : newProfile.media_type) !== 'shows'}
-                    onChange={() => {
-                      const currentType = editingProfile ? editingProfile.media_type : newProfile.media_type;
-                      const nextMovies = currentType === 'shows';
-                      const nextShows = currentType !== 'movies';
-                      if (!nextMovies && !nextShows) return;
-                      const newType = nextMovies && nextShows ? 'both' : nextMovies ? 'movies' : 'shows';
-                      if (editingProfile) setEditingProfile({...editingProfile, media_type: newType});
-                      else setNewProfile({...newProfile, media_type: newType});
-                    }}
-                    title="Movies"
-                    description="Apply this profile to movie searches."
-                  />
-                  <ToggleRow
-                    checked={(editingProfile ? editingProfile.media_type : newProfile.media_type) !== 'movies'}
-                    onChange={() => {
-                      const currentType = editingProfile ? editingProfile.media_type : newProfile.media_type;
-                      const nextShows = currentType === 'movies';
-                      const nextMovies = currentType !== 'shows';
-                      if (!nextMovies && !nextShows) return;
-                      const newType = nextMovies && nextShows ? 'both' : nextMovies ? 'movies' : 'shows';
-                      if (editingProfile) setEditingProfile({...editingProfile, media_type: newType});
-                      else setNewProfile({...newProfile, media_type: newType});
-                    }}
-                    title="TV Shows"
-                    description="Apply this profile to TV searches."
-                  />
-                </div>
-              </div>
-
-              <ToggleRow
-                checked={editingProfile ? editingProfile.upgrade_allowed : newProfile.upgrade_allowed}
-                onChange={() => {
-                  if (editingProfile) setEditingProfile({...editingProfile, upgrade_allowed: !editingProfile.upgrade_allowed});
-                  else setNewProfile({...newProfile, upgrade_allowed: !newProfile.upgrade_allowed});
-                }}
-                title="Search for Upgrades"
-                description="Automatically grab a better quality when one becomes available until cutoff is met."
-              />
-
-              <div className="flex justify-end pt-1">
-                <Button
-                  variant="primary"
-                  icon={editingProfile ? Save : Plus}
-                  onClick={async () => {
-                    if (editingProfile) {
-                      try {
-                        await api.put(`/settings/profiles/${editingProfile.id}`, editingProfile);
-                        setEditingProfile(null);
-                        fetchSettings();
-                        customAlert('Profile updated!', 'success');
-                      } catch (err) {
-                        customAlert(err.response?.data?.message || 'Failed to update profile', 'error');
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={Edit}
+                    onClick={() => {
+                      if (isVideo) {
+                        setModal({ kind: 'video', mode: 'edit', data: { ...p } });
+                      } else if (activeType === 'audio') {
+                        setModal({
+                          kind: 'audio',
+                          mode: 'edit',
+                          data: {
+                            id: p.id,
+                            name: p.name,
+                            preferred_format: p.preferred_format || 'FLAC',
+                            accepted_formats: tags,
+                            min_bitrate: p.min_bitrate || 0,
+                            cutoff_format: p.cutoff_format || 'FLAC',
+                            upgrade_allowed: !!p.upgrade_allowed,
+                          },
+                        });
+                      } else {
+                        setModal({
+                          kind: 'books',
+                          mode: 'edit',
+                          data: {
+                            id: p.id,
+                            name: p.name,
+                            preferred_format: p.preferred_format || 'EPUB',
+                            accepted_formats: tags,
+                            cutoff_format: p.cutoff_format || 'EPUB',
+                            upgrade_allowed: !!p.upgrade_allowed,
+                          },
+                        });
                       }
-                    } else {
-                      handleAddEntity('profiles', newProfile);
-                      setNewProfile({ name: '', qualities: ['720p', '1080p', '2160p'], cutoff: '1080p', upgrade_allowed: true, media_type: 'both' });
+                    }}
+                  >
+                    Edit
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    icon={Trash2}
+                    onClick={() => {
+                      if (isVideo) handleDeleteEntity?.('profiles', p.id);
+                      else if (activeType === 'audio') handleDeleteAudioProfile(p.id);
+                      else handleDeleteBookProfile(p.id);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </SettingsSection>
+
+      {/* Add / Edit Profile Modal */}
+      {modal && (
+        <ModalShell
+          open={Boolean(modal)}
+          onClose={() => setModal(null)}
+          size="lg"
+          title={`${modal.mode === 'edit' ? 'Edit' : 'Add'} ${
+            modal.kind === 'video' ? 'Video' : modal.kind === 'audio' ? 'Audio' : 'Book'
+          } Profile`}
+          icon={
+            modal.kind === 'video' ? (
+              <Settings2 className="w-4 h-4" />
+            ) : modal.kind === 'audio' ? (
+              <Music2 className="w-4 h-4" />
+            ) : (
+              <BookOpen className="w-4 h-4" />
+            )
+          }
+          footer={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button variant="ghost" size="sm" onClick={() => setModal(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={modal.mode === 'edit' ? Save : Plus}
+                loading={saving}
+                disabled={!modal.data.name?.trim()}
+                onClick={handleSaveModal}
+              >
+                {modal.mode === 'edit' ? 'Save Changes' : 'Add Profile'}
+              </Button>
+            </div>
+          }
+        >
+          <div className="space-y-5">
+            {modal.kind === 'video' ? (
+              <>
+                <div className="space-y-4">
+                  <div>
+                    <SettingsLabel title="Profile Name" required />
+                    <input
+                      type="text"
+                      placeholder="e.g. Strict 1080p"
+                      className={INPUT_CLASS}
+                      value={modal.data.name}
+                      onChange={(e) => setModal((m) => ({ ...m, data: { ...m.data, name: e.target.value } }))}
+                    />
+                  </div>
+                  <div>
+                    <SettingsLabel title="Cutoff Quality" />
+                    <CustomSelect
+                      options={VIDEO_QUALITY_OPTIONS.map((q) => ({ label: q, value: q }))}
+                      value={modal.data.cutoff}
+                      onChange={(e) => setModal((m) => ({ ...m, data: { ...m.data, cutoff: e.target.value } }))}
+                    />
+                    <SettingsHelper text="Downloading stops once this quality is reached." />
+                  </div>
+                </div>
+
+                <div>
+                  <SettingsLabel title="Allowed Qualities" />
+                  <div className="flex flex-wrap gap-2">
+                    {VIDEO_QUALITY_OPTIONS.map((q) => {
+                      const isSelected = modal.data.qualities.includes(q);
+                      return (
+                        <button
+                          type="button"
+                          key={q}
+                          onClick={() => {
+                            const next = isSelected
+                              ? modal.data.qualities.filter((i) => i !== q)
+                              : [...modal.data.qualities, q];
+                            setModal((m) => ({ ...m, data: { ...m.data, qualities: next } }));
+                          }}
+                          className={`${CHIP_BASE} ${isSelected ? CHIP_ON : CHIP_OFF}`}
+                        >
+                          {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
+                          {q}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <SettingsLabel title="Applies To" />
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'movies', label: 'Movies', checked: modal.data.media_type !== 'shows' },
+                      { id: 'shows', label: 'TV Shows', checked: modal.data.media_type !== 'movies' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          const cur = modal.data.media_type;
+                          const nextMovies = opt.id === 'movies' ? cur === 'shows' : cur !== 'shows';
+                          const nextShows = opt.id === 'shows' ? cur === 'movies' : cur !== 'movies';
+                          if (!nextMovies && !nextShows) return;
+                          const media_type = nextMovies && nextShows ? 'both' : nextMovies ? 'movies' : 'shows';
+                          setModal((m) => ({ ...m, data: { ...m.data, media_type } }));
+                        }}
+                        className={`${CHIP_BASE} ${opt.checked ? CHIP_ON : CHIP_OFF}`}
+                      >
+                        {opt.checked && <CheckCircle2 className="w-3.5 h-3.5" />}
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-[#1c2d46]/70 pt-2">
+                  <ToggleRow
+                    checked={Boolean(modal.data.upgrade_allowed)}
+                    onChange={() =>
+                      setModal((m) => ({ ...m, data: { ...m.data, upgrade_allowed: !m.data.upgrade_allowed } }))
                     }
-                  }}
-                  disabled={!(editingProfile ? editingProfile.name?.trim() : newProfile.name?.trim())}
-                >
-                  {editingProfile ? 'Save Changes' : 'Add Profile'}
-                </Button>
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection>
-            <SettingsHeader
-              title="Configured Video Profiles"
-              icon={ListFilter}
-              description={profiles.length ? `${profiles.length} quality profile${profiles.length === 1 ? '' : 's'} configured.` : 'No video profiles configured yet.'}
-            />
-            <div className={ROW_LIST_CLASS}>
-              {profiles.length === 0 ? (
-                <div className={EMPTY_CLASS}>No profiles configured yet.</div>
-              ) : (
-                <div className="divide-y divide-[#1c2d46]/70">
-                  {profiles.map(p => {
-                    const isDefault = settings?.defaultQualityProfileId === p.id;
-                    const isEditing = editingProfile?.id === p.id;
-                    return (
-                      <div key={p.id} className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors ${isEditing ? 'bg-cyan-500/5' : 'hover:bg-[#101e31]/60'}`}>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
-                            {isDefault && <DefaultBadge />}
-                            <MediaTypeBadge mediaType={p.media_type} />
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                            {p.qualities.map(q => (
-                              <span key={q} className={TAG_CLASS}>{q}</span>
-                            ))}
-                          </div>
-                          <p className="text-xs text-slate-400 mt-2">
-                            Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
-                          </p>
-                        </div>
-                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
-                          <Button
-                            size="sm"
-                            variant={isDefault ? 'primary' : 'secondary'}
-                            icon={Star}
-                            title={isDefault ? 'Remove as default' : 'Make this the default profile'}
-                            onClick={async () => {
-                              if (!setSettings) return;
-                              const newId = isDefault ? null : p.id;
-                              setSettings(prev => ({ ...prev, defaultQualityProfileId: newId }));
-                              try {
-                                await api.post('/settings', { ...settings, defaultQualityProfileId: newId });
-                                customAlert('Default profile updated!', 'success');
-                              } catch {
-                                customAlert('Failed to update default profile.', 'error');
-                              }
-                            }}
-                          >
-                            {isDefault ? 'Default' : 'Make Default'}
-                          </Button>
-                          <Button size="sm" variant="secondary" icon={Edit} onClick={() => setEditingProfile(p)}>
-                            Edit
-                          </Button>
-                          <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteEntity('profiles', p.id)}>
-                            Delete
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </SettingsSection>
-        </>
-      )}
-
-      {/* ── AUDIO PROFILES ─────────────────────────────────────────────────── */}
-      {activeType === 'audio' && (
-        <>
-          <SettingsSection>
-            <SettingsHeader
-              title={editingAudioProfile ? 'Edit Audio Profile' : 'Add New Audio Profile'}
-              icon={Music2}
-              description="Audio quality profiles restrict automated music searches and imports to specific audio formats."
-            >
-              {editingAudioProfile && (
-                <Button variant="secondary" size="sm" onClick={() => setEditingAudioProfile(null)}>
-                  Cancel Edit
-                </Button>
-              )}
-            </SettingsHeader>
-
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Profile Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Lossless (FLAC)"
-                    className={INPUT_CLASS}
-                    value={editingAudioProfile ? editingAudioProfile.name : newAudioProfile.name}
-                    onChange={(e) => {
-                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, name: e.target.value });
-                      else setNewAudioProfile({ ...newAudioProfile, name: e.target.value });
-                    }}
+                    title="Search for Upgrades"
+                    description="Grab better quality releases until cutoff is met."
+                    className="!py-2"
                   />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-4">
+                  <div>
+                    <SettingsLabel title="Profile Name" required />
+                    <input
+                      type="text"
+                      placeholder={modal.kind === 'audio' ? 'e.g. Lossless (FLAC)' : 'e.g. eBook (EPUB)'}
+                      className={INPUT_CLASS}
+                      value={modal.data.name}
+                      onChange={(e) => setModal((m) => ({ ...m, data: { ...m.data, name: e.target.value } }))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <SettingsLabel title="Preferred Format" />
+                      <CustomSelect
+                        options={(modal.kind === 'audio' ? AUDIO_FORMAT_OPTIONS : BOOK_FORMAT_OPTIONS).map((f) => ({
+                          label: f,
+                          value: f,
+                        }))}
+                        value={modal.data.preferred_format}
+                        onChange={(e) =>
+                          setModal((m) => ({ ...m, data: { ...m.data, preferred_format: e.target.value } }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <SettingsLabel title="Cutoff Format" />
+                      <CustomSelect
+                        options={(modal.kind === 'audio' ? AUDIO_FORMAT_OPTIONS : BOOK_FORMAT_OPTIONS).map((f) => ({
+                          label: f,
+                          value: f,
+                        }))}
+                        value={modal.data.cutoff_format}
+                        onChange={(e) =>
+                          setModal((m) => ({ ...m, data: { ...m.data, cutoff_format: e.target.value } }))
+                        }
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>Preferred Format</label>
-                  <CustomSelect
-                    options={AUDIO_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
-                    value={editingAudioProfile ? editingAudioProfile.preferred_format : newAudioProfile.preferred_format}
-                    onChange={(e) => {
-                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, preferred_format: e.target.value });
-                      else setNewAudioProfile({ ...newAudioProfile, preferred_format: e.target.value });
-                    }}
-                  />
+                  <SettingsLabel title="Accepted Formats" />
+                  <div className="flex flex-wrap gap-2">
+                    {(modal.kind === 'audio' ? AUDIO_FORMAT_OPTIONS : BOOK_FORMAT_OPTIONS).map((fmt) => {
+                      const accepted = parseAcceptedFormats(modal.data.accepted_formats);
+                      const isSelected = accepted.includes(fmt);
+                      return (
+                        <button
+                          type="button"
+                          key={fmt}
+                          onClick={() => {
+                            const next = isSelected
+                              ? accepted.filter((f) => f !== fmt)
+                              : [...accepted, fmt];
+                            setModal((m) => ({ ...m, data: { ...m.data, accepted_formats: next } }));
+                          }}
+                          className={`${CHIP_BASE} ${isSelected ? CHIP_ON : CHIP_OFF}`}
+                        >
+                          {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
+                          {fmt}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div>
-                  <label className={LABEL_CLASS}>Cutoff Format</label>
-                  <CustomSelect
-                    options={AUDIO_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
-                    value={editingAudioProfile ? editingAudioProfile.cutoff_format : newAudioProfile.cutoff_format}
-                    onChange={(e) => {
-                      if (editingAudioProfile) setEditingAudioProfile({ ...editingAudioProfile, cutoff_format: e.target.value });
-                      else setNewAudioProfile({ ...newAudioProfile, cutoff_format: e.target.value });
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Accepted Formats</label>
-                <div className="flex flex-wrap gap-2.5">
-                  {AUDIO_FORMAT_OPTIONS.map((fmt) => {
-                    const activeObj = editingAudioProfile || newAudioProfile;
-                    const accepted = parseAcceptedFormats(activeObj.accepted_formats);
-                    const isSelected = accepted.includes(fmt);
-
-                    return (
-                      <button
-                        type="button"
-                        key={fmt}
-                        onClick={() => {
-                          const newAccepted = isSelected
-                            ? accepted.filter((f) => f !== fmt)
-                            : [...accepted, fmt];
-                          if (editingAudioProfile) {
-                            setEditingAudioProfile({ ...editingAudioProfile, accepted_formats: newAccepted });
-                          } else {
-                            setNewAudioProfile({ ...newAudioProfile, accepted_formats: newAccepted });
-                          }
-                        }}
-                        className={`${CHIP_BASE} ${isSelected ? CHIP_ON : CHIP_OFF}`}
-                      >
-                        {isSelected && <CheckCircle2 className="w-4 h-4" />} {fmt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <ToggleRow
-                checked={editingAudioProfile ? editingAudioProfile.upgrade_allowed : newAudioProfile.upgrade_allowed}
-                onChange={() => {
-                  if (editingAudioProfile) {
-                    setEditingAudioProfile({ ...editingAudioProfile, upgrade_allowed: !editingAudioProfile.upgrade_allowed });
-                  } else {
-                    setNewAudioProfile({ ...newAudioProfile, upgrade_allowed: !newAudioProfile.upgrade_allowed });
+                <ToggleRow
+                  checked={Boolean(modal.data.upgrade_allowed)}
+                  onChange={() =>
+                    setModal((m) => ({ ...m, data: { ...m.data, upgrade_allowed: !m.data.upgrade_allowed } }))
                   }
-                }}
-                title="Search for Upgrades"
-                description="Automatically grab a better audio format when one becomes available until cutoff is met."
-              />
-
-              <div className="flex justify-end pt-1">
-                <Button
-                  variant="primary"
-                  icon={editingAudioProfile ? Save : Plus}
-                  onClick={handleSaveAudioProfile}
-                  disabled={!(editingAudioProfile ? editingAudioProfile.name?.trim() : newAudioProfile.name?.trim())}
-                >
-                  {editingAudioProfile ? 'Save Changes' : 'Add Audio Profile'}
-                </Button>
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection>
-            <SettingsHeader
-              title="Configured Audio Profiles"
-              icon={ListFilter}
-              description={audioProfiles.length ? `${audioProfiles.length} audio profile${audioProfiles.length === 1 ? '' : 's'} configured.` : 'No audio profiles configured yet.'}
-            />
-            <div className={ROW_LIST_CLASS}>
-              {audioProfiles.length === 0 ? (
-                <div className={EMPTY_CLASS}>No audio profiles configured yet.</div>
-              ) : (
-                <div className="divide-y divide-[#1c2d46]/70">
-                  {audioProfiles.map((p) => {
-                    const accepted = parseAcceptedFormats(p.accepted_formats);
-                    const isEditing = editingAudioProfile?.id === p.id;
-
-                    return (
-                      <div
-                        key={p.id}
-                        className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors ${isEditing ? 'bg-cyan-500/5' : 'hover:bg-[#101e31]/60'}`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
-                            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border bg-cyan-500/10 text-cyan-400 border-cyan-500/20 whitespace-nowrap">
-                              {p.preferred_format}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                            {accepted.map((fmt) => (
-                              <span key={fmt} className={TAG_CLASS}>{fmt}</span>
-                            ))}
-                          </div>
-                          <p className="text-xs text-slate-400 mt-2">
-                            Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff_format || p.preferred_format}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
-                          </p>
-                        </div>
-                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            icon={Edit}
-                            title="Edit"
-                            onClick={() => {
-                              setEditingAudioProfile({
-                                id: p.id,
-                                name: p.name,
-                                preferred_format: p.preferred_format || 'FLAC',
-                                accepted_formats: accepted,
-                                min_bitrate: p.min_bitrate || 0,
-                                cutoff_format: p.cutoff_format || 'FLAC',
-                                upgrade_allowed: !!p.upgrade_allowed
-                              });
-                            }}
-                          >
-                            Edit
-                          </Button>
-                          <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteAudioProfile(p.id)}>
-                            Delete
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </SettingsSection>
-        </>
-      )}
-
-      {/* ── BOOK PROFILES ──────────────────────────────────────────────────── */}
-      {activeType === 'books' && (
-        <>
-          <SettingsSection>
-            <SettingsHeader
-              title={editingBookProfile ? 'Edit Book Profile' : 'Add New Book Profile'}
-              icon={BookOpen}
-              description="Book quality profiles define preferred and accepted eBook and audiobook formats."
-            >
-              {editingBookProfile && (
-                <Button variant="secondary" size="sm" onClick={() => setEditingBookProfile(null)}>
-                  Cancel Edit
-                </Button>
-              )}
-            </SettingsHeader>
-
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className={LABEL_CLASS}>Profile Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. eBook (EPUB)"
-                    className={INPUT_CLASS}
-                    value={editingBookProfile ? editingBookProfile.name : newBookProfile.name}
-                    onChange={(e) => {
-                      if (editingBookProfile) setEditingBookProfile({ ...editingBookProfile, name: e.target.value });
-                      else setNewBookProfile({ ...newBookProfile, name: e.target.value });
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label className={LABEL_CLASS}>Preferred Format</label>
-                  <CustomSelect
-                    options={BOOK_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
-                    value={editingBookProfile ? editingBookProfile.preferred_format : newBookProfile.preferred_format}
-                    onChange={(e) => {
-                      if (editingBookProfile) setEditingBookProfile({ ...editingBookProfile, preferred_format: e.target.value });
-                      else setNewBookProfile({ ...newBookProfile, preferred_format: e.target.value });
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label className={LABEL_CLASS}>Cutoff Format</label>
-                  <CustomSelect
-                    options={BOOK_FORMAT_OPTIONS.map((f) => ({ label: f, value: f }))}
-                    value={editingBookProfile ? editingBookProfile.cutoff_format : newBookProfile.cutoff_format}
-                    onChange={(e) => {
-                      if (editingBookProfile) setEditingBookProfile({ ...editingBookProfile, cutoff_format: e.target.value });
-                      else setNewBookProfile({ ...newBookProfile, cutoff_format: e.target.value });
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL_CLASS}>Accepted Formats</label>
-                <div className="flex flex-wrap gap-2.5">
-                  {BOOK_FORMAT_OPTIONS.map((fmt) => {
-                    const activeObj = editingBookProfile || newBookProfile;
-                    const accepted = parseAcceptedFormats(activeObj.accepted_formats);
-                    const isSelected = accepted.includes(fmt);
-
-                    return (
-                      <button
-                        type="button"
-                        key={fmt}
-                        onClick={() => {
-                          const newAccepted = isSelected
-                            ? accepted.filter((f) => f !== fmt)
-                            : [...accepted, fmt];
-                          if (editingBookProfile) {
-                            setEditingBookProfile({ ...editingBookProfile, accepted_formats: newAccepted });
-                          } else {
-                            setNewBookProfile({ ...newBookProfile, accepted_formats: newAccepted });
-                          }
-                        }}
-                        className={`${CHIP_BASE} ${isSelected ? CHIP_ON : CHIP_OFF}`}
-                      >
-                        {isSelected && <CheckCircle2 className="w-4 h-4" />} {fmt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <ToggleRow
-                checked={editingBookProfile ? editingBookProfile.upgrade_allowed : newBookProfile.upgrade_allowed}
-                onChange={() => {
-                  if (editingBookProfile) {
-                    setEditingBookProfile({ ...editingBookProfile, upgrade_allowed: !editingBookProfile.upgrade_allowed });
-                  } else {
-                    setNewBookProfile({ ...newBookProfile, upgrade_allowed: !newBookProfile.upgrade_allowed });
-                  }
-                }}
-                title="Search for Upgrades"
-                description="Automatically grab a preferred book or audiobook format when available until cutoff is met."
-              />
-
-              <div className="flex justify-end pt-1">
-                <Button
-                  variant="primary"
-                  icon={editingBookProfile ? Save : Plus}
-                  onClick={handleSaveBookProfile}
-                  disabled={!(editingBookProfile ? editingBookProfile.name?.trim() : newBookProfile.name?.trim())}
-                >
-                  {editingBookProfile ? 'Save Changes' : 'Add Book Profile'}
-                </Button>
-              </div>
-            </div>
-          </SettingsSection>
-
-          <SettingsSection>
-            <SettingsHeader
-              title="Configured Book Profiles"
-              icon={ListFilter}
-              description={bookProfiles.length ? `${bookProfiles.length} book profile${bookProfiles.length === 1 ? '' : 's'} configured.` : 'No book profiles configured yet.'}
-            />
-            <div className={ROW_LIST_CLASS}>
-              {bookProfiles.length === 0 ? (
-                <div className={EMPTY_CLASS}>No book profiles configured yet.</div>
-              ) : (
-                <div className="divide-y divide-[#1c2d46]/70">
-                  {bookProfiles.map((p) => {
-                    const accepted = parseAcceptedFormats(p.accepted_formats);
-                    const isEditing = editingBookProfile?.id === p.id;
-
-                    return (
-                      <div
-                        key={p.id}
-                        className={`flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 transition-colors ${isEditing ? 'bg-cyan-500/5' : 'hover:bg-[#101e31]/60'}`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold text-slate-100 truncate">{p.name}</span>
-                            <span className="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-md border bg-emerald-500/10 text-emerald-400 border-emerald-500/20 whitespace-nowrap">
-                              {p.preferred_format}
-                            </span>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                            {accepted.map((fmt) => (
-                              <span key={fmt} className={TAG_CLASS}>{fmt}</span>
-                            ))}
-                          </div>
-                          <p className="text-xs text-slate-400 mt-2">
-                            Cutoff: <strong className="text-slate-300 font-semibold">{p.cutoff_format || p.preferred_format}</strong> &bull; Upgrades: <strong className={`font-semibold ${p.upgrade_allowed ? 'text-emerald-400' : 'text-rose-400'}`}>{p.upgrade_allowed ? 'Yes' : 'No'}</strong>
-                          </p>
-                        </div>
-                        <div className="shrink-0 flex flex-wrap items-center justify-end gap-2 ml-auto">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            icon={Edit}
-                            title="Edit"
-                            onClick={() => {
-                              setEditingBookProfile({
-                                id: p.id,
-                                name: p.name,
-                                preferred_format: p.preferred_format || 'EPUB',
-                                accepted_formats: accepted,
-                                cutoff_format: p.cutoff_format || 'EPUB',
-                                upgrade_allowed: !!p.upgrade_allowed
-                              });
-                            }}
-                          >
-                            Edit
-                          </Button>
-                          <Button size="sm" variant="danger" icon={Trash2} onClick={() => handleDeleteBookProfile(p.id)}>
-                            Delete
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </SettingsSection>
-        </>
+                  title="Search for Upgrades"
+                  description="Grab a better format when available until cutoff is met."
+                  className="!py-2"
+                />
+              </>
+            )}
+          </div>
+        </ModalShell>
       )}
     </div>
   );

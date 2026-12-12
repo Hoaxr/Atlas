@@ -5,7 +5,7 @@ const tmdbService = require('../tmdbService');
 const imageService = require('../imageService');
 const { getMediaMetadata, parseAudioFromFileName } = require('../../utils/videoUtils');
 const { parseResolution, parseCodec } = require('../../utils/mediaParsing');
-const { isWatchedSyncEnabled } = require('../../utils/settings');
+const { getSetting, isWatchedSyncEnabled } = require('../../utils/settings');
 const { parseMediaTitle, scanSubtitleLangs } = require('./fileScanner');
 const { isVideoFile } = require('../../utils/fileUtils');
 const { normalizeLanguageCode } = require('../../utils/languages');
@@ -35,12 +35,25 @@ const processScannedFiles = async (allFiles, scanProgress, mode, nextStage) => {
   nextStage('Processing files...');
   scanProgress.totalFiles = allFiles.length;
 
+  let ignoredSet = new Set();
+  try {
+    const rawIgnored = getSetting('ignoredScanPaths');
+    const parsedIgnored = rawIgnored ? JSON.parse(rawIgnored) : [];
+    if (Array.isArray(parsedIgnored)) {
+      ignoredSet = new Set(parsedIgnored.filter((p) => typeof p === 'string' && p.trim()));
+    }
+  } catch { /* ignore */ }
+
   const processFile = async (file) => {
     if (scanProgress.cancelled) throw new Error('Scan cancelled by user');
     scanProgress.currentFile = file.name;
     
     const fileDir = file.parentPath || file.path;
     const fullPath = path.join(fileDir, file.name);
+    if (ignoredSet.has(fullPath) || (file.path && ignoredSet.has(file.path))) {
+      scanProgress.processedFiles++;
+      return;
+    }
     const { title, year, isShow, seasonNumber, episodeNumber, episodeEnd, tmdbId: explicitTmdbId, imdbId: explicitImdbId } = parseMediaTitle(file.name, fileDir, file.showContext);
 
     if (!title && !explicitTmdbId && !explicitImdbId) {

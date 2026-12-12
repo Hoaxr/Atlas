@@ -5,8 +5,7 @@ import { customAlert } from '../../utils/alerts';
 import { invalidateSettingsCache } from '../../lib/useSettings';
 import Button from '../../components/shared/Button';
 import ToggleRow from '../../components/shared/ToggleRow';
-import ConnectionsTab from '../settings/ConnectionsTab';
-import SubtitlesTab from '../settings/SubtitlesTab';
+import ServicesPage from '../settings/ServicesPage';
 
 const INTEGRATION_SETTING_KEYS = [
   'plexUrl', 'plexToken', 'jellyfinUrl', 'jellyfinApiKey', 'embyUrl', 'embyApiKey',
@@ -83,12 +82,7 @@ export default function IntegrationsStep({ isPreview, onBack, onSkip, onContinue
   const [loading, setLoading] = useState(!isPreview);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
-  const [simklDeviceCode, setSimklDeviceCode] = useState(null);
-  const [simklUserCode, setSimklUserCode] = useState(null);
-  const [simklVerificationUrl, setSimklVerificationUrl] = useState(null);
-  const [simklPolling, setSimklPolling] = useState(false);
   const mountedRef = useRef(false);
-  const simklTimerRef = useRef(null);
 
   const loadSettings = useCallback(async () => {
     const res = await api.get('/settings');
@@ -124,7 +118,6 @@ export default function IntegrationsStep({ isPreview, onBack, onSkip, onContinue
 
     return () => {
       mountedRef.current = false;
-      if (simklTimerRef.current) clearTimeout(simklTimerRef.current);
     };
   }, [isPreview, loadSettings]);
 
@@ -136,60 +129,6 @@ export default function IntegrationsStep({ isPreview, onBack, onSkip, onContinue
     await api.post('/settings', payload);
     invalidateSettingsCache();
   }, [settings]);
-
-  const pollSimkl = useCallback((userCode, deviceCode, interval) => {
-    if (simklTimerRef.current) clearTimeout(simklTimerRef.current);
-    let attempts = 0;
-    const poll = async () => {
-      if (!mountedRef.current) return;
-      attempts += 1;
-      try {
-        const res = await api.post('/auth/simkl/device-token', { userCode, deviceCode });
-        if (!mountedRef.current) return;
-        if (res.data?.status === 'success') {
-          setSimklPolling(false);
-          setSimklDeviceCode(null);
-          await fetchSettings();
-          window.dispatchEvent(new CustomEvent('atlas:simkl-authorized'));
-          customAlert('Simkl account linked successfully!', 'success');
-          return;
-        }
-        if (res.data?.status === 'pending' && attempts < 60) {
-          simklTimerRef.current = setTimeout(poll, (interval || 5) * 1000);
-          return;
-        }
-        customAlert(res.data?.message || 'Simkl authorization failed', 'error');
-      } catch (err) {
-        if (mountedRef.current) {
-          customAlert(err.response?.data?.message || err.message || 'Simkl authorization failed', 'error');
-        }
-      }
-      if (mountedRef.current) {
-        setSimklPolling(false);
-        setSimklDeviceCode(null);
-      }
-    };
-    simklTimerRef.current = setTimeout(poll, (interval || 5) * 1000);
-  }, [fetchSettings]);
-
-  const connectSimkl = async () => {
-    try {
-      await saveSettings();
-      const res = await api.post('/auth/simkl/device-code');
-      if (res.data?.status !== 'success') {
-        customAlert(res.data?.message || 'Failed to get Simkl authorization code', 'error');
-        return;
-      }
-      const { user_code, device_code, verification_url, interval } = res.data.data;
-      setSimklDeviceCode(user_code);
-      setSimklUserCode(user_code);
-      setSimklVerificationUrl(verification_url || 'https://simkl.com/pin');
-      setSimklPolling(true);
-      pollSimkl(user_code, device_code, interval || 5);
-    } catch (err) {
-      customAlert(err.response?.data?.message || err.message || 'Failed to start Simkl authorization', 'error');
-    }
-  };
 
   const handleContinue = async () => {
     if (isPreview) {
@@ -270,26 +209,17 @@ export default function IntegrationsStep({ isPreview, onBack, onSkip, onContinue
         )}
       </div>
 
-      <ConnectionsTab
-        setupMode
-        settings={settings}
-        setSettings={setSettings}
-        previewMode={isPreview}
-        simklDeviceCode={simklDeviceCode}
-        setSimklDeviceCode={setSimklDeviceCode}
-        simklUserCode={simklUserCode}
-        simklVerificationUrl={simklVerificationUrl}
-        simklPolling={simklPolling}
-        setSimklPolling={setSimklPolling}
-        connectSimkl={connectSimkl}
-        fetchSettings={fetchSettings}
-      />
-
       <fieldset
         disabled={isPreview}
-        className={`min-w-0 border-0 p-0 m-0 ${isPreview ? 'opacity-75' : ''}`}
+        className={`min-w-0 border-0 p-0 m-0 ${isPreview ? 'opacity-75 pointer-events-none' : ''}`}
       >
-        <SubtitlesTab settings={settings} setSettings={setSettings} keyStatuses={{}} setupMode />
+        <ServicesPage
+          initialSection={['connections', 'notifications', 'subtitles', 'ai']}
+          settings={settings}
+          setSettings={setSettings}
+          keyStatuses={{}}
+          fetchSettings={fetchSettings}
+        />
       </fieldset>
 
       <div className="space-y-3">

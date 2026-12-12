@@ -298,12 +298,36 @@ textarea,
   touch-action: manipulation;
 }
 
-/* Prevent iOS Safari from auto-zooming in on input/select/textarea focus */
-@media screen and (max-width: 899px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  select,
-  textarea {
-    font-size: 16px !important;
+/* Keep Android Chrome's text autosizing from inflating the designed type scale */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* iOS Safari zooms the page in when a focused field renders below 16px.
+   Only that case needs the inflated size: the installed PWA / Capacitor app honour
+   user-scalable=no, and other platforms never auto-zoom on focus. */
+@supports (-webkit-touch-callout: none) {
+  @media screen and (max-width: 899px) and (display-mode: browser) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
+}
+
+/* Override browser :-webkit-autofill yellow/white background in dark theme */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #0b111a inset !important;
+  box-shadow: 0 0 0 1000px #0b111a inset !important;
+  -webkit-text-fill-color: #e2e8f0 !important;
+  caret-color: #e2e8f0;
+  transition: background-color 9999s ease-in-out 0s;
 }
 

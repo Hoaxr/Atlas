@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
+import { Fragment, useState, useEffect, useMemo, useCallback, forwardRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { VirtuosoGrid } from 'react-virtuoso';
@@ -344,7 +344,6 @@ export default function Music() {
       });
   }, [tracks, statusFilter, sortKey]);
 
-  const activeCount = activeTab === 'artists' ? filteredArtists.length : activeTab === 'albums' ? filteredAlbums.length : filteredTracks.length;
   const sliderPercent = Math.min(100, Math.max(0, ((posterSize - 90) / (240 - 90)) * 100));
   const cardScale = useMemo(() => getPosterCardScale(posterSize), [posterSize]);
 
@@ -357,9 +356,6 @@ export default function Music() {
             <h1 className="text-xl sm:text-3xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2 sm:gap-3 !mb-0">
               <MusicIcon className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-400 shrink-0" />
               <span className="truncate">Music</span>
-              <span className="shrink-0 text-sm sm:text-base font-semibold text-slate-400">
-                ({activeCount})
-              </span>
             </h1>
             <p className="text-xs sm:text-base text-slate-400 mt-0.5 sm:mt-1 hidden sm:block !mb-0">
               Your tracked and imported media collection.
@@ -391,7 +387,7 @@ export default function Music() {
             </div>
           </div>
           <button
-            onClick={() => navigate('/settings?tab=library')}
+            onClick={() => navigate('/settings/media/library')}
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0 shadow-sm"
           >
             Configure in Settings
@@ -466,14 +462,21 @@ export default function Music() {
           {/* Animated Sub-tabs */}
           <div className="relative flex w-full sm:w-auto items-center self-start bg-[#101e31] p-1 rounded-xl border border-[#1c2d46] shadow-inner select-none shrink-0 max-w-full overflow-hidden">
             {[
-              { key: 'albums', label: 'Albums', icon: Disc, count: albums.length },
-              { key: 'artists', label: 'Artists', icon: Mic2, count: artists.length },
-              { key: 'tracks', label: 'Tracks', icon: FileAudio, count: tracks.length },
-            ].map(({ key, label, icon: Icon, count }) => {
+              { key: 'albums', label: 'Albums', icon: Disc },
+              { key: 'artists', label: 'Artists', icon: Mic2 },
+              { key: 'tracks', label: 'Tracks', icon: FileAudio },
+            ].map(({ key, label, icon: Icon }, index, tabs) => {
               const isActive = activeTab === key;
+              const neighborActive = isActive || activeTab === tabs[index - 1]?.key;
               return (
+                <Fragment key={key}>
+                {index > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className={`w-px h-4 shrink-0 rounded-full bg-slate-600/80 transition-opacity ${neighborActive ? 'opacity-0' : 'opacity-100'}`}
+                  />
+                )}
                 <button
-                  key={key}
                   type="button"
                   onClick={() => setTab(key)}
                   className={`relative flex flex-1 sm:flex-none min-w-0 h-9 px-2 sm:px-4 rounded-lg text-sm font-semibold items-center justify-center gap-1 sm:gap-1.5 transition-colors duration-150 ${isActive ? 'text-slate-950 font-bold' : 'text-slate-200 hover:text-white'
@@ -488,10 +491,8 @@ export default function Music() {
                   )}
                   <Icon className={`relative z-10 w-4 h-4 shrink-0 ${isActive ? 'text-slate-950' : 'text-slate-300'}`} />
                   <span className="relative z-10 truncate">{label}</span>
-                  <span className={`relative z-10 text-xs shrink-0 ${isActive ? 'text-slate-900/80 font-bold' : 'text-slate-400'}`}>
-                    ({count})
-                  </span>
                 </button>
+                </Fragment>
               );
             })}
           </div>
@@ -509,6 +510,7 @@ export default function Music() {
               mobileIconOnly
               title="Sort"
               hideAll
+              defaultValue="added_desc"
               className="shrink-0"
             >
               {activeTab === 'albums' ? (

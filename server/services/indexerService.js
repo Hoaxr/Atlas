@@ -183,7 +183,151 @@ const isVideoMusicRelease = (title, categories = []) => {
 
 // ─── Prowlarr JSON Search ─────────────────────────────────────────────
 
-const searchProwlarr = async (query, type = 'search') => {
+// ─── Direct Torznab / Newznab / Jackett RSS Parser ─────────────────────────────
+
+const decodeXmlEntities = (str) =>
+  String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .trim();
+
+const extractTag = (block, tagName) => {
+  const re = new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, 'i');
+  const m = block.match(re);
+  return m ? decodeXmlEntities(m[1]) : '';
+};
+
+const parseTorznabXml = (xml, indexer = {}) => {
+  if (!xml || typeof xml !== 'string') return [];
+  const items = [];
+  const itemRe = /<item\b[^>]*>([\s\S]*?)<\/item>/gi;
+  let match;
+
+  while ((match = itemRe.exec(xml)) !== null) {
+    const block = match[1];
+    const title = extractTag(block, 'title');
+    if (!title) continue;
+
+    const guid = extractTag(block, 'guid');
+    const linkTag = extractTag(block, 'link');
+    const comments = extractTag(block, 'comments');
+    const pubDate = extractTag(block, 'pubDate');
+    const rawSize = extractTag(block, 'size');
+
+    let enclosureUrl = '';
+    let enclosureLength = 0;
+    let enclosureType = '';
+    const encMatch = block.match(/<enclosure\b([^>]*)\/?>(?:<\/enclosure>)?/i);
+    if (encMatch) {
+      const attrs = encMatch[1];
+      const urlM = attrs.match(/\burl=["']([^"']+)["']/i);
+      const lenM = attrs.match(/\blength=["']([^"']+)["']/i);
+      const typeM = attrs.match(/\btype=["']([^"']+)["']/i);
+      if (urlM) enclosureUrl = decodeXmlEntities(urlM[1]);
+      if (lenM) enclosureLength = parseInt(lenM[1], 10) || 0;
+      if (typeM) enclosureType = typeM[1].toLowerCase();
+    }
+
+    const attrsMap = {};
+    const categories = [];
+    const attrRe = /<(?:torznab|newznab):attr\b([^>]*)\/?>(?:<\/(?:torznab|newznab):attr>)?/gi;
+    let attrM;
+    while ((attrM = attrRe.exec(block)) !== null) {
+      const a = attrM[1];
+      const nameM = a.match(/\bname=["']([^"']+)["']/i);
+      const valM = a.match(/\bvalue=["']([^"']+)["']/i);
+      if (nameM && valM) {
+        const key = nameM[1].toLowerCase();
+        const val = decodeXmlEntities(valM[1]);
+        if (key === 'category') {
+          const catId = parseInt(val, 10);
+          if (!Number.isNaN(catId)) categories.push({ id: catId });
+        } else {
+          attrsMap[key] = val;
+        }
+      }
+    }
+
+    const size = parseInt(attrsMap.size || rawSize, 10) || enclosureLength || 0;
+    const seeders = parseInt(attrsMap.seeders, 10) || 0;
+    const peers = parseInt(attrsMap.peers, 10) || 0;
+    const leechers = parseInt(attrsMap.leechers, 10) || Math.max(0, peers - seeders);
+    const link = attrsMap.magneturl || enclosureUrl || linkTag || comments || null;
+
+    const typeLower = (indexer.type || '').toLowerCase();
+    let protocol = typeLower === 'newznab' ? 'usenet' : 'torrent';
+    if (enclosureType.includes('nzb') || (link && link.toLowerCase().includes('.nzb'))) {
+      protocol = 'usenet';
+    } else if (link && link.startsWith('magnet:')) {
+      protocol = 'torrent';
+    }
+
+    const flags = [];
+    if (attrsMap.downloadvolumefactor === '0') flags.push('freeleech');
+
+    items.push({
+      guid: guid || comments || link || `${title}-${size}`,
+      title,
+      size,
+      seeders,
+      leechers,
+      publishDate: pubDate || null,
+      age: null,
+      ageHours: null,
+      protocol,
+      indexerFlags: flags,
+      infoUrl: comments || (linkTag && !linkTag.startsWith('magnet:') ? linkTag : null),
+      link,
+      indexer: indexer.name || 'Direct Indexer',
+      categories,
+    });
+  }
+
+  return items;
+};
+
+const searchDirectIndexer = async (indexer, query, type = 'search') => {
+  const startMs = Date.now();
+  const baseUrl = String(indexer.url || '').trim().replace(/\/+$/, '');
+  const sep = baseUrl.includes('?') ? '&' : '?';
+  const params = new URLSearchParams({ t: 'search', q: query });
+  if (indexer.api_key) params.set('apikey', indexer.api_key);
+  const url = `${baseUrl}${sep}${params.toString()}`;
+
+  try {
+    const res = await axios.get(url, {
+      timeout: 30000,
+      headers: { 'User-Agent': 'Atlas/1.0' },
+      responseType: 'text',
+    });
+    const elapsed = Date.now() - startMs;
+    const parsed = parseTorznabXml(res.data, indexer);
+
+    setImmediate(() => {
+      try {
+        db.prepare(
+          'INSERT INTO indexer_stats (indexer_name, media_type, response_time_ms, success, results_count) VALUES (?, ?, ?, ?, ?)'
+        ).run(indexer.name || indexer.type || 'Direct Indexer', type, elapsed, 1, parsed.length);
+      } catch { /* ignore stats error */ }
+    });
+
+    return parsed;
+  } catch (err) {
+    const elapsed = Date.now() - startMs;
+    try {
+      db.prepare(
+        'INSERT INTO indexer_stats (indexer_name, media_type, response_time_ms, success, results_count, error_message) VALUES (?, ?, ?, ?, ?, ?)'
+      ).run(indexer.name || indexer.type || 'Direct Indexer', type, elapsed, 0, 0, err.message);
+    } catch { /* ignore stats error */ }
+    throw err;
+  }
+};
+
+const fetchProwlarrResults = async (query, type = 'search') => {
   if (isCircuitOpen()) {
     const err = new Error('Prowlarr is temporarily unavailable (circuit breaker open). Please try again shortly.');
     err.statusCode = 503;
@@ -192,13 +336,7 @@ const searchProwlarr = async (query, type = 'search') => {
 
   const prowlarrUrl = getSetting('prowlarrUrl');
   const prowlarrApiKey = getSetting('prowlarrApiKey');
-
-  if (!prowlarrUrl || !prowlarrApiKey) {
-    console.warn('[IndexerService] Prowlarr URL or API Key is missing.');
-    const err = new Error('No indexers are configured. Please configure Prowlarr in Settings.');
-    err.statusCode = 400;
-    throw err;
-  }
+  if (!prowlarrUrl || !prowlarrApiKey) return [];
 
   const startMs = Date.now();
   try {
@@ -312,6 +450,51 @@ const searchProwlarr = async (query, type = 'search') => {
     customErr.statusCode = statusCode;
     throw customErr;
   }
+};
+
+const searchProwlarr = async (query, type = 'search') => {
+  const prowlarrUrl = getSetting('prowlarrUrl');
+  const prowlarrApiKey = getSetting('prowlarrApiKey');
+  const hasProwlarr = Boolean(prowlarrUrl && prowlarrApiKey);
+
+  let directIndexers;
+  try {
+    directIndexers = db.prepare('SELECT id, name, url, api_key, type FROM indexers').all();
+  } catch {
+    directIndexers = [];
+  }
+
+  if (!hasProwlarr && directIndexers.length === 0) {
+    const err = new Error('No indexers are configured. Please configure Prowlarr or add a Torznab/Newznab/Jackett indexer in Settings.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const tasks = [];
+  if (hasProwlarr) tasks.push(fetchProwlarrResults(query, type));
+  for (const idx of directIndexers) {
+    tasks.push(searchDirectIndexer(idx, query, type));
+  }
+
+  const settled = await Promise.allSettled(tasks);
+  const results = [];
+  let anySuccess = false;
+  let firstError = null;
+
+  for (const outcome of settled) {
+    if (outcome.status === 'fulfilled') {
+      anySuccess = true;
+      results.push(...outcome.value);
+    } else if (!firstError) {
+      firstError = outcome.reason;
+    }
+  }
+
+  if (!anySuccess && firstError) {
+    throw firstError;
+  }
+
+  return results;
 };
 
 // ─── Filter & Sort ────────────────────────────────────────────────────────────
@@ -776,5 +959,6 @@ module.exports = {
   parseQuality,
   getCircuitStatus,
   filterAndSortResults,
+  parseTorznabXml,
 };
 

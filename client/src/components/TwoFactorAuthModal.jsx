@@ -219,11 +219,11 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
                   />
                 </div>
 
-                <div className="flex items-center justify-end gap-2.5 pt-2">
-                  <Button type="button" variant="ghost" onClick={onClose}>
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2 border-t border-[#1c2d46]">
+                  <Button type="button" variant="secondary" size="sm" onClick={onClose} className="w-full sm:w-auto">
                     Close
                   </Button>
-                  <Button type="submit" variant="danger" disabled={loading}>
+                  <Button type="submit" variant="danger" size="sm" disabled={loading} className="w-full sm:w-auto">
                     {loading ? 'Disabling...' : 'Disable Two-Factor Auth'}
                   </Button>
                 </div>
@@ -232,24 +232,42 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
           </div>
         ) : step === 'idle' ? (
           /* ── 2FA Disabled Initial View ── */
-          <div className="space-y-5 animate-fade-in text-center py-4">
-            <div className="w-14 h-14 rounded-2xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/10">
-              <ShieldAlert className="w-7 h-7" />
+          <div className="space-y-4 animate-fade-in">
+            <div className="flex items-start gap-3.5 p-4 rounded-xl bg-[#0b111a] border border-[#1c2d46]">
+              <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shrink-0">
+                <ShieldAlert className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-100">Protect Your Administrator Account</h3>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Add time-based one-time passwords (TOTP) compatible with Google Authenticator, Authy, 1Password, or Bitwarden.
+                </p>
+              </div>
             </div>
 
-            <div className="space-y-1.5 max-w-sm mx-auto">
-              <h3 className="text-base font-bold text-slate-100">Protect Your Administrator Account</h3>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Add an extra layer of defense using time-based one-time passwords (TOTP) compatible with Google Authenticator, Authy, 1Password, or Bitwarden.
-              </p>
+            <div className="rounded-xl bg-[#0b111a]/60 border border-[#1c2d46] p-3.5 space-y-2 text-xs text-slate-400">
+              <p className="font-semibold text-slate-300">Setup steps:</p>
+              <ol className="list-decimal list-inside space-y-1">
+                <li>Scan the generated QR code with your authenticator app</li>
+                <li>Enter the 6-digit verification code to confirm</li>
+                <li>Save your single-use emergency backup codes</li>
+              </ol>
             </div>
 
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <Button type="button" variant="ghost" onClick={onClose}>
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-[#1c2d46]">
+              <Button type="button" variant="secondary" size="sm" onClick={onClose} className="w-full sm:w-auto">
                 Cancel
               </Button>
-              <Button type="button" variant="primary" onClick={handleStartSetup} disabled={loading}>
-                {loading ? 'Generating...' : 'Configure Two-Factor Auth'} <ArrowRight className="w-4 h-4 ml-1.5" />
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                iconRight={ArrowRight}
+                loading={loading}
+                onClick={handleStartSetup}
+                className="w-full sm:w-auto"
+              >
+                {loading ? 'Generating...' : 'Start Setup'}
               </Button>
             </div>
           </div>
@@ -266,24 +284,24 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
 
             {/* QR Code */}
             {setupData?.qr_code && (
-              <div className="flex flex-col items-center justify-center p-4 bg-white rounded-2xl w-fit mx-auto shadow-xl">
+              <div className="flex flex-col items-center justify-center p-3 bg-white rounded-2xl w-fit max-w-full mx-auto shadow-xl">
                 <img
                   src={setupData.qr_code}
                   alt="2FA TOTP QR Code"
-                  className="w-44 h-44 object-contain rounded-lg"
+                  className="w-36 h-36 sm:w-40 sm:h-40 max-w-full object-contain rounded-lg"
                 />
               </div>
             )}
 
             {/* Manual Secret Key */}
             <div className="space-y-1.5">
-              <label className="text-[11px] font-medium text-slate-400">Unable to scan? Enter manual secret:</label>
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs font-mono text-cyan-300">
+              <label className="block text-xs font-medium text-slate-400">Unable to scan? Enter manual secret:</label>
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#0b111a] border border-[#1c2d46] text-xs font-mono text-cyan-300">
                 <span className="flex-1 break-all select-all">{setupData?.secret}</span>
                 <button
                   type="button"
                   onClick={handleCopySecret}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-slate-800 transition-colors shrink-0"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-cyan-400 hover:bg-[#111927] transition-colors shrink-0"
                   title="Copy secret to clipboard"
                 >
                   {copiedSecret ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
@@ -292,10 +310,10 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
             </div>
 
             {/* Step 2 Form */}
-            <form onSubmit={handleVerifyAndEnable} className="space-y-3.5 pt-2 border-t border-slate-800">
-              <div className="space-y-1">
-                <p className="text-xs font-semibold text-cyan-400 uppercase tracking-wider">Step 2 of 2</p>
-                <label className="text-xs font-medium text-slate-200">Enter the 6-digit verification code</label>
+            <form onSubmit={handleVerifyAndEnable} className="space-y-4 pt-3 border-t border-[#1c2d46]">
+              <div>
+                <p className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider mb-1">Step 2 of 2</p>
+                <label className="block text-xs font-medium text-slate-300 mb-2">Enter the 6-digit verification code</label>
                 <div className="relative">
                   <KeyRound className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
                   <input
@@ -305,19 +323,19 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
                     maxLength={6}
                     value={verifyCode}
                     onChange={e => setVerifyCode(e.target.value.replace(/\D/g, ''))}
-                    placeholder="123456"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm font-mono tracking-widest text-slate-100 placeholder:tracking-normal placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50"
+                    placeholder="000000"
+                    className="w-full h-12 bg-[#0b111a] border border-[#1c2d46] rounded-xl px-10 text-center text-lg sm:text-xl font-bold font-mono tracking-[0.3em] text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20 transition-colors"
                     autoFocus
                     required
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setStep('idle')}>
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-[#1c2d46]">
+                <Button type="button" variant="secondary" size="sm" onClick={() => setStep('idle')} className="w-full sm:w-auto">
                   Back
                 </Button>
-                <Button type="submit" variant="primary" disabled={loading || verifyCode.length !== 6}>
+                <Button type="submit" variant="primary" size="sm" loading={loading} disabled={verifyCode.length !== 6} className="w-full sm:w-auto">
                   {loading ? 'Verifying...' : 'Verify & Enable 2FA'}
                 </Button>
               </div>
@@ -347,9 +365,9 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
 
             {/* Backup Codes Grid */}
             <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800">
-              <div className="grid grid-cols-2 gap-2 text-center font-mono text-xs text-cyan-300 select-all">
+              <div className="grid grid-cols-2 gap-2 text-center font-mono text-[11px] sm:text-xs text-cyan-300 select-all">
                 {backupCodes.map((code, idx) => (
-                  <div key={idx} className="p-2 rounded-lg bg-slate-900 border border-slate-800/80 tracking-wider">
+                  <div key={idx} className="p-2 rounded-lg bg-slate-900 border border-slate-800/80 tracking-wider break-all">
                     {code}
                   </div>
                 ))}
@@ -357,18 +375,18 @@ export default function TwoFactorAuthModal({ isOpen, onClose, onStatusChange }) 
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={handleCopyBackupCodes}>
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-1">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={handleCopyBackupCodes} className="w-full sm:w-auto">
                   {copiedBackup ? <Check className="w-3.5 h-3.5 mr-1 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
                   {copiedBackup ? 'Copied' : 'Copy Codes'}
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={handleDownloadBackupCodes}>
+                <Button type="button" variant="outline" size="sm" onClick={handleDownloadBackupCodes} className="w-full sm:w-auto">
                   <Download className="w-3.5 h-3.5 mr-1" /> Download .txt
                 </Button>
               </div>
 
-              <Button type="button" variant="primary" onClick={onClose}>
+              <Button type="button" variant="primary" onClick={onClose} className="w-full sm:w-auto">
                 Done & Saved
               </Button>
             </div>

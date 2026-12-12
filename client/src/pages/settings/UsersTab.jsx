@@ -11,33 +11,9 @@ import PasswordInput from '../../components/shared/PasswordInput';
 import Button from '../../components/shared/Button';
 import ModalShell from '../../components/shared/ModalShell';
 import ToggleRow from '../../components/shared/ToggleRow';
-import { SettingsSection, SettingsHeader, SettingsLabel } from '../../components/settings/layout';
+import { SettingsSection, SettingsLabel, INPUT_CLASS } from '../../components/settings/layout';
 
-// Visual tokens shared with the other settings tabs — keep in sync
-const INPUT_CLASS = 'w-full bg-[#0c1624] border border-[#1c2d46] rounded-xl px-4 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 transition-colors placeholder:text-slate-600';
-const CARD_CLASS = 'rounded-xl bg-[#101e31] border border-[#1c2d46] hover:border-[#274063] transition-colors';
 const BADGE_CLASS = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider border whitespace-nowrap shrink-0';
-
-const STAT_ACCENTS = {
-  cyan: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-  rose: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
-  indigo: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20',
-  amber: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
-};
-
-function StatCard({ icon: Icon, accent = 'cyan', value, label }) {
-  return (
-    <div className={`flex items-center gap-3 p-3.5 ${CARD_CLASS}`}>
-      <div className={`p-2 rounded-lg border shrink-0 ${STAT_ACCENTS[accent] || STAT_ACCENTS.cyan}`}>
-        <Icon className="w-4 h-4" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-xl sm:text-2xl font-bold font-display text-slate-100 leading-none">{value}</p>
-        <p className="text-xs text-slate-400 mt-1 truncate">{label}</p>
-      </div>
-    </div>
-  );
-}
 
 const roleOptions = [
   { label: 'User (Requests)', value: 'user' },
@@ -60,18 +36,8 @@ function getInitials(name) {
   return name.slice(0, 2).toUpperCase();
 }
 
-function getAvatarColor(name) {
-  if (!name) return 'bg-slate-700';
-  const colors = [
-    'bg-cyan-600', 'bg-blue-600', 'bg-indigo-600', 'bg-violet-600',
-    'bg-purple-600', 'bg-fuchsia-600', 'bg-pink-600', 'bg-rose-600',
-    'bg-emerald-600', 'bg-teal-600', 'bg-amber-600', 'bg-orange-600',
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return colors[Math.abs(hash) % colors.length];
+function getAvatarColor() {
+  return 'bg-[#0b111a] border border-[#1c2d46] text-slate-200';
 }
 
 function formatDate(dateStr) {
@@ -151,13 +117,6 @@ export default function UsersTab() {
       );
     });
   }, [users, search, roleFilter]);
-
-  const stats = useMemo(() => ({
-    total: users.length,
-    admins: users.filter(u => u.role === 'admin').length,
-    users: users.filter(u => u.role === 'user').length,
-    imported: users.filter(u => u.origin && u.origin !== 'atlas').length,
-  }), [users]);
 
   const handleAddUser = async (e) => {
     e.preventDefault();
@@ -370,52 +329,36 @@ export default function UsersTab() {
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-bold font-display text-slate-100 flex items-center gap-2.5 mb-1.5">
-            <Users className="w-5 h-5 text-cyan-400 shrink-0" /> Users & Access
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Manage Atlas accounts, request quotas, and connected media server access.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <Button
-            variant="secondary"
-            icon={Download}
-            loading={importing}
-            onClick={handleImportUsers}
-          >
-            {importing ? 'Importing...' : 'Import Users'}
-          </Button>
-          <Button
-            variant="primary"
-            icon={UserPlus}
-            onClick={() => setCreateModalOpen(true)}
-          >
-            Create User
-          </Button>
-        </div>
-      </div>
-
-      {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard icon={Users} accent="cyan" value={stats.total} label="Total Users" />
-        <StatCard icon={Shield} accent="rose" value={stats.admins} label="Admins" />
-        <StatCard icon={User} accent="indigo" value={stats.users} label="Regular Users" />
-        <StatCard icon={Download} accent="amber" value={stats.imported} label="Imported" />
-      </div>
-
-      {/* User List Panel */}
-      <SettingsSection>
-        <SettingsHeader
-          title="All Users"
-          icon={Users}
-          description={`Showing ${filteredUsers.length} of ${users.length} user${users.length !== 1 ? 's' : ''}`}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full sm:w-auto">
-            <div className="inline-flex items-center bg-[#0c1624] p-1 rounded-xl border border-[#1c2d46] shrink-0">
+      {/* Users List */}
+      <SettingsSection
+        title="Accounts"
+        icon={Users}
+        description={`${filteredUsers.length} of ${users.length} user${users.length !== 1 ? 's' : ''}`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Download}
+              loading={importing}
+              onClick={handleImportUsers}
+            >
+              {importing ? 'Importing...' : 'Import Users'}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={UserPlus}
+              onClick={() => setCreateModalOpen(true)}
+            >
+              Create User
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="inline-flex items-center bg-[#0b111a] p-1 rounded-xl border border-[#1c2d46] w-fit shrink-0">
               {[
                 { key: 'all', label: 'All' },
                 { key: 'admin', label: 'Admins' },
@@ -425,10 +368,10 @@ export default function UsersTab() {
                   key={tab.key}
                   type="button"
                   onClick={() => setRoleFilter(tab.key)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors ${
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     roleFilter === tab.key
-                      ? 'bg-cyan-500/15 text-cyan-300'
-                      : 'text-slate-400 hover:text-slate-200'
+                      ? 'bg-[#111927] text-cyan-300 border border-[#1c2d46]'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
                   }`}
                 >
                   {tab.label}
@@ -436,7 +379,7 @@ export default function UsersTab() {
               ))}
             </div>
 
-            <div className="relative w-full sm:w-56">
+            <div className="relative w-full sm:w-60">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
               <input
                 type="text"
@@ -447,22 +390,21 @@ export default function UsersTab() {
               />
             </div>
           </div>
-        </SettingsHeader>
 
-        {/* Users list */}
-        <div className="rounded-xl border border-[#1c2d46] bg-[#0c1626]/90 overflow-hidden">
-          <UserListHeader />
-          {filteredUsers.length === 0 ? (
-            <div className="py-10 px-4 text-center text-xs sm:text-sm text-slate-400">
-              {search || roleFilter !== 'all' ? 'No users match your current filter.' : 'No users yet. Create one or import from your media servers.'}
-            </div>
-          ) : (
-            <div className="divide-y divide-[#1c2d46]/70">
-              {filteredUsers.map(user => (
-                <UserRow key={user.id} user={user} />
-              ))}
-            </div>
-          )}
+          <div className="-mx-4 sm:-mx-5 -mb-3.5 border-t border-[#1c2d46]">
+            <UserListHeader />
+            {filteredUsers.length === 0 ? (
+              <div className="py-10 px-4 text-center text-xs sm:text-sm text-slate-400">
+                {search || roleFilter !== 'all' ? 'No users match your current filter.' : 'No users yet. Create one or import from your media servers.'}
+              </div>
+            ) : (
+              <div className="divide-y divide-[#1c2d46]/70">
+                {filteredUsers.map(user => (
+                  <UserRow key={user.id} user={user} />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </SettingsSection>
 
@@ -490,6 +432,7 @@ export default function UsersTab() {
             <div>
               <SettingsLabel title="Password" required />
               <PasswordInput
+                disableAutofill
                 required
                 value={newUser.password}
                 onChange={(e) => setNewUser({...newUser, password: e.target.value})}
@@ -523,14 +466,14 @@ export default function UsersTab() {
                   min="0"
                   value={newUser.request_limit}
                   onChange={(e) => setNewUser({...newUser, request_limit: e.target.value})}
-                  className={INPUT_CLASS}
+                  className={`${INPUT_CLASS} [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
                   placeholder="Unlimited (per 7 days)"
                 />
               </div>
             )}
           </div>
 
-          <div className="rounded-xl bg-[#0c1624] border border-[#1c2d46] divide-y divide-[#1c2d46]/70 overflow-hidden">
+          <div className="rounded-xl bg-[#0b111a] border border-[#1c2d46] px-4 divide-y divide-[#1c2d46]/70 overflow-hidden">
             {newUser.role !== 'admin' && (
               <>
                 <ToggleRow
@@ -538,14 +481,14 @@ export default function UsersTab() {
                   onChange={() => setNewUser({...newUser, can_request: !newUser.can_request})}
                   title="Allow Requests"
                   description="Submit new movie and show requests."
-                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+                  className="!py-3"
                 />
                 <ToggleRow
                   checked={newUser.can_download}
                   onChange={() => setNewUser({...newUser, can_download: !newUser.can_download})}
                   title="Allow Downloads"
                   description="Dispatch approved requests to download clients."
-                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+                  className="!py-3"
                 />
               </>
             )}
@@ -554,7 +497,7 @@ export default function UsersTab() {
               onChange={() => setNewUser({...newUser, autoCreateMedia: !newUser.autoCreateMedia})}
               title="Auto-create in Media Servers"
               description="Provision or invite in Jellyfin, Emby, or Plex."
-              className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+              className="!py-3"
             />
           </div>
 
@@ -616,6 +559,7 @@ export default function UsersTab() {
               <div>
                 <SettingsLabel title="Password" />
                 <PasswordInput
+                  disableAutofill
                   value={editingUser.password}
                   onChange={(e) => setEditingUser({...editingUser, password: e.target.value})}
                   className={INPUT_CLASS}
@@ -648,7 +592,7 @@ export default function UsersTab() {
                     min="0"
                     value={editingUser.request_limit ?? ''}
                     onChange={(e) => setEditingUser({...editingUser, request_limit: e.target.value})}
-                    className={INPUT_CLASS}
+                    className={`${INPUT_CLASS} [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
                     placeholder="Unlimited (per 7 days)"
                   />
                 </div>
@@ -656,20 +600,20 @@ export default function UsersTab() {
             </div>
 
             {editingUser.role !== 'admin' && (
-              <div className="rounded-xl bg-[#0c1624] border border-[#1c2d46] divide-y divide-[#1c2d46]/70 overflow-hidden">
+              <div className="rounded-xl bg-[#0b111a] border border-[#1c2d46] px-4 divide-y divide-[#1c2d46]/70 overflow-hidden">
                 <ToggleRow
                   checked={editingUser.can_request !== false}
                   onChange={() => setEditingUser({...editingUser, can_request: editingUser.can_request === false})}
                   title="Allow Requests"
                   description="Submit new movie and show requests."
-                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+                  className="!py-3"
                 />
                 <ToggleRow
                   checked={editingUser.can_download !== false}
                   onChange={() => setEditingUser({...editingUser, can_download: editingUser.can_download === false})}
                   title="Allow Downloads"
                   description="Dispatch approved requests to download clients."
-                  className="!rounded-none !border-0 !bg-transparent hover:!bg-[#101e31]/60"
+                  className="!py-3"
                 />
               </div>
             )}

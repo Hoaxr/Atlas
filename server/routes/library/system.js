@@ -642,6 +642,45 @@ router.get('/scan/progress', (req, res) => {
   res.json({ ...progress, lastScanTime });
 });
 
+const readIgnoredScanPaths = () => {
+  try {
+    const raw = require('../../utils/settings').getSetting('ignoredScanPaths');
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((p) => typeof p === 'string' && p.trim()) : [];
+  } catch {
+    return [];
+  }
+};
+
+router.get('/scan/ignore', requireAdmin, (req, res) => {
+  res.json({ status: 'success', data: readIgnoredScanPaths() });
+});
+
+router.post('/scan/ignore', requireAdmin, (req, res) => {
+  const rawPath = typeof req.body?.path === 'string' ? req.body.path.trim() : '';
+  if (!rawPath) {
+    return res.status(400).json({ status: 'error', message: 'File path is required' });
+  }
+  const list = readIgnoredScanPaths();
+  if (!list.includes(rawPath)) {
+    list.push(rawPath);
+    require('../../utils/settings').setSetting('ignoredScanPaths', JSON.stringify(list));
+  }
+  res.json({ status: 'success', data: list });
+});
+
+router.delete('/scan/ignore', requireAdmin, (req, res) => {
+  const rawPath = typeof req.body?.path === 'string'
+    ? req.body.path.trim()
+    : (typeof req.query?.path === 'string' ? req.query.path.trim() : '');
+  if (!rawPath) {
+    return res.status(400).json({ status: 'error', message: 'File path is required' });
+  }
+  const next = readIgnoredScanPaths().filter((p) => p !== rawPath);
+  require('../../utils/settings').setSetting('ignoredScanPaths', JSON.stringify(next));
+  res.json({ status: 'success', data: next });
+});
+
 
 router.post('/scan/retry-paths', async (req, res, next) => {
   try {

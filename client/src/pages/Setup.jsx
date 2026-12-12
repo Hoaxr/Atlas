@@ -15,7 +15,7 @@ import AtlasLogo from '../components/common/AtlasLogo';
 import { invalidateSettingsCache } from '../lib/useSettings';
 import { LIBRARY_MENU_ITEMS } from '../utils/menuItems';
 import TIMEZONE_OPTIONS from '../utils/timezoneOptions';
-import LanguageInput from './settings/LanguageInput';
+import LanguagePills, { SEARCH_LANGUAGE_OPTIONS } from '../components/settings/LanguagePills';
 import IntegrationsStep from './setup/IntegrationsStep';
 
 const WIZARD_STEPS = [
@@ -1074,9 +1074,11 @@ export default function Setup() {
 
                   <div>
                     <label className="block text-xs font-semibold text-slate-300 mb-1.5">Preferred Subtitle Language</label>
-                    <LanguageInput
+                    <LanguagePills
+                      options={SEARCH_LANGUAGE_OPTIONS}
                       selected={subtitleLangs}
                       onChange={(languages) => setSubtitleLangs(languages.length ? languages : ['en'])}
+                      className="mt-0"
                     />
                     <p className="text-[11px] text-slate-500 mt-1.5">
                       This selects the language Atlas searches for subtitles in, not the app interface language.

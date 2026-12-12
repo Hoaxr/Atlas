@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import api from '../../lib/api';
-import { Search, RefreshCw, CheckCircle2, Trash2 } from 'lucide-react';
+import { Search, CheckCircle2, Trash2 } from 'lucide-react';
+import Button from '../../components/shared/Button';
+import { SettingsSection, SettingsHeader } from '../../components/settings/layout';
 import { customAlert, customConfirm } from '../../utils/alerts';
 
 export default function DuplicateSection() {
@@ -37,25 +39,22 @@ export default function DuplicateSection() {
     : 0;
 
   return (
-    <div className="glass-panel rounded-2xl p-6 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-bold text-slate-200">Duplicate Detection</h3>
-          <p className="text-sm text-slate-400">Find and remove duplicate movies and shows in your library.</p>
-        </div>
-        <button
+    <SettingsSection>
+      <SettingsHeader
+        title="Duplicate Detection"
+        icon={Search}
+        description="Find and remove duplicate movies and shows in your library."
+      >
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={Search}
+          loading={checking}
           onClick={checkDuplicates}
-          disabled={checking}
-          className="px-4 py-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 font-bold text-sm transition-colors disabled:opacity-50 flex items-center gap-2 self-start"
         >
-          {checking ? (
-            <RefreshCw className="w-4 h-4 animate-spin" />
-          ) : (
-            <Search className="w-4 h-4" />
-          )}
           {checking ? 'Checking...' : 'Check for Duplicates'}
-        </button>
-      </div>
+        </Button>
+      </SettingsHeader>
 
       {duplicates && (
         totalDupes === 0 ? (
@@ -112,6 +111,6 @@ export default function DuplicateSection() {
           </div>
         )
       )}
-    </div>
+    </SettingsSection>
   );
 }
