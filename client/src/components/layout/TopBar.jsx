@@ -6,7 +6,7 @@ import {
   Search, Menu, SlidersHorizontal, Activity, Keyboard, Bell, AlertTriangle, 
   Heart, DownloadCloud, Eye, CheckCircle2, Inbox, CircleUser, ArrowUpCircle,
   X, Loader2, Film, Tv, Music, BookOpen, Plus, ChevronRight, User as UserIcon, Command,
-  ChevronDown, ArrowRightLeft
+  ChevronDown, ArrowRightLeft, Smartphone
 } from 'lucide-react';
 import api from '../../lib/api';
 import { posterUrl, tmdbImgUrl } from '../../lib/posterUrl';
@@ -36,7 +36,7 @@ import { MOD_KEY } from '../../lib/platform';
  * @param {{ issues?: number, requests?: number, downloads?: number, watchers?: number }} [props.activity]
  *   Live counters surfaced by the notifications bell (owned by Layout).
  */
-export default function TopBar({ user, activity, updateUrl, alerts = [], onClearAlerts, onDismissAlert, onOpenSearch, onOpenShortcuts, onLogout, sidebarCollapsed, onToggleSidebar }) {
+export default function TopBar({ user, activity, updateUrl, mobileAppUpdate, alerts = [], onClearAlerts, onDismissAlert, onOpenSearch, onOpenShortcuts, onLogout, sidebarCollapsed, onToggleSidebar }) {
   const navigate = useNavigate();
   const [activityOpen, setActivityOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(true);
@@ -122,7 +122,7 @@ export default function TopBar({ user, activity, updateUrl, alerts = [], onClear
     { key: 'watchers', count: activity?.watchers || 0, label: 'active stream', route: '/watcher', icon: Eye, tone: 'text-cyan-500 dark:text-cyan-400' },
   ].filter((entry) => entry.count > 0);
 
-  const notificationCount = notifications.reduce((total, entry) => total + entry.count, 0) + alerts.length + (updateUrl ? 1 : 0);
+  const notificationCount = notifications.reduce((total, entry) => total + entry.count, 0) + alerts.length + (updateUrl ? 1 : 0) + (mobileAppUpdate ? 1 : 0);
   const prevCountRef = useRef(notificationCount);
 
   useEffect(() => {
@@ -707,7 +707,7 @@ export default function TopBar({ user, activity, updateUrl, alerts = [], onClear
                 )}
               </div>
 
-              {notifications.length === 0 && alerts.length === 0 && !updateUrl ? (
+              {notifications.length === 0 && alerts.length === 0 && !updateUrl && !mobileAppUpdate ? (
                 <div className="flex flex-col items-center gap-2 px-6 py-9 text-center">
                   <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 flex items-center justify-center"><CheckCircle2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" /></div>
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-200">You&apos;re all caught up</p>
@@ -715,6 +715,28 @@ export default function TopBar({ user, activity, updateUrl, alerts = [], onClear
                 </div>
               ) : (
                 <div className="p-2.5 space-y-1 max-h-[min(60vh,420px)] overflow-y-auto">
+                  {mobileAppUpdate && (
+                    <a
+                      href={mobileAppUpdate.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="menuitem"
+                      onClick={() => setActivityOpen(false)}
+                      className="group flex items-center gap-3 px-3 py-3 rounded-xl border border-transparent hover:border-cyan-500/20 hover:bg-cyan-500/5 transition-colors"
+                      aria-label={`${mobileAppUpdate.platform === 'ios' ? 'iOS' : 'Android'} app update available`}
+                      title="A newer mobile app build is available"
+                    >
+                      <Smartphone className="w-4 h-4 shrink-0 text-cyan-500 dark:text-cyan-400" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold text-slate-700 dark:text-slate-200">
+                          {mobileAppUpdate.platform === 'ios' ? 'iOS app update available' : 'Android app update available'}
+                        </span>
+                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          Download latest {mobileAppUpdate.platform === 'ios' ? 'IPA' : 'APK'} on GitHub ({mobileAppUpdate.aheadBy} newer {mobileAppUpdate.aheadBy === 1 ? 'commit' : 'commits'})
+                        </span>
+                      </span>
+                    </a>
+                  )}
                   {updateUrl && (
                     <a
                       href={updateUrl}

@@ -16,6 +16,8 @@ import SubtitleJobBanner from '../subtitles/SubtitleJobBanner';
 import MusicPlayerBar from '../music/MusicPlayerBar';
 import { useAudioPlayer } from '../../context/AudioPlayerContext';
 import { useSettings } from '../../lib/useSettings';
+import { Capacitor } from '@capacitor/core';
+import { BUILD_VERSION } from '../../lib/version';
 
 const navSections = [
   {
@@ -251,6 +253,7 @@ export default function Layout() {
   const [anyTaskRunning, setAnyTaskRunning] = useState(false);
   const [updateUrl, setUpdateUrl] = useState(null);
   const [isLatest, setIsLatest] = useState(false);
+  const [mobileAppUpdate, setMobileAppUpdate] = useState(null);
   const { currentTrack } = useAudioPlayer();
 
   useEffect(() => {
@@ -260,19 +263,45 @@ export default function Layout() {
       try {
         const versionResponse = await api.get('/settings/version');
         const currentCommit = versionResponse.data?.data?.fullCommit;
-        if (!currentCommit) return;
+        let serverComparison = null;
 
-        const comparisonResponse = await fetch(
-          `https://api.github.com/repos/Hoaxr/Atlas/compare/${currentCommit}...main`,
-          { headers: { Accept: 'application/vnd.github+json' } }
-        );
-        if (!comparisonResponse.ok) return;
+        if (currentCommit) {
+          const comparisonResponse = await fetch(
+            `https://api.github.com/repos/Hoaxr/Atlas/compare/${currentCommit}...main`,
+            { headers: { Accept: 'application/vnd.github+json' } }
+          );
+          if (comparisonResponse.ok) {
+            serverComparison = await comparisonResponse.json();
+            if (isMounted) {
+              setIsLatest(serverComparison.ahead_by === 0);
+              if (serverComparison.ahead_by > 0) {
+                setUpdateUrl(`https://github.com/Hoaxr/Atlas/compare/${currentCommit}...main`);
+              }
+            }
+          }
+        }
 
-        const comparison = await comparisonResponse.json();
-        if (isMounted) {
-          setIsLatest(comparison.ahead_by === 0);
-          if (comparison.ahead_by > 0) {
-            setUpdateUrl(`https://github.com/Hoaxr/Atlas/compare/${currentCommit}...main`);
+        if (Capacitor.isNativePlatform()) {
+          const platform = Capacitor.getPlatform();
+          const appCommit = BUILD_VERSION?.fullCommit;
+          if ((platform === 'ios' || platform === 'android') && appCommit) {
+            let appComparison = appCommit === currentCommit ? serverComparison : null;
+            if (!appComparison) {
+              const appCompRes = await fetch(
+                `https://api.github.com/repos/Hoaxr/Atlas/compare/${appCommit}...main`,
+                { headers: { Accept: 'application/vnd.github+json' } }
+              );
+              if (appCompRes.ok) {
+                appComparison = await appCompRes.json();
+              }
+            }
+            if (isMounted && appComparison?.ahead_by > 0) {
+              setMobileAppUpdate({
+                platform,
+                aheadBy: appComparison.ahead_by,
+                url: `https://github.com/Hoaxr/Atlas/actions/workflows/${platform === 'ios' ? 'ios-ipa.yml' : 'android-apk.yml'}`,
+              });
+            }
           }
         }
       } catch {
@@ -1066,6 +1095,7 @@ export default function Layout() {
         <TopBar
           user={user}
           updateUrl={updateUrl}
+          mobileAppUpdate={mobileAppUpdate}
           activity={{
             issues: systemIssues.length,
             requests: pendingRequests,
