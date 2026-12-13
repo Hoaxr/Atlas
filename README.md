@@ -22,6 +22,12 @@
     <a href="https://hub.docker.com/r/bdekkernl/atlas">Docker Hub</a> •
     <a href="https://github.com/Hoaxr/Atlas/issues">Issues</a>
   </p>
+
+  <p>
+    <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/ios.png" alt="Download for iOS" width="165" /></a>
+    &nbsp;
+    <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/android.png" alt="Download for Android" width="165" /></a>
+  </p>
 </div>
 
 ---
