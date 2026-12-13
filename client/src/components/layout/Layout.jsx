@@ -699,7 +699,7 @@ export default function Layout() {
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden absolute top-[calc(env(safe-area-inset-top)+5.25rem)] right-0 translate-x-1/2 -translate-y-1/2 z-[60] w-8 h-8 flex items-center justify-center rounded-full border border-slate-600 bg-[#0c192c] text-slate-300 shadow-lg hover:border-cyan-500/60 hover:text-white transition-colors"
+            className="lg:hidden absolute top-[calc(env(safe-area-inset-top)+2rem)] right-0 translate-x-1/2 -translate-y-1/2 z-[60] w-8 h-8 flex items-center justify-center rounded-full border border-slate-600 bg-[#0c192c] text-slate-300 shadow-lg hover:border-cyan-500/60 hover:text-white transition-colors"
             title="Close navigation menu"
             aria-label="Close navigation menu"
           >
