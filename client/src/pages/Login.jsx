@@ -9,23 +9,6 @@ import { customAlert } from '../utils/alerts';
 import PasswordInput from '../components/shared/PasswordInput';
 import AtlasLogo from '../components/common/AtlasLogo';
 
-function PlexLogo({ className = "w-5 h-5" }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
-      <path d="M3.5 3h5.2l5.8 9-5.8 9H3.5l5.8-9-5.8-9z" fill="currentColor" />
-      <path d="M12.5 3h5.2l5.8 9-5.8 9h-5.2l5.8-9-5.8-9z" fill="currentColor" opacity="0.8" />
-    </svg>
-  );
-}
-
-function JellyfinLogo({ className = "w-5 h-5" }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} xmlns="http://www.w3.org/2000/svg">
-      <path d="M12 2.25C9.07 2.25 3 14.53 3 17.88c0 2.21 4.03 4 9 4s9-1.79 9-4c0-3.35-6.07-15.63-9-15.63zm0 3.65c2.08 0 6.07 8.5 6.07 10.82 0 1.41-2.72 2.55-6.07 2.55s-6.07-1.14-6.07-2.55C5.93 14.4 9.92 5.9 12 5.9z" />
-    </svg>
-  );
-}
-
 export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -411,7 +394,7 @@ export default function Login() {
                   ) : (
                     <>
                       <span className="flex items-center justify-center gap-2.5">
-                        <JellyfinLogo className="w-4 h-4" />
+                        <img src="/icons/jellyfin.svg" alt="" className="w-4 h-4 object-contain" aria-hidden="true" />
                         <span>Sign In with Jellyfin</span>
                       </span>
                       {!authOptions.jellyfinConfigured && (
@@ -439,7 +422,7 @@ export default function Login() {
                   ) : (
                     <>
                       <span className="flex items-center justify-center gap-2.5">
-                        <PlexLogo className="w-4 h-4" />
+                        <img src="/icons/plex.svg" alt="" className="w-4 h-4 object-contain rounded-sm" aria-hidden="true" />
                         <span>Sign In with Plex</span>
                       </span>
                       {!authOptions.plexConfigured && (

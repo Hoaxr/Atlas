@@ -252,6 +252,7 @@ export default function Layout() {
   const [busyLibraries, setBusyLibraries] = useState({});
   const [anyTaskRunning, setAnyTaskRunning] = useState(false);
   const [updateUrl, setUpdateUrl] = useState(null);
+  const [updateAheadBy, setUpdateAheadBy] = useState(0);
   const [isLatest, setIsLatest] = useState(false);
   const [mobileAppUpdate, setMobileAppUpdate] = useState(null);
   const { currentTrack } = useAudioPlayer();
@@ -275,6 +276,7 @@ export default function Layout() {
             if (isMounted) {
               setIsLatest(serverComparison.ahead_by === 0);
               if (serverComparison.ahead_by > 0) {
+                setUpdateAheadBy(serverComparison.ahead_by);
                 setUpdateUrl(`https://github.com/Hoaxr/Atlas/compare/${currentCommit}...main`);
               }
             }
@@ -1095,6 +1097,7 @@ export default function Layout() {
         <TopBar
           user={user}
           updateUrl={updateUrl}
+          updateAheadBy={updateAheadBy}
           mobileAppUpdate={mobileAppUpdate}
           activity={{
             issues: systemIssues.length,

@@ -10,59 +10,22 @@ const PROVIDERS = {
   tmdb: {
     name: 'TMDB',
     bg: 'bg-[#032541] border-[#01b4e4]/35',
-    render: () => (
-      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
-        <defs>
-          <linearGradient id="tmdb-g" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#90cea1" />
-            <stop offset="100%" stopColor="#01b4e4" />
-          </linearGradient>
-        </defs>
-        <rect x="2" y="4" width="20" height="5" rx="2.5" fill="url(#tmdb-g)" />
-        <rect x="2" y="11" width="12" height="4" rx="2" fill="#01b4e4" />
-        <rect x="16" y="11" width="6" height="4" rx="2" fill="#90cea1" />
-        <rect x="2" y="17" width="16" height="3.5" rx="1.75" fill="url(#tmdb-g)" />
-      </svg>
-    ),
+    render: () => <img src="/icons/tmdb.svg" alt="" className="w-full h-full object-contain" aria-hidden="true" />,
   },
   simkl: {
     name: 'Simkl',
     bg: 'bg-[#101824] border-sky-400/35',
-    render: () => (
-      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
-        <path
-          d="M17.5 7.2c-1.4-1.3-3.4-2-5.6-2-3.7 0-6.4 2-6.4 4.8 0 2.7 2.2 3.9 5.9 4.5 2.4.4 3.4 1 3.4 2 0 1.2-1.4 2.1-3.3 2.1-1.9 0-3.6-.8-4.9-2.1l-2 2.4c1.6 1.6 4 2.5 6.8 2.5 4 0 6.7-2 6.7-5 0-2.8-2-4-6-4.7-2.4-.4-3.3-.9-3.3-1.9 0-1.1 1.2-1.8 3-1.8 1.6 0 3 .6 4.1 1.5l1.6-2.3Z"
-          fill="#38bdf8"
-        />
-      </svg>
-    ),
+    render: () => <img src="/icons/simkl.svg" alt="" className="w-full h-full object-contain rounded" aria-hidden="true" />,
   },
   plex: {
     name: 'Plex',
     bg: 'bg-[#1c170b] border-[#e5a00d]/40',
-    render: () => (
-      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
-        <path d="M6.5 3h5.2L18 12l-6.3 9H6.5l6.3-9L6.5 3Z" fill="#e5a00d" />
-      </svg>
-    ),
+    render: () => <img src="/icons/plex.svg" alt="" className="w-full h-full object-contain rounded" aria-hidden="true" />,
   },
   jellyfin: {
     name: 'Jellyfin',
     bg: 'bg-[#18122b] border-[#aa5cc3]/40',
-    render: () => (
-      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
-        <defs>
-          <linearGradient id="jf-g" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#aa5cc3" />
-            <stop offset="100%" stopColor="#00a4dc" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M12 2.5C9.4 2.5 2.5 14.9 3.8 17.5c1.3 2.6 15.1 2.6 16.4 0C21.5 14.9 14.6 2.5 12 2.5Zm0 6.2c1.2 0 4.2 5.4 3.6 6.6-.6 1.2-6.6 1.2-7.2 0-.6-1.2 2.4-6.6 3.6-6.6Z"
-          fill="url(#jf-g)"
-        />
-      </svg>
-    ),
+    render: () => <img src="/icons/jellyfin.svg" alt="" className="w-full h-full object-contain" aria-hidden="true" />,
   },
   emby: {
     name: 'Emby',
@@ -115,13 +78,7 @@ const PROVIDERS = {
   prowlarr: {
     name: 'Prowlarr',
     bg: 'bg-[#21150c] border-[#e66000]/40',
-    render: () => (
-      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
-        <circle cx="11" cy="11" r="6.5" fill="none" stroke="#ff7a1a" strokeWidth="2.5" />
-        <path d="M16 16l4.5 4.5" stroke="#ff7a1a" strokeWidth="2.8" strokeLinecap="round" />
-        <circle cx="11" cy="11" r="2.2" fill="#ffd166" />
-      </svg>
-    ),
+    render: () => <img src="/icons/prowlarr.png" alt="" className="w-full h-full object-contain rounded" aria-hidden="true" />,
   },
   jackett: {
     name: 'Jackett',
@@ -168,15 +125,7 @@ const PROVIDERS = {
   qbittorrent: {
     name: 'qBittorrent',
     bg: 'bg-[#0c1c2e] border-[#2f80ed]/40',
-    render: () => (
-      <svg viewBox="0 0 24 24" className="w-full h-full" aria-hidden="true">
-        <circle cx="12" cy="12" r="9.5" fill="#2f80ed" opacity="0.2" stroke="#56a0ff" strokeWidth="1.5" />
-        <path
-          d="M9.5 9a2.8 2.8 0 1 0 0 5.6c.8 0 1.4-.3 1.9-.8V18h1.8V9.2h-1.8v.6c-.5-.5-1.1-.8-1.9-.8Zm5 0c-.8 0-1.4.3-1.9.8V6h-1.8v8.8h1.8v-.6c.5.5 1.1.8 1.9.8a2.8 2.8 0 1 0 0-5.6Z"
-          fill="#7cb8ff"
-        />
-      </svg>
-    ),
+    render: () => <img src="/icons/qbittorrent.svg" alt="" className="w-full h-full object-contain" aria-hidden="true" />,
   },
   deluge: {
     name: 'Deluge',

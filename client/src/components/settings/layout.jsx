@@ -187,7 +187,7 @@ export const SettingRow = ({
       className
     )}
   >
-    <div className={clsx('min-w-0', compactActions ? 'flex-1 sm:flex-none sm:w-[58%]' : 'sm:w-[58%]')}>
+    <div className={clsx('min-w-0', compactActions ? 'flex-1' : 'sm:flex-1')}>
       <div className="flex items-center gap-2.5">
         {leading}
         <div className="min-w-0">
@@ -205,7 +205,7 @@ export const SettingRow = ({
       </div>
     </div>
     {children && (
-      <div className={clsx('flex shrink-0 flex-wrap items-center sm:w-[42%] sm:justify-end', compactActions ? 'gap-1.5 sm:gap-2' : 'gap-2')}>
+      <div className={clsx('flex shrink-0 flex-wrap items-center sm:justify-end', compactActions ? 'gap-1.5 sm:gap-2' : 'gap-2')}>
         {children}
       </div>
     )}

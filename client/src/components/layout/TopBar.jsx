@@ -36,7 +36,7 @@ import { MOD_KEY } from '../../lib/platform';
  * @param {{ issues?: number, requests?: number, downloads?: number, watchers?: number }} [props.activity]
  *   Live counters surfaced by the notifications bell (owned by Layout).
  */
-export default function TopBar({ user, activity, updateUrl, mobileAppUpdate, alerts = [], onClearAlerts, onDismissAlert, onOpenSearch, onOpenShortcuts, onLogout, sidebarCollapsed, onToggleSidebar }) {
+export default function TopBar({ user, activity, updateUrl, updateAheadBy = 0, mobileAppUpdate, alerts = [], onClearAlerts, onDismissAlert, onOpenSearch, onOpenShortcuts, onLogout, sidebarCollapsed, onToggleSidebar }) {
   const navigate = useNavigate();
   const [activityOpen, setActivityOpen] = useState(false);
   const [hasUnread, setHasUnread] = useState(true);
@@ -751,7 +751,10 @@ export default function TopBar({ user, activity, updateUrl, mobileAppUpdate, ale
                       <ArrowUpCircle className="w-4 h-4 shrink-0 text-emerald-500 dark:text-emerald-400" />
                       <span className="min-w-0 flex-1">
                         <span className="block font-semibold text-slate-700 dark:text-slate-200">Atlas update available</span>
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">View newer commits on GitHub</span>
+                        <span className="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                          View newer commits on GitHub
+                          {updateAheadBy > 0 && ` (${updateAheadBy} newer ${updateAheadBy === 1 ? 'commit' : 'commits'})`}
+                        </span>
                       </span>
                     </a>
                   )}
