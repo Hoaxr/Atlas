@@ -917,29 +917,30 @@ router.get('/this-week', async (req, res) => {
 
     const now = new Date();
 
-    // Rolling 7-day window: today through today+6
+    // Rolling 30-day window: today through today+29
     const fromDate = new Date(now);
     const toDate = new Date(now);
-    toDate.setDate(now.getDate() + 6);
+    toDate.setDate(now.getDate() + 29);
 
     const fromStr = formatLocalDate(fromDate);
     const toStr = formatLocalDate(toDate);
 
     // Raw SQL window is widened so localized air dates (shifted forward by the
-    // configured timezone) can be re-filtered in JS to the true week range.
+    // configured timezone) can be re-filtered in JS to the true window.
     const wideFromDate = new Date(fromDate);
     wideFromDate.setDate(wideFromDate.getDate() - 3);
     const wideFromStr = formatLocalDate(wideFromDate);
 
-    // Movies releasing this week (not yet watched)
+    // Movies releasing in the next 30 days (not yet watched)
     const movies = db.prepare(`
       SELECT id, tmdb_id, title, poster_path, overview, release_date, runtime
       FROM movies
       WHERE release_date >= ? AND release_date <= ? AND watched = 0
       ORDER BY release_date ASC
+      LIMIT 30
     `).all(fromStr, toStr);
 
-    // Episodes airing this week (only for shows the user has actually started watching)
+    // Episodes airing in the next 30 days (only for shows the user has actually started watching)
     const episodes = db.prepare(`
       SELECT 
         e.id as episode_id,
@@ -975,6 +976,7 @@ router.get('/this-week', async (req, res) => {
           )
         )
       ORDER BY air_date ASC, s.title, e.season_number, e.episode_number
+      LIMIT 30
     `).all(wideFromStr, toStr);
 
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -992,9 +994,12 @@ router.get('/this-week', async (req, res) => {
       const todayDateObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
       const diffDays = Math.round((targetDateObj.getTime() - todayDateObj.getTime()) / (1000 * 3600 * 24));
+      const dayLabel = diffDays <= 6
+        ? dayNames[targetDateObj.getDay()]
+        : targetDateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
       return {
-        dayName: dayNames[targetDateObj.getDay()],
+        dayName: dayLabel,
         isToday: diffDays === 0,
         isTomorrow: diffDays === 1
       };

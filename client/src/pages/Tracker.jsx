@@ -714,7 +714,7 @@ const Tracker = () => {
               <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-cyan-400" /> Next Up
               </h2>
-              <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Releases dropping in the coming week</p>
+              <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Upcoming releases in the next 30 days</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button onClick={() => scrollContainerWeek('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">

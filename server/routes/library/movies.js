@@ -21,6 +21,7 @@ const { scanSubtitleLangs } = require('../../services/scanner/fileScanner');
 const requireAdmin = require('../../middleware/requireAdmin');
 const imageService = require('../../services/imageService');
 const { syncMovieSubtitles, invalidateStats } = require('../../services/subtitles/sync');
+const simklService = require('../../services/simklService');
 
 // In-memory cache for network mount directory scans — movies are on a CIFS/SMB
 // mount with actimeo=1, so every fresh request hits the NAS. Cache avoids that.
@@ -324,6 +325,10 @@ const refreshMovieData = async (id) => {
   } catch (e) { console.error('TMDB refresh failed for movie:', e.message); }
 
   await syncMovieSubtitles(id);
+  try {
+    const freshMovie = db.prepare('SELECT * FROM movies WHERE id = ?').get(id);
+    if (freshMovie) await simklService.syncMovieWatchedStatus(freshMovie);
+  } catch (e) { console.error('Simkl refresh check failed for movie:', e.message); }
   invalidateStats();
   return db.prepare('SELECT * FROM movies WHERE id = ?').get(id);
 };
@@ -647,8 +652,6 @@ router.post('/:id/download-subs', async (req, res, _next) => {
     res.status(500).json({ status: 'error', message: err?.message || 'Download failed' });
   }
 });
-
-const simklService = require('../../services/simklService');
 
 router.post('/:id/watched', async (req, res, next) => {
   try {

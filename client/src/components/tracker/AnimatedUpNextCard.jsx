@@ -137,9 +137,9 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
             : { opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }
       }
       transition={{ duration: 0.35, ease: [0.4, 0, 0.2, 1] }}
-      className={`w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-slate-800/60 border rounded-xl overflow-hidden transition-all duration-300 flex flex-col group relative ${isCompleted
+      className={`w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-[#111927] border rounded-xl overflow-hidden transition-all duration-300 flex flex-col group relative ${isCompleted
         ? 'border-cyan-500/40 ring-1 ring-cyan-500/20 shadow-lg shadow-cyan-500/10'
-        : 'border-slate-700/50 shadow-xl hover:border-cyan-500/40'
+        : 'border-[#1c2d46] shadow-lg shadow-black/20 hover:border-cyan-500/40'
         }`}
     >
       {/* CARD AMBIENT GLOW ON SUCCESS */}
@@ -307,15 +307,15 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
       </div>
 
       {/* CARD CONTENT */}
-      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between space-y-2 z-10">
-        <div>
+      <div className="p-3 flex-1 flex flex-col justify-between gap-2.5 z-10">
+        <div className="min-w-0">
           <h3
             onClick={handleTitleClick}
-            className="font-bold text-slate-100 text-xs sm:text-sm md:text-base truncate group-hover:text-cyan-400 transition-colors cursor-pointer"
+            className="font-semibold text-slate-100 text-xs sm:text-sm truncate group-hover:text-cyan-400 transition-colors cursor-pointer"
           >
             {isEpisode ? item.show_title : item.title}
           </h3>
-          <p className="text-[10px] sm:text-[11px] text-slate-400 truncate mt-0.5">
+          <p className="text-[11px] text-slate-400 truncate mt-0.5">
             {isEpisode
               ? item.episode_title || `Episode ${item.episode_number}`
               : item.runtime
@@ -324,50 +324,55 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
           </p>
         </div>
 
-        {/* PROGRESS BAR */}
-        <div className="space-y-1">
-          <div className="w-full h-4 sm:h-[18px] bg-white/10 rounded-full overflow-hidden relative">
-            <motion.div
-              className={`h-full rounded-full absolute left-0 top-0 ${isCompleted ? 'bg-emerald-400' : 'bg-cyan-400'}`}
-              initial={false}
-              animate={{
-                width: isCompleted
-                  ? '100%'
-                  : isEpisode && item.total_episodes > 0
-                    ? `${Math.round(((item.watched_episodes ?? Math.max(0, item.total_episodes - (item.episodes_left || 0))) / item.total_episodes) * 100)}%`
-                    : `${item.watch_progress || 0}%`
-              }}
-              transition={{ duration: 0.5, ease: 'easeOut' }}
-            />
-            <div className="absolute inset-0 flex items-center justify-center px-1.5 z-10">
-              <AnimatePresence mode="wait">
-                {isCompleted ? (
-                  <motion.span
-                    key="watched"
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.25 }}
-                    className="text-[9px] sm:text-[10px] font-bold text-white drop-shadow-md"
-                  >
-                    Watched ✓
-                  </motion.span>
-                ) : isEpisode && item.total_episodes > 0 ? (
-                  <motion.span
-                    key="epProgress"
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.25 }}
-                    className="text-[9px] sm:text-[10px] font-bold text-white drop-shadow-md tracking-wider"
-                  >
-                    {item.watched_episodes ?? Math.max(0, item.total_episodes - (item.episodes_left || 0))} / {item.total_episodes}
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
+        {/* PROGRESS */}
+        {(() => {
+          const watchedCount = isEpisode && item.total_episodes > 0
+            ? (item.watched_episodes ?? Math.max(0, item.total_episodes - (item.episodes_left || 0)))
+            : 0;
+          const progressPct = isCompleted
+            ? 100
+            : isEpisode && item.total_episodes > 0
+              ? Math.round((watchedCount / item.total_episodes) * 100)
+              : (item.watch_progress || 0);
+
+          return (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-medium">
+                <AnimatePresence mode="wait">
+                  {isCompleted ? (
+                    <motion.span
+                      key="watched"
+                      initial={{ opacity: 0, y: 2 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -2 }}
+                      transition={{ duration: 0.2 }}
+                      className="text-emerald-400 font-semibold"
+                    >
+                      Watched ✓
+                    </motion.span>
+                  ) : isEpisode && item.total_episodes > 0 ? (
+                    <span className="text-slate-400 truncate">
+                      {watchedCount} / {item.total_episodes} episodes
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Progress</span>
+                  )}
+                </AnimatePresence>
+                <span className={`font-mono shrink-0 ${isCompleted ? 'text-emerald-400' : 'text-slate-400'}`}>
+                  {progressPct}%
+                </span>
+              </div>
+              <div className="w-full h-1.5 bg-[#0b111a] rounded-full overflow-hidden">
+                <motion.div
+                  className={`h-full rounded-full ${isCompleted ? 'bg-emerald-400' : 'bg-cyan-400'}`}
+                  initial={false}
+                  animate={{ width: `${progressPct}%` }}
+                  transition={{ duration: 0.5, ease: 'easeOut' }}
+                />
+              </div>
             </div>
-          </div>
-        </div>
+          );
+        })()}
       </div>
     </motion.div>
   );

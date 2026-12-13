@@ -367,6 +367,13 @@ const refreshShowData = async (id) => {
     }
   })();
 
+  try {
+    const freshShow = db.prepare('SELECT * FROM shows WHERE id = ?').get(id);
+    if (freshShow) await simklService.syncShowWatchedStatus(freshShow);
+  } catch (e) {
+    console.error('Simkl refresh check failed for show:', e.message);
+  }
+
   return db.prepare('SELECT * FROM shows WHERE id = ?').get(id);
 };
 
