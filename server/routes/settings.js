@@ -989,7 +989,9 @@ const validateIndexerUrl = (rawUrl) => {
   ) {
     return { ok: false, message: 'Access to cloud metadata or link-local addresses is prohibited' };
   }
-  return { ok: true, url: String(rawUrl).trim().replace(/\/+$/, '') };
+  let cleanUrl = parsed.toString();
+  while (cleanUrl.endsWith('/')) cleanUrl = cleanUrl.slice(0, -1);
+  return { ok: true, url: cleanUrl, parsed };
 };
 
 router.post('/indexers', requireAdmin, (req, res) => {
@@ -1054,18 +1056,25 @@ router.post('/indexers/test', requireAdmin, async (req, res) => {
     if (!check.ok) {
       return res.status(400).json({ status: 'error', message: check.message });
     }
+    let testUrl = check.url;
     let finalKey = String(apiKey ?? api_key ?? '').trim();
-    if (id && (!finalKey || /^\*+$/.test(finalKey))) {
-      const existing = db.prepare('SELECT api_key FROM indexers WHERE id = ?').get(id);
-      if (existing?.api_key) finalKey = existing.api_key;
+    if (id) {
+      const existing = db.prepare('SELECT url, api_key FROM indexers WHERE id = ?').get(id);
+      if (existing?.url && (!url || check.url === existing.url)) {
+        testUrl = existing.url;
+      }
+      if (existing?.api_key && (!finalKey || /^\*+$/.test(finalKey))) {
+        finalKey = existing.api_key;
+      }
     }
 
-    const sep = check.url.includes('?') ? '&' : '?';
-    const params = new URLSearchParams({ t: 'caps' });
-    if (finalKey) params.set('apikey', finalKey);
+    const targetUrl = new URL(testUrl);
+    targetUrl.searchParams.set('t', 'caps');
+    if (finalKey) targetUrl.searchParams.set('apikey', finalKey);
 
-    const response = await axios.get(`${check.url}${sep}${params.toString()}`, {
+    const response = await axios.get(targetUrl.toString(), {
       timeout: 8000,
+      maxRedirects: 0,
       headers: { 'User-Agent': 'Atlas/1.0' },
       responseType: 'text',
     });

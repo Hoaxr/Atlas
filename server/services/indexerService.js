@@ -185,14 +185,19 @@ const isVideoMusicRelease = (title, categories = []) => {
 
 // ─── Direct Torznab / Newznab / Jackett RSS Parser ─────────────────────────────
 
+const XML_ENTITIES = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+};
+
 const decodeXmlEntities = (str) =>
   String(str || '')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&(amp|lt|gt|quot|#39|apos);/g, (m) => XML_ENTITIES[m] || m)
     .trim();
 
 const extractTag = (block, tagName) => {

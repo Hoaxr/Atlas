@@ -221,7 +221,7 @@ export default function UsersTab() {
 
   function UserRow({ user }) {
     const originStyle = getOriginStyle(user.origin);
-    const avatarColor = getAvatarColor(user.username);
+    const avatarColor = getAvatarColor();
     const createdDate = user.created_at ? formatDate(user.created_at) : null;
     const lastLogin = user.last_login ? formatDate(user.last_login) : null;
     const isAdmin = user.role === 'admin';
@@ -535,7 +535,7 @@ export default function UsersTab() {
         {editingUser && (
           <form onSubmit={handleUpdateUser} className="space-y-4">
             <div className="flex items-center gap-3.5 p-3.5 rounded-xl bg-[#101e31] border border-[#1c2d46]">
-              <div className={`w-11 h-11 rounded-xl shrink-0 ${getAvatarColor(editingUser.username)} flex items-center justify-center shadow-sm`}>
+              <div className={`w-11 h-11 rounded-xl shrink-0 ${getAvatarColor()} flex items-center justify-center shadow-sm`}>
                 <span className="text-base font-bold text-white">{getInitials(editingUser.username)}</span>
               </div>
               <div className="min-w-0">
