@@ -321,6 +321,10 @@ const refreshMovieData = async (id) => {
       if (data.poster_path) {
         imageService.ensurePoster('movies', movie.tmdb_id, data.poster_path).catch(() => {});
       }
+      if (data.backdrop_path) {
+        imageService.deleteBackdrop('movies', movie.tmdb_id);
+        imageService.ensureBackdrop('movies', movie.tmdb_id, data.backdrop_path).catch(() => {});
+      }
     }
   } catch (e) { console.error('TMDB refresh failed for movie:', e.message); }
 

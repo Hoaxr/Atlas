@@ -312,6 +312,10 @@ const refreshShowData = async (id) => {
         if (data.poster_path) {
           imageService.ensurePoster('shows', show.tmdb_id, data.poster_path).catch(() => {});
         }
+        if (data.backdrop_path) {
+          imageService.deleteBackdrop('shows', show.tmdb_id);
+          imageService.ensureBackdrop('shows', show.tmdb_id, data.backdrop_path).catch(() => {});
+        }
 
         const isShowMonitored = show.monitored === 1;
         const initialStatus = isShowMonitored ? 'monitored' : 'unmonitored';

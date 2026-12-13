@@ -59,6 +59,16 @@ export default function ShowSeasonList({
         <h3 className="text-sm font-bold text-slate-200">Episodes</h3>
       </div>
       <div className="p-4 space-y-3">
+        {sortedSeasonKeys.length === 0 && show?.episodes_syncing ? (
+          <div className="flex items-center justify-center gap-2.5 py-8 text-sm text-slate-400">
+            <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+            <span>Syncing episodes…</span>
+          </div>
+        ) : sortedSeasonKeys.length === 0 ? (
+          <div className="py-8 text-center text-sm text-slate-500">
+            No episodes found.
+          </div>
+        ) : null}
         {sortedSeasonKeys.map((season) => {
           const isCollapsed =
             collapsedSeasons[season] !== undefined ? collapsedSeasons[season] : season !== latestSeason;

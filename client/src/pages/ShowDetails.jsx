@@ -116,6 +116,14 @@ export default function ShowDetails() {
   }, [fetchShowData]);
 
   useEffect(() => {
+    if (!show?.episodes_syncing) return;
+    const timer = setInterval(() => {
+      fetchShowData(true);
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [show?.episodes_syncing, fetchShowData]);
+
+  useEffect(() => {
     const handler = (e) => {
       const detail = e.detail;
       if (!detail) return;

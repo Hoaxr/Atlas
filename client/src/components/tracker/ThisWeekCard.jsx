@@ -92,7 +92,7 @@ export function ThisWeekCard({ item, type }) {
           handleClick();
         }
       }}
-      className="w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-slate-800/60 border border-slate-700/50 rounded-xl overflow-hidden transition-all duration-300 flex flex-col group cursor-pointer hover:border-cyan-500/40 shadow-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+      className="w-44 sm:w-56 md:w-64 shrink-0 snap-start bg-[#111927] border border-[#1c2d46] rounded-xl overflow-hidden transition-all duration-300 flex flex-col group cursor-pointer hover:border-cyan-500/40 shadow-lg shadow-black/20 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
     >
       {/* Poster */}
       <div className="relative h-24 sm:h-28 md:h-32 bg-slate-900 overflow-hidden rounded-t-xl">
@@ -115,7 +115,16 @@ export function ThisWeekCard({ item, type }) {
         )}
 
         {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-950/55 to-slate-950/25" />
+
+        {/* Center title overlay */}
+        {imgSrc && !imgError && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center px-3 pointer-events-none">
+            <h3 className="text-center font-bold text-white text-xs sm:text-sm md:text-base line-clamp-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] group-hover:text-cyan-300 transition-colors">
+              {title}
+            </h3>
+          </div>
+        )}
 
         {/* Day badge — top-left */}
         <div className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold backdrop-blur-md border shadow-lg flex items-center gap-1 ${
@@ -143,16 +152,10 @@ export function ThisWeekCard({ item, type }) {
       </div>
 
       {/* Card body */}
-      <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between">
-        <div>
-          <h3 className="font-bold text-slate-100 text-xs sm:text-sm md:text-base truncate group-hover:text-cyan-400 transition-colors">
-            {title}
-          </h3>
-          <p className="text-[10px] sm:text-[11px] text-slate-400 truncate mt-0.5">
-            {subtitle}
-          </p>
-        </div>
-
+      <div className="px-2.5 py-2 flex items-center justify-center">
+        <p className="text-[11px] text-slate-300 font-medium truncate text-center">
+          {subtitle}
+        </p>
       </div>
     </div>
   );

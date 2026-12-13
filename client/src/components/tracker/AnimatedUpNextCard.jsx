@@ -189,10 +189,19 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
         )}
 
         <motion.div
-          animate={{ opacity: isCompleted ? 0.2 : 0.6 }}
+          animate={{ opacity: isCompleted ? 0.35 : 0.75 }}
           transition={{ duration: 0.5 }}
-          className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent"
+          className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-950/55 to-slate-950/25"
         />
+
+        {/* CENTER TITLE OVERLAY */}
+        {imgSrc && !imgError && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center px-3 pointer-events-none">
+            <h3 className="text-center font-bold text-white text-xs sm:text-sm md:text-base line-clamp-2 drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)] group-hover:text-cyan-300 transition-colors">
+              {isEpisode ? item.show_title : item.title}
+            </h3>
+          </div>
+        )}
 
         {/* SEASON / EPISODE OR MOVIE BADGE */}
         <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-wider bg-cyan-600/80 text-white backdrop-blur-md shadow">
@@ -307,23 +316,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
       </div>
 
       {/* CARD CONTENT */}
-      <div className="p-3 flex-1 flex flex-col justify-between gap-2.5 z-10">
-        <div className="min-w-0">
-          <h3
-            onClick={handleTitleClick}
-            className="font-semibold text-slate-100 text-xs sm:text-sm truncate group-hover:text-cyan-400 transition-colors cursor-pointer"
-          >
-            {isEpisode ? item.show_title : item.title}
-          </h3>
-          <p className="text-[11px] text-slate-400 truncate mt-0.5">
-            {isEpisode
-              ? item.episode_title || `Episode ${item.episode_number}`
-              : item.runtime
-                ? `${item.runtime} mins`
-                : 'Movie'}
-          </p>
-        </div>
-
+      <div className="p-2.5 z-10">
         {/* PROGRESS */}
         {(() => {
           const watchedCount = isEpisode && item.total_episodes > 0
@@ -336,8 +329,14 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
               : (item.watch_progress || 0);
 
           return (
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[10px] font-medium">
+            <div className="relative w-full h-5 bg-[#0b111a] border border-[#1c2d46] rounded-md overflow-hidden flex items-center justify-center">
+              <motion.div
+                className={`absolute inset-y-0 left-0 ${isCompleted ? 'bg-emerald-500/85' : 'bg-cyan-500/85'}`}
+                initial={false}
+                animate={{ width: `${progressPct}%` }}
+                transition={{ duration: 0.5, ease: 'easeOut' }}
+              />
+              <div className="relative z-10 px-2 flex items-center justify-center text-[10px] font-bold tracking-wide text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] truncate">
                 <AnimatePresence mode="wait">
                   {isCompleted ? (
                     <motion.span
@@ -346,29 +345,17 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -2 }}
                       transition={{ duration: 0.2 }}
-                      className="text-emerald-400 font-semibold"
                     >
                       Watched ✓
                     </motion.span>
                   ) : isEpisode && item.total_episodes > 0 ? (
-                    <span className="text-slate-400 truncate">
-                      {watchedCount} / {item.total_episodes} episodes
+                    <span className="truncate">
+                      {watchedCount} / {item.total_episodes} episodes · {progressPct}%
                     </span>
                   ) : (
-                    <span className="text-slate-400">Progress</span>
+                    <span>{progressPct}%</span>
                   )}
                 </AnimatePresence>
-                <span className={`font-mono shrink-0 ${isCompleted ? 'text-emerald-400' : 'text-slate-400'}`}>
-                  {progressPct}%
-                </span>
-              </div>
-              <div className="w-full h-1.5 bg-[#0b111a] rounded-full overflow-hidden">
-                <motion.div
-                  className={`h-full rounded-full ${isCompleted ? 'bg-emerald-400' : 'bg-cyan-400'}`}
-                  initial={false}
-                  animate={{ width: `${progressPct}%` }}
-                  transition={{ duration: 0.5, ease: 'easeOut' }}
-                />
               </div>
             </div>
           );
