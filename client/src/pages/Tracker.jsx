@@ -425,6 +425,40 @@ const Tracker = () => {
     return groups;
   }, [history]);
 
+  // Real 7-day watch activity sparkline from history
+  const sparkline = useMemo(() => {
+    const days = 7;
+    const buckets = new Array(days).fill(0);
+    const dayKeys = [];
+    const now = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      dayKeys.push(d.toLocaleDateString('en-CA'));
+    }
+
+    (history || []).forEach((item) => {
+      if (!item.watched_at) return;
+      const dStr = new Date(item.watched_at).toLocaleDateString('en-CA');
+      const idx = dayKeys.indexOf(dStr);
+      if (idx === -1) return;
+      const min = item.history_runtime || item.movie_runtime || item.ep_runtime || (item.type === 'movie' ? 100 : 45);
+      buckets[idx] += min;
+    });
+
+    const maxVal = Math.max(...buckets, 1);
+    const totalMinutes = buckets.reduce((a, b) => a + b, 0);
+    const pts = buckets.map((val, i) => {
+      const x = 2 + (i / (days - 1)) * 156;
+      const y = totalMinutes === 0 ? 35 : 35 - (val / maxVal) * 30;
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+    });
+
+    const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
+    const areaPath = `${linePath} L 158 39 L 2 39 Z`;
+    return { linePath, areaPath, totalMinutes, pts };
+  }, [history]);
+
   if (loading && !stats) {
     return <LoadingState className="w-full min-h-[50vh] py-24" />;
   }
@@ -470,18 +504,55 @@ const Tracker = () => {
         })()}
         
         <div className="relative z-10 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div className="space-y-1 max-w-2xl">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-400" /> Watch Tracker
+          <div className="space-y-2 max-w-2xl">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-100 tracking-tight flex items-center gap-2.5">
+              <Tv className="w-5 h-5 sm:w-6 sm:h-6 text-cyan-400" /> Watch Tracker
             </h1>
-            <div className="space-y-0.5">
-              <p className="text-slate-300 text-xs sm:text-sm font-medium">
-                You've watched <span className="text-cyan-400 font-semibold">{stats?.total_days || '0'} days</span> ({stats?.total_hours || '0'} hours) of content
-              </p>
-              <p className="text-slate-400 text-[11px] font-medium">
-                {stats?.movies?.count ? `${stats.movies.count.toLocaleString()} movies` : ''}{stats?.episodes?.count ? ` · ${stats.episodes.count.toLocaleString()} episodes` : ''}{stats?.shows?.count ? ` · ${stats.shows.count.toLocaleString()} shows` : ''}{stats?.finished_seasons ? ` · ${stats.finished_seasons} seasons` : ''}
-              </p>
+            <p className="text-slate-300 text-xs sm:text-sm font-medium">
+              <span className="text-cyan-400 font-bold">
+                {stats?.total_days || '0'} days ({stats?.total_hours || '0'} hours)
+              </span>{' '}
+              of content watched
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 shadow-sm">
+                <Film className="w-3.5 h-3.5 text-slate-400" />
+                <span>{(stats?.movies?.count || 0).toLocaleString()} Movies</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 shadow-sm">
+                <Tv className="w-3.5 h-3.5 text-slate-400" />
+                <span>{(stats?.episodes?.count || 0).toLocaleString()} Episodes</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 shadow-sm">
+                <TrendingUp className="w-3.5 h-3.5 text-slate-400" />
+                <span>{(stats?.shows?.count || 0).toLocaleString()} Shows</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[11px] sm:text-xs font-semibold text-slate-200 shadow-sm">
+                <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                <span>{(stats?.finished_seasons || 0).toLocaleString()} Seasons</span>
+              </span>
             </div>
+          </div>
+
+          {/* 7-Day Activity Sparkline (fills middle space on wide desktop) */}
+          <div
+            className="hidden xl:flex flex-1 min-w-[180px] max-w-[300px] flex-col justify-between gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#0d1626]/75 border border-white/10 backdrop-blur-md shadow-inner"
+            title={`Last 7 days: ${formatRuntime(sparkline.totalMinutes) || '0m'} watched`}
+          >
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-semibold text-slate-400 uppercase tracking-wider">7-Day Activity</span>
+              <span className="font-bold text-cyan-400">{formatRuntime(sparkline.totalMinutes) || '0m'}</span>
+            </div>
+            <svg className="w-full h-10 text-cyan-400" viewBox="0 0 160 40" preserveAspectRatio="none" fill="none">
+              <defs>
+                <linearGradient id="trackerSparkGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="currentColor" stopOpacity="0.35" />
+                  <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <path d={sparkline.areaPath} fill="url(#trackerSparkGrad)" />
+              <path d={sparkline.linePath} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
 
           {/* Active Now Watching Panel or Latest Watch Panel */}
