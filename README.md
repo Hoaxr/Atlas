@@ -24,9 +24,9 @@
   </p>
 
   <p>
-    <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/ios.png" alt="Download for iOS" width="165" /></a>
+    <a href="https://github.com/Hoaxr/Atlas/releases/latest/download/Atlas.ipa"><img src="assets/ios.png" alt="Download for iOS" width="165" /></a>
     &nbsp;
-    <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/android.png" alt="Download for Android" width="165" /></a>
+    <a href="https://github.com/Hoaxr/Atlas/releases/latest/download/Atlas.apk"><img src="assets/android.png" alt="Download for Android" width="165" /></a>
   </p>
 </div>
 
@@ -170,9 +170,9 @@ All service credentials (TMDB, Prowlarr/indexers, download clients, Plex/Jellyfi
 Atlas includes native **iOS** (`.ipa`) and **Android** (`.apk`) companion apps built with Capacitor:
 
 <p>
-  <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/ios.png" alt="Download for iOS" width="195" /></a>
+  <a href="https://github.com/Hoaxr/Atlas/releases/latest/download/Atlas.ipa"><img src="assets/ios.png" alt="Download for iOS" width="195" /></a>
   &nbsp;
-  <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/android.png" alt="Download for Android" width="195" /></a>
+  <a href="https://github.com/Hoaxr/Atlas/releases/latest/download/Atlas.apk"><img src="assets/android.png" alt="Download for Android" width="195" /></a>
 </p>
 
 - **Downloads:** Grab `Atlas.ipa` (for sideloading via AltStore/SideStore) or `Atlas.apk` (direct install) from [GitHub Releases](https://github.com/Hoaxr/Atlas/releases) or the [iOS](https://github.com/Hoaxr/Atlas/actions/workflows/ios-ipa.yml) / [Android](https://github.com/Hoaxr/Atlas/actions/workflows/android-apk.yml) GitHub Actions builds.
