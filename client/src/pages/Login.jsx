@@ -395,49 +395,67 @@ export default function Login() {
           ) : (
             <form onSubmit={handleAtlasLogin} className="space-y-5">
               <div className="flex flex-col gap-2.5">
-                {authOptions.jellyfinConfigured && (
-                  <button
-                    type="button"
-                    onClick={handleJellyfinQCInit}
-                    disabled={loading}
-                    className="w-full h-11 px-4 font-semibold text-sm rounded-xl flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 bg-[#00a4dc] hover:bg-[#13b5ec] text-white cursor-pointer"
-                  >
-                    {loadingMethod === 'jellyfin' ? (
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <>
+                <button
+                  type="button"
+                  onClick={authOptions.jellyfinConfigured ? handleJellyfinQCInit : undefined}
+                  disabled={loading || !authOptions.jellyfinConfigured}
+                  title={authOptions.jellyfinConfigured ? 'Sign in with Jellyfin' : 'Configure Jellyfin in Settings to enable'}
+                  className={`w-full px-4 font-semibold text-sm rounded-xl flex flex-col items-center justify-center transition-colors ${
+                    authOptions.jellyfinConfigured
+                      ? 'h-11 bg-[#00a4dc] hover:bg-[#13b5ec] text-white cursor-pointer disabled:opacity-50'
+                      : 'py-2.5 bg-[#00a4dc]/15 text-white/60 border border-[#00a4dc]/25 cursor-not-allowed'
+                  }`}
+                >
+                  {loadingMethod === 'jellyfin' ? (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span className="flex items-center justify-center gap-2.5">
                         <JellyfinLogo className="w-4 h-4" />
-                        Sign In with Jellyfin
-                      </>
-                    )}
-                  </button>
-                )}
+                        <span>Sign In with Jellyfin</span>
+                      </span>
+                      {!authOptions.jellyfinConfigured && (
+                        <span className="text-[11px] font-normal text-slate-400 mt-0.5">
+                          Not configured
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
 
-                {authOptions.plexConfigured && (
-                  <button
-                    type="button"
-                    onClick={handlePlexLogin}
-                    disabled={loading}
-                    className="w-full h-11 px-4 bg-[#e5a00d] hover:bg-[#f0ae1e] text-slate-950 font-semibold text-sm rounded-xl flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 cursor-pointer"
-                  >
-                    {loadingMethod === 'plex' ? (
-                      <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
-                    ) : (
-                      <>
+                <button
+                  type="button"
+                  onClick={authOptions.plexConfigured ? handlePlexLogin : undefined}
+                  disabled={loading || !authOptions.plexConfigured}
+                  title={authOptions.plexConfigured ? 'Sign in with Plex' : 'Configure Plex in Settings to enable'}
+                  className={`w-full px-4 font-semibold text-sm rounded-xl flex flex-col items-center justify-center transition-colors ${
+                    authOptions.plexConfigured
+                      ? 'h-11 bg-[#e5a00d] hover:bg-[#f0ae1e] text-slate-950 cursor-pointer disabled:opacity-50'
+                      : 'py-2.5 bg-[#e5a00d]/15 text-amber-200/70 border border-[#e5a00d]/25 cursor-not-allowed'
+                  }`}
+                >
+                  {loadingMethod === 'plex' ? (
+                    <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <span className="flex items-center justify-center gap-2.5">
                         <PlexLogo className="w-4 h-4" />
-                        Sign In with Plex
-                      </>
-                    )}
-                  </button>
-                )}
+                        <span>Sign In with Plex</span>
+                      </span>
+                      {!authOptions.plexConfigured && (
+                        <span className="text-[11px] font-normal text-slate-400 mt-0.5">
+                          Not configured
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
 
-                {(authOptions.jellyfinConfigured || authOptions.plexConfigured) && (
-                  <div className="flex items-center gap-3 my-1.5">
-                    <div className="h-px bg-[#1c2d46] flex-1" />
-                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">or</span>
-                    <div className="h-px bg-[#1c2d46] flex-1" />
-                  </div>
-                )}
+                <div className="flex items-center gap-3 my-1.5">
+                  <div className="h-px bg-[#1c2d46] flex-1" />
+                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">or</span>
+                  <div className="h-px bg-[#1c2d46] flex-1" />
+                </div>
 
                 {!showAtlasLogin ? (
                   <button
