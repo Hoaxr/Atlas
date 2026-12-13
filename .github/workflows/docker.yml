@@ -129,6 +129,15 @@ jobs:
           echo "Creating GitHub Release $NEXT_TAG..."
           gh release create "$NEXT_TAG" --target "${{ github.sha }}" --title "$NEXT_TAG" --generate-notes
 
+      - name: Update Docker Hub description
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME || 'bdekkernl' }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: bdekkernl/atlas
+          short-description: Self-hosted all-in-one media management command center for movies, TV shows, music, books, downloads, subtitles, and user requests.
+          readme-filepath: ./DOCKERHUB.md
+
       - name: Prune old Docker Hub commit tags
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'bdekkernl' }}
