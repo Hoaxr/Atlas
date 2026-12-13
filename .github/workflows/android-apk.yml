@@ -1,0 +1,87 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install client dependencies & build web bundle
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+
+      - name: Add Capacitor Android project
+        working-directory: client
+        run: npx --yes @capacitor/cli@^9.1.0 add android
+
+      - name: Generate Android icons & splash screen
+        working-directory: client
+        run: |
+          mkdir -p assets
+          cp public/icons/atlas-icon.png assets/icon.png
+          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0a1320' --splashBackgroundColor '#0a1320'
+
+      - name: Enable cleartext HTTP traffic in AndroidManifest.xml
+        working-directory: client
+        run: |
+          node -e "
+            const fs = require('fs');
+            const p = 'android/app/src/main/AndroidManifest.xml';
+            let xml = fs.readFileSync(p, 'utf8');
+            if (!xml.includes('usesCleartextTraffic')) {
+              xml = xml.replace('<application', '<application android:usesCleartextTraffic=\"true\"');
+              fs.writeFileSync(p, xml);
+            }
+          "
+
+      - name: Sync Capacitor Android project
+        working-directory: client
+        run: npx --yes @capacitor/cli@^9.1.0 sync android
+
+      - name: Build Android APK
+        working-directory: client/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/Atlas.apk
+
+      - name: Upload Atlas.apk artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Atlas-Android-APK
+          path: client/android/app/build/outputs/apk/Atlas.apk
+          retention-days: 30
+
+      - name: Attach Atlas.apk to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: client/android/app/build/outputs/apk/Atlas.apk

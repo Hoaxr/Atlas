@@ -1,5 +1,9 @@
 {
   "appId": "com.hoaxr.atlas",
   "appName": "Atlas",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
 }
