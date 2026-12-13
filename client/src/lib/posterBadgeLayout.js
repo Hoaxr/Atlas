@@ -42,8 +42,8 @@ export const DEFAULT_POSTER_BADGE_LAYOUT = {
   monitored: { x: 12, y: 8, enabled: true },
   status: { x: 88, y: 8, enabled: true },
   watched: { x: 12, y: 92, enabled: true },
-  rating: { x: 84, y: 92, enabled: true },
-  release: { x: 26, y: 79, enabled: true },
+  rating: { x: 82, y: 92, enabled: true },
+  release: { x: 24, y: 79, enabled: true },
 };
 
 const VALID_BADGES = Object.keys(POSTER_BADGE_META);

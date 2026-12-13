@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Bookmark, CheckCircle2, Eye, Star, RotateCcw, Grid3x3, LayoutGrid, Move, Calendar } from 'lucide-react';
 import {
   POSTER_BADGE_META,
@@ -72,6 +72,50 @@ export default function PosterLayoutEditor() {
   const [draggingBadge, setDraggingBadge] = useState(null);
   const [activeBadge, setActiveBadge] = useState(null);
   const posterRef = useRef(null);
+
+  useEffect(() => {
+    if (!activeBadge) return;
+
+    const handleKeyDown = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.key === 'Escape') {
+        setActiveBadge(null);
+        return;
+      }
+
+      const step = e.shiftKey ? 5 : 1;
+      let dx = 0;
+      let dy = 0;
+      if (e.key === 'ArrowLeft') dx = -step;
+      else if (e.key === 'ArrowRight') dx = step;
+      else if (e.key === 'ArrowUp') dy = -step;
+      else if (e.key === 'ArrowDown') dy = step;
+      else return;
+
+      e.preventDefault();
+      const minX = activeBadge === 'release' ? 22 : activeBadge === 'rating' ? 14 : 8;
+      const maxX = activeBadge === 'release' ? 78 : activeBadge === 'rating' ? 86 : 92;
+
+      setLayout((prev) => {
+        const cur = prev[activeBadge] || DEFAULT_POSTER_BADGE_LAYOUT[activeBadge];
+        if (!cur || cur.enabled === false) return prev;
+        return {
+          ...prev,
+          [activeBadge]: {
+            ...cur,
+            x: clampCoord((cur.x ?? 50) + dx, minX, maxX),
+            y: clampCoord((cur.y ?? 50) + dy, 6, 94),
+          },
+        };
+      });
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeBadge, setLayout]);
 
   const sliderPercent = Math.min(
     100,
