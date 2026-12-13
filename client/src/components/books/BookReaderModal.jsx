@@ -277,7 +277,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
     <div className="fixed inset-0 z-50 flex flex-col bg-[#080f1a]/95 backdrop-blur-md">
       {/* Top Toolbar */}
       {!chromeHidden && (
-        <div className="border-b border-[#1c2d46] bg-[#0d1829] shrink-0">
+        <div
+          className="border-b border-[#1c2d46] bg-[#0d1829] shrink-0"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
           <div className="flex items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <BookOpen className="w-5 h-5 text-cyan-400 shrink-0" />
@@ -419,7 +422,8 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
           <button
             type="button"
             onClick={() => setChromeHidden(false)}
-            className={`fixed top-3 left-3 z-30 w-9 h-9 rounded-full backdrop-blur-md border shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${activeTheme.balloon}`}
+            style={{ top: 'calc(0.75rem + env(safe-area-inset-top))' }}
+            className={`fixed left-3 z-30 w-9 h-9 rounded-full backdrop-blur-md border shadow-lg flex items-center justify-center transition-all hover:scale-105 active:scale-95 ${activeTheme.balloon}`}
             title="Show reader controls"
             aria-label="Show reader controls"
           >
@@ -483,6 +487,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
               latestStateRef.current = { chapterIndex, scrollPercent: pct, totalChapters: chapters.length };
               scheduleSaveProgress(chapterIndex, pct, chapters.length);
             }}
+            style={{
+              paddingTop: chromeHidden ? 'calc(2.5rem + env(safe-area-inset-top))' : undefined,
+              paddingBottom: chromeHidden || chapters.length === 0 ? 'calc(2rem + env(safe-area-inset-bottom))' : undefined,
+            }}
             className={`flex-1 overflow-y-auto px-5 sm:px-10 py-8 ${activeTheme.bg} ${activeTheme.text} transition-colors`}
           >
             <article
@@ -496,7 +504,10 @@ export default function BookReaderModal({ open, onClose, book, file, initialProg
 
       {/* Bottom Chapter Navigation for EPUB */}
       {!chromeHidden && !isPdf && chapters.length > 0 && (
-        <div className="flex items-center justify-between px-4 sm:px-6 py-2.5 border-t border-[#1c2d46] bg-[#0d1829] shrink-0">
+        <div
+          className="flex items-center justify-between px-4 sm:px-6 pt-2.5 border-t border-[#1c2d46] bg-[#0d1829] shrink-0"
+          style={{ paddingBottom: 'calc(0.625rem + env(safe-area-inset-bottom))' }}
+        >
           <button
             type="button"
             disabled={chapterIndex <= 0}

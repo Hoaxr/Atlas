@@ -1703,9 +1703,11 @@ router.post('/database/purge', requireAdmin, async (req, res, next) => {
       const fullTables = [
         'movies', 'shows', 'episodes', 'collections', 'movie_collections',
         'music_artists', 'music_albums', 'music_tracks', 'music_requests',
+        'book_progress', 'book_files', 'books', 'book_authors',
         'requests', 'play_history', 'watch_history', 'watched_tmdb',
         'subtitle_jobs', 'subtitle_tracks', 'unmanaged_files', 'logs',
-        'indexer_stats', 'auth_login_attempts', 'users', 'settings'
+        'indexer_stats', 'auth_login_attempts', 'library_paths',
+        'download_clients', 'indexers', 'release_profiles', 'users', 'settings'
       ];
 
       db.transaction(() => {
@@ -1743,6 +1745,7 @@ router.post('/database/purge', requireAdmin, async (req, res, next) => {
     const libraryTables = [
       'movies', 'shows', 'episodes', 'collections', 'movie_collections',
       'music_artists', 'music_albums', 'music_tracks', 'music_requests',
+      'book_progress', 'book_files', 'books', 'book_authors',
       'requests', 'play_history', 'watch_history', 'watched_tmdb',
       'subtitle_jobs', 'subtitle_tracks', 'unmanaged_files', 'logs',
       'indexer_stats'
