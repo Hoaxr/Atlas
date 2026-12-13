@@ -11,6 +11,7 @@
     <a href="https://hub.docker.com/r/bdekkernl/atlas"><img src="https://img.shields.io/docker/pulls/bdekkernl/atlas?style=flat-square&logo=docker&logoColor=white&label=Docker%20Pulls" alt="Docker Pulls" /></a>
     <a href="https://github.com/Hoaxr/Atlas/releases"><img src="https://img.shields.io/github/v/release/Hoaxr/Atlas?style=flat-square&label=Release" alt="Latest Release" /></a>
     <a href="https://github.com/Hoaxr/Atlas/actions/workflows/docker.yml"><img src="https://img.shields.io/github/actions/workflow/status/Hoaxr/Atlas/docker.yml?style=flat-square&label=Build" alt="Build Status" /></a>
+    <a href="https://github.com/Hoaxr/Atlas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" alt="License: GPL-3.0" /></a>
     <a href="https://bdekker.nl"><img src="https://img.shields.io/badge/Author-BDekker.nl-06b6d4?style=flat-square" alt="BDekker.nl" /></a>
   </p>
 
@@ -206,4 +207,4 @@ Atlas includes native **iOS** (`.ipa`) and **Android** (`.apk`) companion apps b
 
 ## License
 
-No `LICENSE` file is currently included in this repository. All rights remain reserved by the author until an explicit license is added.
+Licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE) for the full text.

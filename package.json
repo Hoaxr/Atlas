@@ -1,6 +1,7 @@
 {
   "name": "MediaManager",
   "version": "1.1.0",
+  "license": "GPL-3.0",
   "private": true,
   "scripts": {
     "start": "concurrently -n api,web -c cyan,magenta --kill-others \"npm start --prefix server\" \"npm start --prefix client\"",
