@@ -385,8 +385,8 @@ const renameBookFiles = (targetBookId = null) => {
 
       const destDir = path.dirname(f.file_path);
       const destName = bookLibraryService.getBookNamingConfig().renameBooks
-      ? bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt)
-      : path.basename(src);
+        ? bookLibraryService.formatBookFileName(book, author, ext, partOfExt, totalOfExt)
+        : path.basename(f.file_path);
       const destPath = path.join(destDir, destName);
 
       if (path.resolve(f.file_path) === path.resolve(destPath)) continue;
