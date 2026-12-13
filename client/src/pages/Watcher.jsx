@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../lib/api';
+import { withServerUrl } from '../lib/serverUrl';
 import useWebSocket from '../lib/useWebSocket';
 import {
   Play, Pause, Tv, Film, User, Trophy, Monitor, Zap, Wifi, Clock,
@@ -161,7 +162,7 @@ export default function Watcher() {
                       {session.poster ? (
                         <img 
                           key={session.poster}
-                          src={session.poster} 
+                          src={withServerUrl(session.poster)} 
                           alt={session.title} 
                           className="w-full h-full object-cover"
                           loading="lazy"
@@ -187,7 +188,7 @@ export default function Watcher() {
                       {session.poster ? (
                         <img 
                           key={session.poster}
-                          src={session.poster} 
+                          src={withServerUrl(session.poster)} 
                           alt={session.title} 
                           className="w-full h-full object-cover"
                           loading="lazy"
@@ -469,7 +470,7 @@ export default function Watcher() {
                       <div className="w-8 h-11 rounded-lg overflow-hidden bg-slate-800/80 border border-slate-700/60 shrink-0 flex items-center justify-center shadow-xs">
                         {item.poster ? (
                           <img 
-                            src={item.poster} 
+                            src={withServerUrl(item.poster)} 
                             alt={item.title} 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                             loading="lazy" 
@@ -524,7 +525,7 @@ export default function Watcher() {
                       <div className="w-8 h-11 rounded-lg overflow-hidden bg-slate-800/80 border border-slate-700/60 shrink-0 flex items-center justify-center shadow-xs">
                         {item.poster ? (
                           <img 
-                            src={item.poster} 
+                            src={withServerUrl(item.poster)} 
                             alt={item.title} 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                             loading="lazy" 
@@ -609,7 +610,7 @@ export default function Watcher() {
                       <div className="w-8 h-11 rounded-lg overflow-hidden bg-slate-800/80 border border-slate-700/60 shrink-0 flex items-center justify-center shadow-xs">
                         {item.poster ? (
                           <img 
-                            src={item.poster} 
+                            src={withServerUrl(item.poster)} 
                             alt={item.title} 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                             loading="lazy" 
@@ -664,7 +665,7 @@ export default function Watcher() {
                       <div className="w-8 h-11 rounded-lg overflow-hidden bg-slate-800/80 border border-slate-700/60 shrink-0 flex items-center justify-center shadow-xs">
                         {item.poster ? (
                           <img 
-                            src={item.poster} 
+                            src={withServerUrl(item.poster)} 
                             alt={item.title} 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                             loading="lazy" 
@@ -759,7 +760,7 @@ export default function Watcher() {
                       <div className="w-10 h-14 rounded-lg overflow-hidden bg-slate-800/80 border border-slate-700/60 shrink-0 flex items-center justify-center shadow-xs">
                         {item.poster ? (
                           <img 
-                            src={item.poster} 
+                            src={withServerUrl(item.poster)} 
                             alt={item.title} 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform" 
                             loading="lazy" 

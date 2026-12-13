@@ -11,6 +11,7 @@ import {
   Calendar, CheckCircle2, TrendingUp, Zap
 } from 'lucide-react';
 import { tmdbImgUrl, posterUrl } from '../lib/posterUrl';
+import { withServerUrl } from '../lib/serverUrl';
 import { formatRuntime } from '../lib/format';
 import StickyBar from '../components/shared/StickyBar';
 import LoadingState from '../components/shared/LoadingState';
@@ -29,7 +30,7 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
 
   const primaryPosterSrc = useMemo(() => {
     const p = localPoster;
-    if (p && p.startsWith('/api')) return p;
+    if (p && p.startsWith('/api')) return withServerUrl(p);
     const mediaType = isMovie ? 'movies' : 'shows';
     if (item.tmdb_id) return posterUrl(mediaType, item.tmdb_id, p);
     return p ? tmdbImgUrl(p, 'w200') : null;
@@ -450,7 +451,7 @@ const Tracker = () => {
           const heroSource = activeWatching?.backdrop || currently?.backdrop || activeWatching?.poster || currently?.poster;
           const heroItem = activeWatching || currently;
           const heroSrc = heroSource?.startsWith('/api')
-            ? heroSource
+            ? withServerUrl(heroSource)
             : (heroItem?.tmdb_id
               ? posterUrl(heroItem.type === 'movie' ? 'movies' : 'shows', heroItem.tmdb_id, heroSource)
               : tmdbImgUrl(heroSource, 'w1280'));
@@ -508,7 +509,7 @@ const Tracker = () => {
                 </div>
                 {activeWatching.poster && (
                   <img 
-                    src={activeWatching.poster.startsWith('/api') ? activeWatching.poster : tmdbImgUrl(activeWatching.poster, 'w200')} 
+                    src={activeWatching.poster.startsWith('/api') ? withServerUrl(activeWatching.poster) : tmdbImgUrl(activeWatching.poster, 'w200')} 
                     alt="" 
                     onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     className="relative z-10 w-full h-full object-cover group-hover/poster:scale-105 transition-transform duration-300" 
@@ -613,7 +614,7 @@ const Tracker = () => {
                 {(currently.poster || currently.tmdb_id) && (
                   <img 
                     src={currently.poster?.startsWith('/api')
-                      ? currently.poster
+                      ? withServerUrl(currently.poster)
                       : (currently.tmdb_id
                         ? posterUrl(currently.type === 'movie' ? 'movies' : 'shows', currently.tmdb_id, currently.poster)
                         : tmdbImgUrl(currently.poster, 'w200'))}
