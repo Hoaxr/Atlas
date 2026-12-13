@@ -239,7 +239,7 @@ export default function UsersTab() {
             {user.email ? (
               <p className="text-xs text-slate-400 truncate">{user.email}</p>
             ) : (
-              <p className="text-xs italic text-slate-500">No email</p>
+              <p className="hidden sm:block text-xs italic text-slate-500">No email</p>
             )}
             <div className="flex sm:hidden flex-wrap items-center gap-1.5 mt-1.5">
               <span className={`${BADGE_CLASS} ${isAdmin ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'}`}>
@@ -285,11 +285,12 @@ export default function UsersTab() {
         <div className="hidden lg:block w-28 shrink-0 text-xs text-slate-400 truncate">{lastLogin || '—'}</div>
 
         {/* Actions */}
-        <div className="shrink-0 flex items-center justify-end gap-2 sm:w-[150px]">
+        <div className="shrink-0 flex items-center justify-end gap-1.5 sm:gap-2 sm:w-[150px]">
           <Button
             size="sm"
             variant="secondary"
             icon={Edit}
+            aria-label={`Edit ${user.username}`}
             onClick={() => setEditingUser({
               ...user,
               password: '',
@@ -298,15 +299,16 @@ export default function UsersTab() {
               can_download: user.permissions?.can_download !== false
             })}
           >
-            Edit
+            <span className="hidden sm:inline">Edit</span>
           </Button>
           <Button
             size="sm"
             variant="danger"
             icon={Trash2}
+            aria-label={`Delete ${user.username}`}
             onClick={() => handleDeleteUser(user.id, user.username)}
           >
-            Delete
+            <span className="hidden sm:inline">Delete</span>
           </Button>
         </div>
       </div>

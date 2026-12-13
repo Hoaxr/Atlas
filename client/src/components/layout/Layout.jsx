@@ -833,7 +833,7 @@ export default function Layout() {
                                         return next;
                                       });
                                     }}
-                                    className="p-0.5 rounded-md text-[#839eb5] hover:text-white transition-colors"
+                                    className="hidden lg:inline-flex p-0.5 rounded-md text-[#839eb5] hover:text-white transition-colors"
                                   >
                                     <ChevronDown className={clsx("w-4 h-4 transition-transform duration-150", settingsExpanded && "rotate-180")} />
                                   </span>
@@ -890,7 +890,7 @@ export default function Layout() {
                         </NavLink>
 
                         {isSettingsItem && settingsExpanded && (
-                          <div className={clsx("ml-5 pl-3 border-l border-[#1c2d46] space-y-0.5 py-0.5", desktopCollapsed && "lg:hidden")}>
+                          <div className={clsx("hidden lg:block ml-5 pl-3 border-l border-[#1c2d46] space-y-0.5 py-0.5", desktopCollapsed && "lg:hidden")}>
                             {SETTINGS_SUB_ITEMS.map((sub) => {
                               const SubIcon = sub.icon;
                               const isSubActive = Boolean(activeSettingsTab && sub.tabs.includes(activeSettingsTab));

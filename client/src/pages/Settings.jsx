@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../lib/api';
 import {
@@ -572,6 +572,8 @@ export default function Settings() {
   };
 
   const handleDeleteEntity = async (endpoint, id) => {
+    const label = endpoint === 'clients' ? 'download client' : endpoint === 'indexers' ? 'indexer' : 'item';
+    if (!(await customConfirm(`Remove this ${label}?`))) return;
     try {
       await api.delete(`/settings/${endpoint}/${id}`);
       fetchSettings();
@@ -778,19 +780,52 @@ export default function Settings() {
     library: 'Library Management',
   };
 
-  const pageTitleParts = activePage === 'hub' ? ['Settings'] : ['Settings'];
+  const pageTitleParts = [{ tab: 'hub', label: 'Settings' }];
   if (activePage === 'general') {
-    pageTitleParts.push('General');
-    if (generalSection !== 'all') pageTitleParts.push(SUB_SECTION_LABELS[generalSection] || generalSection);
+    pageTitleParts.push({ tab: 'general', label: 'General' });
+    if (generalSection !== 'all') pageTitleParts.push({ tab: generalSection, label: SUB_SECTION_LABELS[generalSection] || generalSection });
   } else if (activePage === 'users') {
-    pageTitleParts.push('General', 'Users & Access');
+    pageTitleParts.push({ tab: 'general', label: 'General' }, { tab: 'users', label: 'Users & Access' });
   } else if (activePage === 'services') {
-    pageTitleParts.push('Services');
-    if (serviceSection) pageTitleParts.push(SUB_SECTION_LABELS[serviceSection] || serviceSection);
+    pageTitleParts.push({ tab: 'services', label: 'Services' });
+    if (serviceSection) pageTitleParts.push({ tab: serviceSection, label: SUB_SECTION_LABELS[serviceSection] || serviceSection });
   } else if (activePage === 'media') {
-    pageTitleParts.push('Media');
-    if (mediaSection !== 'all') pageTitleParts.push(SUB_SECTION_LABELS[mediaSection] || mediaSection);
+    pageTitleParts.push({ tab: 'media', label: 'Media' });
+    if (mediaSection !== 'all') pageTitleParts.push({ tab: mediaSection, label: SUB_SECTION_LABELS[mediaSection] || mediaSection });
   }
+
+  const titleRef = useRef(null);
+  const titleKey = pageTitleParts.map((p) => p.label).join('>');
+
+  useLayoutEffect(() => {
+    const el = titleRef.current;
+    if (!el) return undefined;
+
+    const fitHeading = () => {
+      el.style.fontSize = '';
+      if (window.innerWidth >= 640) return;
+
+      const leaf = el.querySelector('[data-title-leaf]');
+      let size = parseFloat(window.getComputedStyle(el).fontSize) || 20;
+      const minSize = 13;
+
+      while (
+        size > minSize &&
+        (el.scrollWidth > el.clientWidth + 1 ||
+          (leaf && leaf.scrollWidth > leaf.clientWidth + 1))
+      ) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    };
+
+    fitHeading();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(fitHeading);
+    if (el.parentElement) observer.observe(el.parentElement);
+    return () => observer.disconnect();
+  }, [titleKey]);
+
   return (
     <div className="space-y-5 max-w-5xl mx-auto">
       <div ref={headerRef} className="flex flex-col gap-3">
@@ -808,14 +843,33 @@ export default function Settings() {
         )}
 
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-100 font-display flex items-center flex-wrap gap-1.5 sm:gap-2 !mb-0">
-            <PageIcon className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 shrink-0 mr-1" />
-            {pageTitleParts.map((part, idx) => (
-              <span key={`${part}-${idx}`} className="inline-flex items-center gap-1.5 sm:gap-2">
-                {idx > 0 && <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-slate-500 shrink-0" />}
-                <span>{part}</span>
-              </span>
-            ))}
+          <h1
+            ref={titleRef}
+            className="text-xl sm:text-3xl font-bold tracking-tight text-slate-100 font-display flex items-center gap-1.5 sm:gap-2 whitespace-nowrap overflow-hidden !mb-0"
+          >
+            <PageIcon className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 shrink-0 mr-0.5 sm:mr-1" />
+            {pageTitleParts.map((part, idx) => {
+              const isLast = idx === pageTitleParts.length - 1;
+              return (
+                <span
+                  key={`${part.tab}-${idx}`}
+                  className={`inline-flex items-center gap-1 sm:gap-2 ${isLast ? 'min-w-0' : 'shrink-0'}`}
+                >
+                  {idx > 0 && <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-slate-500 shrink-0 translate-y-[2.5px] sm:translate-y-[3px]" />}
+                  {isLast ? (
+                    <span data-title-leaf className="truncate">{part.label}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab(part.tab)}
+                      className="text-slate-300 hover:text-cyan-300 transition-colors cursor-pointer"
+                    >
+                      {part.label}
+                    </button>
+                  )}
+                </span>
+              );
+            })}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 !mb-0 font-sans">
             {currentPageMeta
@@ -865,7 +919,7 @@ export default function Settings() {
                   {
                     id: 'preferences',
                     title: 'Preferences',
-                    description: 'Authentication, 2FA, timezone, menu visibility, poster layout and backups.',
+                    description: 'Auth, 2FA, timezone & backups',
                     icon: Sliders,
                     badge: (
                       <SettingsBadge tone={settings.authEnabled ? 'success' : 'neutral'}>
@@ -876,7 +930,7 @@ export default function Settings() {
                   {
                     id: 'notifications',
                     title: 'Notifications',
-                    description: 'Discord, Telegram, Pushover channels and alert triggers.',
+                    description: 'Alert channels & triggers',
                     icon: Bell,
                     badge: (
                       <SettingsBadge tone={notifConnCount > 0 ? 'success' : 'neutral'}>
@@ -887,7 +941,7 @@ export default function Settings() {
                   {
                     id: 'users',
                     title: 'Users & Access',
-                    description: 'Accounts, roles, request quotas and media server user imports.',
+                    description: 'Accounts, roles & quotas',
                     icon: Users,
                     badge: <SettingsBadge tone="info">Access control</SettingsBadge>,
                   },
@@ -936,7 +990,7 @@ export default function Settings() {
                   {
                     id: 'connections',
                     title: 'Media & Metadata',
-                    description: 'TMDB, Simkl, Plex, Jellyfin and Emby connections.',
+                    description: 'TMDB, Simkl, Plex, Jellyfin, Emby',
                     icon: Network,
                     badge: (
                       <SettingsBadge tone={mediaConnCount > 0 ? 'success' : 'neutral'}>
@@ -947,7 +1001,7 @@ export default function Settings() {
                   {
                     id: 'indexers',
                     title: 'Indexers',
-                    description: 'Prowlarr, Jackett, Torznab and Newznab search feeds.',
+                    description: 'Prowlarr, Jackett & Torznab',
                     icon: Search,
                     badge: (
                       <SettingsBadge tone={totalIndexers > 0 ? 'success' : 'neutral'}>
@@ -958,7 +1012,7 @@ export default function Settings() {
                   {
                     id: 'clients',
                     title: 'Download Clients',
-                    description: 'qBittorrent, Deluge, Transmission, SABnzbd, NZBGet and path mapping.',
+                    description: 'Torrent & Usenet clients',
                     icon: Download,
                     badge: (
                       <SettingsBadge tone={clients.length > 0 ? 'success' : 'neutral'}>
@@ -969,7 +1023,7 @@ export default function Settings() {
                   {
                     id: 'subtitles',
                     title: 'Subtitle Providers',
-                    description: 'OpenSubtitles, SubDL, SubSource and search languages.',
+                    description: 'Subtitle sources & languages',
                     icon: Languages,
                     badge: (
                       <SettingsBadge tone={subConnCount > 0 ? 'success' : 'neutral'}>
@@ -980,7 +1034,7 @@ export default function Settings() {
                   {
                     id: 'ai',
                     title: 'AI Providers',
-                    description: 'Google Translate (Free), Gemini, DeepSeek and Claude.',
+                    description: 'Google Translate, Gemini & Claude',
                     icon: Bot,
                     badge: (
                       <SettingsBadge tone={aiConnCount > 0 ? 'success' : 'info'}>
@@ -1022,7 +1076,7 @@ export default function Settings() {
                   {
                     id: 'profiles',
                     title: 'Quality Profiles',
-                    description: 'Resolutions and formats automated searches may grab.',
+                    description: 'Resolutions & quality rules',
                     icon: Settings2,
                     badge: (
                       <SettingsBadge tone={profiles.length > 0 ? 'info' : 'neutral'}>
@@ -1033,7 +1087,7 @@ export default function Settings() {
                   {
                     id: 'release-profiles',
                     title: 'Release Profiles',
-                    description: 'Require preferred terms or block unwanted releases.',
+                    description: 'Preferred & blocked terms',
                     icon: ShieldAlert,
                     badge: (
                       <SettingsBadge tone={releaseProfiles.length > 0 ? 'info' : 'neutral'}>
@@ -1044,14 +1098,14 @@ export default function Settings() {
                   {
                     id: 'naming',
                     title: 'Media Naming',
-                    description: 'Folder and file naming templates for movies, TV, music and books.',
+                    description: 'Folder & file naming templates',
                     icon: FileText,
                     badge: <SettingsBadge tone="neutral">Templates</SettingsBadge>,
                   },
                   {
                     id: 'library',
                     title: 'Library Management',
-                    description: 'Root folders, library scanning and duplicate cleanup.',
+                    description: 'Root folders & library scans',
                     icon: FolderTree,
                     badge: (
                       <SettingsBadge tone={paths.length > 0 ? 'success' : 'neutral'}>

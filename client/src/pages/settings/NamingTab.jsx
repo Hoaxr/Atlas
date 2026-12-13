@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { HelpCircle, X, Tag, Film, Tv, Music, BookOpen, FolderOutput, Copy, Check, RefreshCw, Wand2 } from 'lucide-react';
+import { HelpCircle, X, Tag, Film, Tv, Music, BookOpen, FolderOutput, Copy, Check, FilePenLine, ScanSearch } from 'lucide-react';
 import api from '../../lib/api';
 import Button from '../../components/shared/Button';
 import { SettingsSection, SettingsHeader, SettingsGroup, SettingsLabel } from '../../components/settings/layout';
@@ -171,9 +171,11 @@ export default function NamingTab({ settings, setSettings }) {
       loading={renamingType === type}
       disabled={renamingType !== null}
       onClick={() => handleRenameExisting(type, label)}
-      icon={RefreshCw}
+      icon={FilePenLine}
+      title="Rename Existing Files"
     >
-      Rename Existing Files
+      <span className="sm:hidden">Rename</span>
+      <span className="hidden sm:inline">Rename Existing Files</span>
     </Button>
   );
 
@@ -223,24 +225,24 @@ export default function NamingTab({ settings, setSettings }) {
 
   return (
     <div className="w-full space-y-6 animate-fade-in">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[#1c2d46] bg-[#111927]">
-        <div>
-          <p className="text-xs sm:text-sm font-semibold text-slate-200">Auto-Detect Library Naming</p>
-          <p className="text-[11px] sm:text-xs text-slate-400">
-            Read your existing scanned library to fill in matching naming templates without modifying any files.
-          </p>
-        </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 rounded-2xl border border-[#1c2d46] bg-[#111927]">
+        <p className="text-xs sm:text-sm font-semibold text-slate-200 truncate">Auto-Detect Library Naming</p>
         <Button
           type="button"
           variant="secondary"
           size="sm"
-          icon={Wand2}
+          icon={ScanSearch}
           loading={detecting}
           onClick={handleDetectFromLibrary}
-          className="shrink-0 self-start sm:self-auto"
+          title={detecting ? 'Detecting...' : 'Detect from Library'}
+          className="shrink-0 sm:row-span-2 sm:self-center"
         >
-          {detecting ? 'Detecting...' : 'Detect from Library'}
+          <span className="sm:hidden">{detecting ? 'Detecting...' : 'Detect'}</span>
+          <span className="hidden sm:inline">{detecting ? 'Detecting...' : 'Detect from Library'}</span>
         </Button>
+        <p className="col-span-2 sm:col-span-1 text-[11px] sm:text-xs text-slate-400">
+          Read your existing scanned library to fill in matching naming templates without modifying any files.
+        </p>
       </div>
 
       {/* Movie Naming Section */}
@@ -249,6 +251,7 @@ export default function NamingTab({ settings, setSettings }) {
           title="Movie Naming"
           icon={Film}
           description="Configure how Atlas renames your movie files using custom format tags."
+          inlineActions
         >
           {renderRenameButton('movies', 'movie')}
         </SettingsHeader>
@@ -283,6 +286,7 @@ export default function NamingTab({ settings, setSettings }) {
           title="Episode Naming"
           icon={Tv}
           description="Configure how Atlas renames your TV episode files using custom format tags."
+          inlineActions
         >
           {renderRenameButton('shows', 'episode')}
         </SettingsHeader>
@@ -325,6 +329,7 @@ export default function NamingTab({ settings, setSettings }) {
           title="Audio Naming"
           icon={Music}
           description="Configure how Atlas formats and organizes your music library files."
+          inlineActions
         >
           {renderRenameButton('music', 'music track')}
         </SettingsHeader>
@@ -377,6 +382,7 @@ export default function NamingTab({ settings, setSettings }) {
           title="Book Naming"
           icon={BookOpen}
           description="Configure how Atlas organizes your eBooks and audiobooks."
+          inlineActions
         >
           {renderRenameButton('books', 'book')}
         </SettingsHeader>

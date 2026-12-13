@@ -589,31 +589,35 @@ export default function ServicesPage({
                 description={item.summary}
                 leading={<ProviderLogo id={item.id} size="sm" />}
                 badge={<SettingsBadge tone={item.badge.tone}>{item.badge.label}</SettingsBadge>}
+                compactActions
               >
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={testing[item.id] ? Loader2 : Zap}
                   loading={testing[item.id]}
+                  aria-label={`Test ${item.name}`}
                   onClick={item.onTest}
                 >
-                  Test
+                  <span className="hidden sm:inline">Test</span>
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={Edit}
+                  aria-label={`Edit ${item.name}`}
                   onClick={() => openServiceModal('media', item.id)}
                 >
-                  Edit
+                  <span className="hidden sm:inline">Edit</span>
                 </Button>
                 <Button
                   variant="danger"
                   size="sm"
                   icon={Trash2}
+                  aria-label={`Remove ${item.name}`}
                   onClick={() => disconnectService('media', item.id, item.name)}
                 >
-                  Remove
+                  <span className="hidden sm:inline">Remove</span>
                 </Button>
               </SettingRow>
             ))
@@ -642,11 +646,6 @@ export default function ServicesPage({
                 icon={Bell}
                 title="No notification channels connected"
                 description="Connect Discord, Telegram, or Pushover to receive Atlas alerts."
-                action={
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('notifications')}>
-                    Add Channel
-                  </Button>
-                }
               />
             </div>
           ) : (
@@ -657,31 +656,35 @@ export default function ServicesPage({
                 description={item.summary}
                 leading={<ProviderLogo id={item.id} size="sm" />}
                 badge={<SettingsBadge tone={item.badge.tone}>{item.badge.label}</SettingsBadge>}
+                compactActions
               >
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={testing[item.id] ? Loader2 : Zap}
                   loading={testing[item.id]}
+                  aria-label={`Test ${item.name}`}
                   onClick={item.onTest}
                 >
-                  Test
+                  <span className="hidden sm:inline">Test</span>
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
                   icon={Edit}
+                  aria-label={`Edit ${item.name}`}
                   onClick={() => openServiceModal('notifications', item.id)}
                 >
-                  Edit
+                  <span className="hidden sm:inline">Edit</span>
                 </Button>
                 <Button
                   variant="danger"
                   size="sm"
                   icon={Trash2}
+                  aria-label={`Remove ${item.name}`}
                   onClick={() => disconnectService('notifications', item.id, item.name)}
                 >
-                  Remove
+                  <span className="hidden sm:inline">Remove</span>
                 </Button>
               </SettingRow>
             ))
@@ -689,23 +692,14 @@ export default function ServicesPage({
 
           <div className="pt-4 space-y-4">
             {connectedNotifications.length === 0 && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
-                  <div>
-                    <p className="text-sm font-semibold text-amber-200">Notification channel required for alert triggers</p>
-                    <p className="text-xs text-amber-300/80">
-                      Set up at least one notification channel (Discord, Telegram, or Pushover) before enabling alert triggers.
-                    </p>
-                  </div>
+              <div className="flex items-center gap-2.5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
+                <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+                <div>
+                  <p className="text-sm font-semibold text-amber-200">No notification channel set</p>
+                  <p className="text-xs text-amber-300/80">
+                    Connect Discord, Telegram, or Pushover to enable triggers.
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPicker('notifications')}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-amber-950 bg-amber-400 hover:bg-amber-300 transition-colors shrink-0 w-fit"
-                >
-                  Add Channel
-                </button>
               </div>
             )}
 
@@ -785,29 +779,32 @@ export default function ServicesPage({
                       {testResults.prowlarr?.label || 'Configured'}
                     </SettingsBadge>
                   }
+                  compactActions
                 >
                   <Button
                     variant="secondary"
                     size="sm"
                     icon={testing.prowlarr ? Loader2 : Zap}
                     loading={testing.prowlarr}
+                    aria-label="Test Prowlarr"
                     onClick={() => testProwlarr(settings.prowlarrUrl, settings.prowlarrApiKey)}
                   >
-                    Test
+                    <span className="hidden sm:inline">Test</span>
                   </Button>
-                  <Button variant="secondary" size="sm" icon={Edit} onClick={() => openServiceModal('prowlarr', 'prowlarr')}>
-                    Edit
+                  <Button variant="secondary" size="sm" icon={Edit} aria-label="Edit Prowlarr" onClick={() => openServiceModal('prowlarr', 'prowlarr')}>
+                    <span className="hidden sm:inline">Edit</span>
                   </Button>
                   <Button
                     variant="danger"
                     size="sm"
                     icon={Trash2}
+                    aria-label="Remove Prowlarr"
                     onClick={async () => {
                       if (!(await customConfirm('Remove Prowlarr connection?'))) return;
                       await persistFields({ prowlarrUrl: '', prowlarrApiKey: '' }, 'Prowlarr removed.');
                     }}
                   >
-                    Remove
+                    <span className="hidden sm:inline">Remove</span>
                   </Button>
                 </SettingRow>
               )}
@@ -826,26 +823,29 @@ export default function ServicesPage({
                         {testResults[testKey]?.label || 'Configured'}
                       </SettingsBadge>
                     }
+                    compactActions
                   >
                     <Button
                       variant="secondary"
                       size="sm"
                       icon={testing[testKey] ? Loader2 : Zap}
                       loading={testing[testKey]}
+                      aria-label={`Test ${idx.name}`}
                       onClick={() => testDirectIndexer(testKey, { id: idx.id, url: idx.url, apiKey: idx.api_key })}
                     >
-                      Test
+                      <span className="hidden sm:inline">Test</span>
                     </Button>
-                    <Button variant="secondary" size="sm" icon={Edit} onClick={() => openServiceModal('indexer', idx)}>
-                      Edit
+                    <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${idx.name}`} onClick={() => openServiceModal('indexer', idx)}>
+                      <span className="hidden sm:inline">Edit</span>
                     </Button>
                     <Button
                       variant="danger"
                       size="sm"
                       icon={Trash2}
+                      aria-label={`Remove ${idx.name}`}
                       onClick={() => handleDeleteEntity?.('indexers', idx.id)}
                     >
-                      Remove
+                      <span className="hidden sm:inline">Remove</span>
                     </Button>
                   </SettingRow>
                 );
@@ -904,12 +904,14 @@ export default function ServicesPage({
                       {badge.label}
                     </SettingsBadge>
                   }
+                  compactActions
                 >
                   <Button
                     variant="secondary"
                     size="sm"
                     icon={testing[testKey] ? Loader2 : Zap}
                     loading={testing[testKey]}
+                    aria-label={`Test ${c.name}`}
                     onClick={() => testDownloadClient(testKey, {
                       id: c.id,
                       host: c.host,
@@ -918,23 +920,25 @@ export default function ServicesPage({
                       type: c.type,
                     })}
                   >
-                    Test
+                    <span className="hidden sm:inline">Test</span>
                   </Button>
                   <Button
                     variant="secondary"
                     size="sm"
                     icon={Edit}
+                    aria-label={`Edit ${c.name}`}
                     onClick={() => openServiceModal('client', c)}
                   >
-                    Edit
+                    <span className="hidden sm:inline">Edit</span>
                   </Button>
                   <Button
                     variant="danger"
                     size="sm"
                     icon={Trash2}
+                    aria-label={`Remove ${c.name}`}
                     onClick={() => handleDeleteEntity?.('clients', c.id)}
                   >
-                    Remove
+                    <span className="hidden sm:inline">Remove</span>
                   </Button>
                 </SettingRow>
               );
@@ -1085,26 +1089,29 @@ export default function ServicesPage({
                   description={p.description}
                   leading={<ProviderLogo id={p.id} size="sm" />}
                   badge={<SettingsBadge tone={badge.tone}>{badge.label}</SettingsBadge>}
+                  compactActions
                 >
                   <Button
                     variant="secondary"
                     size="sm"
                     icon={testing[p.id] ? Loader2 : Zap}
                     loading={testing[p.id]}
+                    aria-label={`Test ${p.name}`}
                     onClick={() => testServiceKey(p.id, settings[p.keyField])}
                   >
-                    Test
+                    <span className="hidden sm:inline">Test</span>
                   </Button>
-                  <Button variant="secondary" size="sm" icon={Edit} onClick={() => openServiceModal('subtitle', p.id)}>
-                    Edit
+                  <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${p.name}`} onClick={() => openServiceModal('subtitle', p.id)}>
+                    <span className="hidden sm:inline">Edit</span>
                   </Button>
                   <Button
                     variant="danger"
                     size="sm"
                     icon={Trash2}
+                    aria-label={`Remove ${p.name}`}
                     onClick={() => disconnectService('subtitle', p.id, p.name)}
                   >
-                    Remove
+                    <span className="hidden sm:inline">Remove</span>
                   </Button>
                 </SettingRow>
               );
@@ -1183,6 +1190,7 @@ export default function ServicesPage({
                     {isActive && <SettingsBadge tone="info">Active</SettingsBadge>}
                   </div>
                 }
+                compactActions
               >
                 {!isActive && (
                   <Button
@@ -1198,20 +1206,22 @@ export default function ServicesPage({
                   size="sm"
                   icon={testing[p.id] ? Loader2 : Zap}
                   loading={testing[p.id]}
+                  aria-label={`Test ${p.name}`}
                   onClick={() => testServiceKey(p.id, settings[p.keyField])}
                 >
-                  Test
+                  <span className="hidden sm:inline">Test</span>
                 </Button>
-                <Button variant="secondary" size="sm" icon={Edit} onClick={() => openServiceModal('ai', p.id)}>
-                  Edit
+                <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${p.name}`} onClick={() => openServiceModal('ai', p.id)}>
+                  <span className="hidden sm:inline">Edit</span>
                 </Button>
                 <Button
                   variant="danger"
                   size="sm"
                   icon={Trash2}
+                  aria-label={`Remove ${p.name}`}
                   onClick={() => disconnectService('ai', p.id, p.name)}
                 >
-                  Remove
+                  <span className="hidden sm:inline">Remove</span>
                 </Button>
               </SettingRow>
             );

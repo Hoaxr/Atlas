@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import api from '../../lib/api';
-import { Plus, Trash2, RefreshCw, CheckCircle2, AlertCircle, FolderTree, ChevronDown, Disc, Film, Tv, Music, BookOpen, Download, EyeOff, Loader2 } from 'lucide-react';
+import { Plus, Trash2, FolderSearch, CheckCircle2, AlertCircle, FolderTree, ChevronDown, Disc, Film, Tv, Music, BookOpen, Download, EyeOff, Loader2 } from 'lucide-react';
 import { customAlert } from '../../utils/alerts';
 import { useOutsideClick } from '../../lib/useOutsideClick';
 import DuplicateSection from './DuplicateSection';
@@ -129,21 +129,22 @@ export default function LibraryTab({
           title="Library & Root Folders"
           icon={FolderTree}
           description="Configure the folders where Atlas moves your completed downloads. Atlas will scan these folders to build your library."
+          fullWidthActions
         >
-          <div className="flex items-center gap-2">
-            <div className="relative flex" ref={modeMenuRef}>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex flex-1 sm:flex-initial" ref={modeMenuRef}>
               <button 
                 onClick={() => onScanClick(scanMode)}
                 disabled={isScanning}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-2 px-4 rounded-l-xl flex items-center gap-2 transition-colors disabled:opacity-50 text-sm"
+                className="flex-1 sm:flex-initial justify-center bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-2 px-4 rounded-l-xl flex items-center gap-2 transition-colors disabled:opacity-50 text-sm whitespace-nowrap"
               >
-                {isScanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                {isScanning ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderSearch className="w-4 h-4" />}
                 {isScanning ? 'Scanning...' : 'Scan Now'}
               </button>
               <button
                 onClick={() => setModeMenuOpen(!modeMenuOpen)}
                 disabled={isScanning}
-                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-2 px-2 rounded-r-xl flex items-center transition-colors disabled:opacity-50 border-l border-slate-950/20"
+                className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold py-2 px-2.5 sm:px-2 rounded-r-xl flex items-center justify-center transition-colors disabled:opacity-50 border-l border-slate-950/20 shrink-0"
                 title="Scan mode"
               >
                 <ChevronDown className={`w-4 h-4 transition-transform ${modeMenuOpen ? 'rotate-180' : ''}`} />

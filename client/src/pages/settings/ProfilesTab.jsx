@@ -249,10 +249,10 @@ export default function ProfilesTab({
         icon={activeType === 'video' ? Settings2 : activeType === 'audio' ? Music2 : BookOpen}
         description={
           activeType === 'video'
-            ? 'Resolutions automated searches may grab for movies and TV shows.'
+            ? 'Resolutions grabbed for movies and TV shows.'
             : activeType === 'audio'
-              ? 'Preferred and accepted audio formats for music imports.'
-              : 'Preferred and accepted eBook and audiobook formats.'
+              ? 'Preferred audio formats for music imports.'
+              : 'Preferred eBook and audiobook formats.'
         }
         actions={
           <Button variant="primary" size="sm" icon={Plus} onClick={openAddModal}>
@@ -284,7 +284,7 @@ export default function ProfilesTab({
             return (
               <div
                 key={p.id}
-                className="flex flex-wrap items-center justify-between gap-4 py-3.5 sm:py-4"
+                className="flex items-center justify-between gap-3 sm:gap-4 py-3.5 sm:py-4"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -315,7 +315,7 @@ export default function ProfilesTab({
                   </p>
                 </div>
 
-                <div className="shrink-0 flex flex-wrap items-center gap-2">
+                <div className="shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2">
                   {isVideo && (
                     <Button
                       size="sm"
@@ -334,7 +334,11 @@ export default function ProfilesTab({
                         }
                       }}
                     >
-                      {isDefault ? 'Default' : 'Set Default'}
+                      {isDefault ? (
+                        <span className="hidden sm:inline">Default</span>
+                      ) : (
+                        <span className="hidden sm:inline">Set Default</span>
+                      )}
                     </Button>
                   )}
 
@@ -342,6 +346,7 @@ export default function ProfilesTab({
                     size="sm"
                     variant="secondary"
                     icon={Edit}
+                    title="Edit profile"
                     onClick={() => {
                       if (isVideo) {
                         setModal({ kind: 'video', mode: 'edit', data: { ...p } });
@@ -375,20 +380,21 @@ export default function ProfilesTab({
                       }
                     }}
                   >
-                    Edit
+                    <span className="hidden sm:inline">Edit</span>
                   </Button>
 
                   <Button
                     size="sm"
                     variant="danger"
                     icon={Trash2}
+                    title="Delete profile"
                     onClick={() => {
                       if (isVideo) handleDeleteEntity?.('profiles', p.id);
                       else if (activeType === 'audio') handleDeleteAudioProfile(p.id);
                       else handleDeleteBookProfile(p.id);
                     }}
                   >
-                    Delete
+                    <span className="hidden sm:inline">Delete</span>
                   </Button>
                 </div>
               </div>

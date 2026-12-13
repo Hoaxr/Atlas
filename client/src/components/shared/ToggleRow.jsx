@@ -1,5 +1,4 @@
 import clsx from 'clsx';
-import { SettingRow } from '../settings/layout';
 
 export function PillSwitch({ checked, onChange, disabled = false, label, className = '' }) {
   return (
@@ -77,14 +76,22 @@ export default function ToggleRow({
   }
 
   return (
-    <SettingRow
-      title={title}
-      description={description}
-      icon={Icon}
-      className={className}
-    >
-      {action}
-      <PillSwitch checked={checked} onChange={onChange} disabled={disabled} label={title} />
-    </SettingRow>
+    <div className={clsx('py-3.5 sm:py-4', className)}>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className="w-4 h-4 shrink-0 text-cyan-400" />}
+          <p className="text-xs sm:text-sm font-semibold text-slate-200 leading-snug">{title}</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {action}
+          <PillSwitch checked={checked} onChange={onChange} disabled={disabled} label={title} />
+        </div>
+      </div>
+      {description && (
+        <p className="mt-1 text-[11px] sm:text-xs text-slate-400 leading-relaxed break-words sm:pr-16">
+          {description}
+        </p>
+      )}
+    </div>
   );
 }

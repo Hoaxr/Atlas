@@ -110,25 +110,61 @@ export const SettingsSection = ({
   );
 };
 
-export const SettingsHeader = ({ title, description, icon: Icon, children, className = '' }) => (
-  <div
-    className={clsx(
-      'flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4',
-      className
-    )}
-  >
-    <div className="min-w-0">
-      <h2 className="flex items-center gap-2 text-sm sm:text-base font-semibold text-slate-100">
-        {Icon && (isValidElement(Icon) ? Icon : <Icon className="w-4 h-4 shrink-0 text-cyan-400" />)}
-        <span className="truncate">{title}</span>
-      </h2>
-      {description && (
-        <p className="mt-1 text-[11px] sm:text-xs text-slate-400 leading-relaxed">{description}</p>
+export const SettingsHeader = ({
+  title,
+  description,
+  icon: Icon,
+  children,
+  className = '',
+  fullWidthActions = false,
+  inlineActions = false,
+}) => {
+  if (inlineActions) {
+    return (
+      <div
+        className={clsx(
+          'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 mb-4',
+          className
+        )}
+      >
+        <h2 className="flex items-center gap-2 text-sm sm:text-base font-semibold text-slate-100 min-w-0">
+          {Icon && (isValidElement(Icon) ? Icon : <Icon className="w-4 h-4 shrink-0 text-cyan-400" />)}
+          <span className="truncate">{title}</span>
+        </h2>
+        {children && <div className="shrink-0 sm:row-span-2 sm:self-center">{children}</div>}
+        {description && (
+          <p className="col-span-2 sm:col-span-1 text-[11px] sm:text-xs text-slate-400 leading-relaxed">
+            {description}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={clsx(
+        'flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4',
+        className
+      )}
+    >
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-sm sm:text-base font-semibold text-slate-100">
+          {Icon && (isValidElement(Icon) ? Icon : <Icon className="w-4 h-4 shrink-0 text-cyan-400" />)}
+          <span className="truncate">{title}</span>
+        </h2>
+        {description && (
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-400 leading-relaxed">{description}</p>
+        )}
+      </div>
+      {children && (
+        <div className={clsx(fullWidthActions ? 'w-full sm:w-auto' : 'self-end sm:self-auto', 'shrink-0')}>
+          {children}
+        </div>
       )}
     </div>
-    {children && <div className="self-end sm:self-auto shrink-0">{children}</div>}
-  </div>
-);
+  );
+};
 
 /* ─────────────────────────  rows & fields  ───────────────────────── */
 
@@ -141,15 +177,17 @@ export const SettingRow = ({
   children,
   className = '',
   align = 'center',
+  compactActions = false,
 }) => (
   <div
     className={clsx(
-      'flex flex-col gap-3 py-3.5 sm:flex-row sm:justify-between sm:gap-6 sm:py-4',
+      'flex py-3.5 sm:flex-row sm:justify-between sm:gap-6 sm:py-4',
+      compactActions ? 'flex-row items-center justify-between gap-2.5' : 'flex-col gap-3',
       align === 'start' ? 'sm:items-start' : 'sm:items-center',
       className
     )}
   >
-    <div className="min-w-0 sm:w-[58%]">
+    <div className={clsx('min-w-0', compactActions ? 'flex-1 sm:flex-none sm:w-[58%]' : 'sm:w-[58%]')}>
       <div className="flex items-center gap-2.5">
         {leading}
         <div className="min-w-0">
@@ -167,7 +205,7 @@ export const SettingRow = ({
       </div>
     </div>
     {children && (
-      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:w-[42%] sm:justify-end">
+      <div className={clsx('flex shrink-0 flex-wrap items-center sm:w-[42%] sm:justify-end', compactActions ? 'gap-1.5 sm:gap-2' : 'gap-2')}>
         {children}
       </div>
     )}

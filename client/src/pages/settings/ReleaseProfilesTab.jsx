@@ -145,7 +145,7 @@ export default function ReleaseProfilesTab({
       <SettingsSection
         title="Release Profiles"
         icon={ShieldAlert}
-        description="Accept or reject releases by name — require preferred terms or block unwanted ones."
+        description="Require or block release name terms."
         actions={
           <Button
             variant="primary"
@@ -219,22 +219,24 @@ export default function ReleaseProfilesTab({
                   )}
                 </div>
 
-                <div className="shrink-0 flex flex-wrap items-center gap-2">
+                <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
                   <Button
                     size="sm"
                     variant="secondary"
                     icon={Edit}
+                    title="Edit profile"
                     onClick={() => setModal({ mode: 'edit', data: { ...p } })}
                   >
-                    Edit
+                    <span className="hidden sm:inline">Edit</span>
                   </Button>
                   <Button
                     size="sm"
                     variant="danger"
                     icon={Trash2}
+                    title="Delete profile"
                     onClick={() => handleDeleteProfile?.(p.id)}
                   >
-                    Delete
+                    <span className="hidden sm:inline">Delete</span>
                   </Button>
                 </div>
               </div>
