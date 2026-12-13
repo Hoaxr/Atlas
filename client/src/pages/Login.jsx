@@ -301,36 +301,36 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-[#070b13] flex items-center justify-center p-4">
-      {/* Background decoration */}
+    <div
+      className="min-h-screen bg-[#0a1320] flex items-center justify-center p-4 relative overflow-hidden"
+      style={{
+        paddingTop: 'calc(1rem + env(safe-area-inset-top))',
+        paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))',
+      }}
+    >
+      {/* Subtle ambient glow */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-cyan-500/5 rounded-full blur-[140px]"></div>
-        <div className="absolute bottom-1/4 right-1/4 w-[600px] h-[600px] bg-blue-500/5 rounded-full blur-[140px]"></div>
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-cyan-500/[0.05] rounded-full blur-[130px]" />
       </div>
 
-      <div className="w-full max-w-md relative z-10 animate-fade-in">
-        <div className="glass-panel interactive-glow-card p-8 rounded-3xl shadow-2xl border border-slate-800/80 relative overflow-hidden bg-slate-900/40 backdrop-blur-2xl">
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-500"></div>
-          
-          <div className="text-center mb-8">
-            <div className="group/logo flex items-center justify-center mb-5">
-              <AtlasLogo
-                variant="lockup"
-                className="h-12 w-auto drop-shadow-[0_0_18px_rgba(56,189,248,0.35)] group-hover/logo:scale-105 transition-transform duration-300"
-              />
+      <div className="w-full max-w-[400px] relative z-10 animate-fade-in">
+        <div className="rounded-2xl border border-[#1c2d46] bg-[#111927] p-6 sm:p-8 shadow-2xl shadow-black/40">
+          <div className="text-center mb-7">
+            <div className="flex items-center justify-center">
+              <AtlasLogo variant="lockup" className="h-10 w-auto" />
             </div>
-            <p className="text-slate-400 mt-2 text-sm font-medium">
+            <p className="text-slate-400 mt-3 text-xs sm:text-sm">
               {totpRequired ? 'Complete two-factor authentication' : 'Sign in to access your media manager'}
             </p>
           </div>
 
           {totpRequired ? (
-            <form onSubmit={handleTotpSubmit} className="space-y-6 animate-fade-in">
+            <form onSubmit={handleTotpSubmit} className="space-y-5 animate-fade-in">
               <div className="flex flex-col items-center text-center space-y-2">
-                <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center shadow-lg shadow-cyan-500/10">
-                  <ShieldCheck className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 flex items-center justify-center">
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-slate-100">Two-Factor Authentication</h3>
+                <h3 className="text-sm font-semibold text-slate-100">Two-Factor Authentication</h3>
                 <p className="text-xs text-slate-400 leading-relaxed max-w-xs">
                   Enter the 6-digit code from your authenticator app or an emergency backup recovery code.
                 </p>
@@ -340,9 +340,9 @@ export default function Login() {
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                     {totpCode.includes('-') || /[a-zA-Z]/.test(totpCode) ? (
-                      <KeyRound className="w-5 h-5 text-amber-400 transition-colors" />
+                      <KeyRound className="w-4 h-4 text-amber-400 transition-colors" />
                     ) : (
-                      <Smartphone className="w-5 h-5 text-cyan-400/80 transition-colors" />
+                      <Smartphone className="w-4 h-4 text-cyan-400/80 transition-colors" />
                     )}
                   </div>
                   <input
@@ -352,7 +352,7 @@ export default function Login() {
                     value={totpCode}
                     onChange={e => setTotpCode(e.target.value)}
                     placeholder="6-digit code or recovery code"
-                    className="w-full bg-slate-950/60 border border-slate-800 rounded-xl px-11 py-3 text-center text-lg font-mono tracking-widest text-cyan-300 placeholder:text-sm placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 shadow-inner transition-all"
+                    className="w-full h-11 bg-[#0b111a] border border-[#1c2d46] rounded-xl px-10 text-center text-base font-mono tracking-widest text-cyan-300 placeholder:text-xs placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/60 transition-colors"
                   />
                 </div>
                 {totpError && (
@@ -362,18 +362,18 @@ export default function Login() {
                 )}
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <button
                   type="submit"
                   disabled={loading || !totpCode.trim()}
-                  className="w-full py-3 px-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all hover:scale-[1.01] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-cyan-500/20"
+                  className="w-full h-11 px-4 font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-cyan-500 hover:bg-cyan-400 text-slate-950 cursor-pointer"
                 >
                   {loading ? (
-                    <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
                   ) : (
                     <>
                       Verify & Sign In
-                      <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                      <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
@@ -386,78 +386,77 @@ export default function Login() {
                     setTotpCode('');
                     setTotpError('');
                   }}
-                  className="w-full py-2.5 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
+                  className="w-full py-2 text-xs font-medium text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
                 >
                   Cancel and return to sign in
                 </button>
               </div>
             </form>
           ) : (
-            <form onSubmit={handleAtlasLogin} className="space-y-6">
-            <div className="flex flex-col gap-3">
-              {authOptions.jellyfinConfigured && (
-                <button
-                  type="button"
-                  onClick={handleJellyfinQCInit}
-                  disabled={loading}
-                  className="w-full py-3 px-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2.5 transition-all hover:scale-[1.01] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 group bg-gradient-to-r from-[#00a4dc] to-[#0085b2] text-white shadow-[#00a4dc]/20"
-                >
-                  {loadingMethod === 'jellyfin' ? (
-                    <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <JellyfinLogo className="w-5 h-5 drop-shadow" />
-                      Sign In with Jellyfin
-                    </>
-                  )}
-                </button>
-              )}
+            <form onSubmit={handleAtlasLogin} className="space-y-5">
+              <div className="flex flex-col gap-2.5">
+                {authOptions.jellyfinConfigured && (
+                  <button
+                    type="button"
+                    onClick={handleJellyfinQCInit}
+                    disabled={loading}
+                    className="w-full h-11 px-4 font-semibold text-sm rounded-xl flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 bg-[#00a4dc] hover:bg-[#13b5ec] text-white cursor-pointer"
+                  >
+                    {loadingMethod === 'jellyfin' ? (
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <JellyfinLogo className="w-4 h-4" />
+                        Sign In with Jellyfin
+                      </>
+                    )}
+                  </button>
+                )}
 
-              {authOptions.plexConfigured && (
-                <button
-                  type="button"
-                  onClick={handlePlexLogin}
-                  disabled={loading}
-                  className="w-full py-3 px-4 bg-[#e5a00d] hover:bg-[#cc8e0c] text-slate-900 font-bold rounded-xl shadow-lg shadow-orange-500/20 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50"
-                >
-                  {loadingMethod === 'plex' ? (
-                    <span className="w-5 h-5 border-2 border-slate-900/30 border-t-slate-900 rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      <PlexLogo className="w-5 h-5 drop-shadow" />
-                      Sign In with Plex
-                    </>
-                  )}
-                </button>
-              )}
+                {authOptions.plexConfigured && (
+                  <button
+                    type="button"
+                    onClick={handlePlexLogin}
+                    disabled={loading}
+                    className="w-full h-11 px-4 bg-[#e5a00d] hover:bg-[#f0ae1e] text-slate-950 font-semibold text-sm rounded-xl flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    {loadingMethod === 'plex' ? (
+                      <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
+                    ) : (
+                      <>
+                        <PlexLogo className="w-4 h-4" />
+                        Sign In with Plex
+                      </>
+                    )}
+                  </button>
+                )}
 
-              {(authOptions.jellyfinConfigured || authOptions.plexConfigured) && (
-                <div className="flex items-center gap-4 my-2">
-                  <div className="h-px bg-slate-800 flex-1"></div>
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">OR</span>
-                  <div className="h-px bg-slate-800 flex-1"></div>
-                </div>
-              )}
+                {(authOptions.jellyfinConfigured || authOptions.plexConfigured) && (
+                  <div className="flex items-center gap-3 my-1.5">
+                    <div className="h-px bg-[#1c2d46] flex-1" />
+                    <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">or</span>
+                    <div className="h-px bg-[#1c2d46] flex-1" />
+                  </div>
+                )}
 
-              {!showAtlasLogin ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAtlasLogin(true)}
-                  className="w-full py-3 px-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all hover:bg-slate-800 text-slate-300 border border-slate-700 bg-slate-900/50 hover:text-white"
-                >
-                  <Shield className="w-5 h-5" />
-                  Sign In with Atlas Account
-                </button>
-              ) : (
-                <div className="space-y-6 animate-fade-in">
-                  <div className="space-y-4">
+                {!showAtlasLogin ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAtlasLogin(true)}
+                    className="w-full h-11 px-4 font-medium text-sm rounded-xl flex items-center justify-center gap-2 transition-colors bg-[#0b111a] hover:bg-[#152236] text-slate-200 border border-[#1c2d46] hover:border-slate-600 cursor-pointer"
+                  >
+                    <Shield className="w-4 h-4 text-cyan-400" />
+                    Sign In with Atlas Account
+                  </button>
+                ) : (
+                  <div className="space-y-4 animate-fade-in">
                     <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
                         Username
                       </label>
                       <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                          <User className="w-5 h-5 text-slate-500" />
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                          <User className="w-4 h-4 text-slate-500" />
                         </div>
                         <input
                           type="text"
@@ -466,50 +465,49 @@ export default function Login() {
                           autoComplete="username"
                           value={username}
                           onChange={e => setUsername(e.target.value)}
-                          className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
+                          className="w-full h-11 bg-[#0b111a] border border-[#1c2d46] rounded-xl pl-10 pr-4 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/60 transition-colors placeholder:text-slate-600 text-sm"
                           placeholder="Enter username"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
                         Password
                       </label>
                       <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                          <Lock className="w-5 h-5 text-slate-500" />
+                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                          <Lock className="w-4 h-4 text-slate-500" />
                         </div>
                         <PasswordInput
                           required
                           autoComplete="current-password"
                           value={password}
                           onChange={e => setPassword(e.target.value)}
-                          className="w-full bg-slate-950/40 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/50 transition-all placeholder:text-slate-650 shadow-inner text-sm"
+                          className="w-full h-11 bg-[#0b111a] border border-[#1c2d46] rounded-xl pl-10 pr-4 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/60 transition-colors placeholder:text-slate-600 text-sm"
                           placeholder="••••••••"
                         />
                       </div>
                     </div>
-                  </div>
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full py-3 px-4 font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all hover:scale-[1.01] hover:brightness-105 active:scale-[0.99] disabled:opacity-50 group bg-gradient-to-r from-cyan-500 via-sky-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white shadow-cyan-500/20"
-                  >
-                    {loadingMethod === 'atlas' ? (
-                      <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <>
-                        Sign In to Atlas
-                        <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
-            </div>
-          </form>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="w-full h-11 px-4 font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-cyan-500 hover:bg-cyan-400 text-slate-950 cursor-pointer mt-1"
+                    >
+                      {loadingMethod === 'atlas' ? (
+                        <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
+                      ) : (
+                        <>
+                          Sign In to Atlas
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            </form>
           )}
         </div>
       </div>
@@ -523,34 +521,34 @@ export default function Login() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col relative"
+            className="bg-[#111927] border border-[#1c2d46] rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col relative"
           >
-            <button 
+            <button
               onClick={closeQCModal}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors"
+              className="absolute top-4 right-4 text-slate-400 hover:text-white transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
-            
+
             <div className="p-6 text-center">
-              <div className="w-16 h-16 bg-[#00a4dc]/10 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-[#00a4dc]/20">
-                <Smartphone className="w-8 h-8 text-[#00a4dc]" />
+              <div className="w-12 h-12 bg-[#00a4dc]/10 rounded-xl flex items-center justify-center mx-auto mb-4 border border-[#00a4dc]/20">
+                <Smartphone className="w-6 h-6 text-[#00a4dc]" />
               </div>
-              <h2 className="text-xl font-bold text-white mb-2">Jellyfin Quick Connect</h2>
-              <p className="text-slate-400 text-sm mb-6">
-                Open Jellyfin on an already authorized device (like your phone or PC), go to <strong className="text-white">Quick Connect</strong> in the menu, and enter the code below:
+              <h2 className="text-lg font-bold text-white mb-2">Jellyfin Quick Connect</h2>
+              <p className="text-slate-400 text-xs leading-relaxed mb-5">
+                Open Jellyfin on an already authorized device, go to <strong className="text-white">Quick Connect</strong> in the menu, and enter the code below:
               </p>
-              
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 mb-6">
+
+              <div className="bg-[#0b111a] border border-[#1c2d46] rounded-xl p-4 mb-5">
                 {qcCode ? (
-                  <div className="text-4xl font-black text-white tracking-[0.2em]">{qcCode}</div>
+                  <div className="text-3xl font-black text-white tracking-[0.2em] font-mono">{qcCode}</div>
                 ) : (
                   <div className="flex justify-center py-2">
-                    <span className="w-8 h-8 border-2 border-[#00a4dc]/30 border-t-[#00a4dc] rounded-full animate-spin" />
+                    <span className="w-7 h-7 border-2 border-[#00a4dc]/30 border-t-[#00a4dc] rounded-full animate-spin" />
                   </div>
                 )}
               </div>
-              
+
               <p className="text-xs text-slate-500">
                 Waiting for authorization...
               </p>

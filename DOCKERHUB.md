@@ -168,6 +168,12 @@ Your database and settings in `/app/server/data` are preserved across updates.
 
 Atlas also provides companion **iOS** (`Atlas.ipa`) and **Android** (`Atlas.apk`) apps that connect to your self-hosted container over HTTPS or local LAN HTTP:
 
+<p>
+  <a href="https://github.com/Hoaxr/Atlas/releases"><img src="https://raw.githubusercontent.com/Hoaxr/Atlas/main/assets/ios.png" alt="Download for iOS" width="195" /></a>
+  &nbsp;
+  <a href="https://github.com/Hoaxr/Atlas/releases"><img src="https://raw.githubusercontent.com/Hoaxr/Atlas/main/assets/android.png" alt="Download for Android" width="195" /></a>
+</p>
+
 - Download `Atlas.ipa` or `Atlas.apk` from [GitHub Releases](https://github.com/Hoaxr/Atlas/releases) (or the [iOS](https://github.com/Hoaxr/Atlas/actions/workflows/ios-ipa.yml) / [Android](https://github.com/Hoaxr/Atlas/actions/workflows/android-apk.yml) workflow artifacts).
 
 ---

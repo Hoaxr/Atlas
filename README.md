@@ -163,6 +163,12 @@ All service credentials (TMDB, Prowlarr/indexers, download clients, Plex/Jellyfi
 
 Atlas includes native **iOS** (`.ipa`) and **Android** (`.apk`) companion apps built with Capacitor:
 
+<p>
+  <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/ios.png" alt="Download for iOS" width="195" /></a>
+  &nbsp;
+  <a href="https://github.com/Hoaxr/Atlas/releases"><img src="assets/android.png" alt="Download for Android" width="195" /></a>
+</p>
+
 - **Downloads:** Grab `Atlas.ipa` (for sideloading via AltStore/SideStore) or `Atlas.apk` (direct install) from [GitHub Releases](https://github.com/Hoaxr/Atlas/releases) or the [iOS](https://github.com/Hoaxr/Atlas/actions/workflows/ios-ipa.yml) / [Android](https://github.com/Hoaxr/Atlas/actions/workflows/android-apk.yml) GitHub Actions builds.
 - **Connecting:** Point the app to your Atlas server using either your HTTPS domain (e.g. `https://atlas.example.com`) or a local LAN URL (e.g. `http://192.168.1.50:9898`).
 - **Update Checks:** The notification bell automatically alerts you when a newer iOS or Android build is available on GitHub.
