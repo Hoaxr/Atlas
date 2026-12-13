@@ -12,4 +12,9 @@ server/tests
 server/eslint.config.js
 client/eslint.config.js
 client/scripts
+client/ios
+client/android
+test
+.github
+.vscode
 .DS_Store
