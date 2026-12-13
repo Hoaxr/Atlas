@@ -1,187 +1,209 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Hoaxr/Atlas/main/assets/logo.png">
-    <img src="https://raw.githubusercontent.com/Hoaxr/Atlas/main/assets/logo-light.png" alt="Atlas — media manager" width="420">
+    <img src="https://raw.githubusercontent.com/Hoaxr/Atlas/main/assets/logo-light.png" alt="Atlas" width="380">
   </picture>
-  <p><strong>The modern, all-in-one media command center — discovery, downloads, subtitles, and lossless streaming in a single lightweight container.</strong></p>
-  <p>
-    <strong>Replace the *arr stack</strong> — Radarr • Sonarr • Lidarr • Bazarr • Tautulli • Overseerr<br>
-    <em>Built for speed, simplicity, and complete control over your home media.</em>
-  </p>
+
+  <h3>Self-hosted all-in-one media management command center</h3>
+  <p>Unify movies, TV shows, music, books, downloads, subtitles, user requests, and playback monitoring in a single container.</p>
+
   <p>
     <a href="https://hub.docker.com/r/bdekkernl/atlas"><img src="https://img.shields.io/docker/pulls/bdekkernl/atlas?style=flat-square&logo=docker&logoColor=white&label=Docker%20Pulls" alt="Docker Pulls" /></a>
-    <a href="https://github.com/Hoaxr/Atlas/releases"><img src="https://img.shields.io/github/v/release/Hoaxr/Atlas?style=flat-square&color=emerald&label=Release" alt="Latest Release" /></a>
-    <a href="https://github.com/Hoaxr/Atlas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License" /></a>
-    <a href="https://bdekker.nl"><img src="https://img.shields.io/badge/Website-BDekker.nl-cyan?style=flat-square" alt="Website" /></a>
+    <a href="https://github.com/Hoaxr/Atlas/releases"><img src="https://img.shields.io/github/v/release/Hoaxr/Atlas?style=flat-square&label=Release" alt="Latest Release" /></a>
+    <a href="https://github.com/Hoaxr/Atlas/actions/workflows/docker.yml"><img src="https://img.shields.io/github/actions/workflow/status/Hoaxr/Atlas/docker.yml?style=flat-square&label=Build" alt="Build Status" /></a>
+    <a href="https://bdekker.nl"><img src="https://img.shields.io/badge/Author-BDekker.nl-06b6d4?style=flat-square" alt="BDekker.nl" /></a>
   </p>
+
   <p>
-    <img src="https://raw.githubusercontent.com/Hoaxr/Atlas/main/assets/atlas-dashboard.png" alt="Atlas Dashboard" width="800" />
+    <a href="#installation">Installation</a> •
+    <a href="#features">Features</a> •
+    <a href="#configuration">Configuration</a> •
+    <a href="https://hub.docker.com/r/bdekkernl/atlas">Docker Hub</a> •
+    <a href="https://github.com/Hoaxr/Atlas/issues">Issues</a>
   </p>
-  <br>
 </div>
 
-## What is Atlas?
+---
 
-**Atlas** is a fast, beautiful, self-hosted media management platform designed to replace the complexity and resource bloat of running half a dozen separate services. 
+## Introduction
 
-Instead of juggling Radarr, Sonarr, Lidarr, Bazarr, Tautulli, and Overseerr across multiple ports and containers, Atlas unifies your entire media ecosystem into **one sleek interface**. From one-click movie and show discovery to automated download client routing, lossless FLAC streaming, real-time activity tracking, and AI-assisted subtitle repair — Atlas handles the heavy lifting with zero bloat.
+**Atlas** is a self-hosted media management platform built to replace the overhead of running separate Radarr, Sonarr, Lidarr, Bazarr, Tautulli, and Overseerr instances.
+
+It brings discovery, automated downloading, library organization, subtitle synchronization, user requests, and active stream monitoring into one interface backed by a single SQLite database — with companion **iOS** and **Android** apps for mobile access. Atlas is designed for home server and NAS users who want full control over their media stack without managing half a dozen containers and ports.
 
 ---
 
-## Features ✨
+## Interface Preview
 
-### 🎬 Movies & TV Shows (Radarr / Sonarr)
-- **Unified Media Tracking** — Monitor existing and upcoming Movies, TV Shows, seasons, and episodes with real-time status indicators (*monitored, downloaded, downloading, missing, partial*).
-- **Smart Discovery (TMDB)** — Discover trending releases, explore upcoming theatrical and digital releases, and add them with one click.
-- **Interactive Calendar** — Track theatrical debuts, physical/digital release dates, and TV airings with an intuitive calendar view.
-- **Interactive Trailer Playback** — Play official trailers directly from high-contrast poster buttons and media details modals, with automatic YouTube fallbacks.
-- **Detailed Media Views** — Full cast & crew with person filmographies, season/episode overviews, and community ratings.
-- **Custom Renaming & Artwork** — Automated file renaming using customizable token templates (`{Title} ({Year}) [{Quality}]`) and automatic high-resolution poster/backdrop retrieval.
-- **Smart Cleanup Candidates** — Automated scoring algorithm identifies safe-to-delete movies based on franchise detection, TMDB rating, watch status, age, and file size. Includes one-click library removal or disk file deletion.
-- **Season 0 Specials Management** — Clutter-free season tracking with automated filtering and purging of unwanted season 0 extra files.
-
-### 🎵 Music Management & Streaming (Lidarr + Web Player)
-- **Artist Discographies (MusicBrainz)** — Automatically import complete artist discographies, release years, cover artwork, and official tracklists.
-- **Interactive Album Carousel** — Smooth horizontal album carousel on artist pages with instant tracklist selection and high-contrast active rings.
-- **Compact Circular Status Badges** — Clean status indicators on every album artwork:
-  - `(✔)` **Downloaded** — Dark circular badge with emerald checkmark.
-  - `(✕)` **Missing** — Dark circular badge with rose cross.
-  - `(!)` **Partial** — Dark circular badge with amber warning icon showing downloaded vs. expected count.
-- **Canonical Release Resolution** — Smart release filtering prioritizes standard canonical album editions over promotional deluxe bundles, preventing single tracks from showing as phantom "Disc 2" missing tracks while still preserving local bonus tracks.
-- **Accurate Media Format Tags** — Format pills (`FLAC 16B`, `FLAC 24B`, `MP3 320`) are strictly derived from actual files on disk, ensuring un-downloaded albums never show misleading format tags.
-- **Floating Lossless Web Audio Player**:
-  - Persistent floating audio player engineered with high-elevation z-index that stays active across all page navigations.
-  - Full playback controls: play/pause, scrubbable progress bar, elapsed/remaining time, volume slider with mute toggle, shuffle, and repeat modes.
-  - Integrated Playlist Queue modal and dynamic audio visualizer.
-  - Direct FLAC and MP3 streaming with browser-native audio buffering.
-
-### 🔤 Subtitle Management & Speech-Sync (Bazarr)
-- **Multi-Provider Search** — Automatically search and download subtitles across **OpenSubtitles**, **SubDL**, and **SubSource**.
-- **Automated Speech-to-Subtitle Sync & Auto-Repair** — Built-in Voice Activity Detection (VAD) audio extraction and FFmpeg alignment to automatically repair out-of-sync subtitle offsets, framerate drift, and timing discrepancies.
-- **Intelligent Forced Subtitle Reclassification** — Automatic classification detects low-cue foreign dialogue and commentary tracks, eliminating duration mismatch false-positives.
-- **AI-Powered Translation** — Auto-translate subtitle tracks into your preferred languages using **Claude (Anthropic)**, **DeepSeek**, or **Google Cloud Translate**.
-- **Embedded & External Language Badges** — Visual indicators showing existing embedded audio/subtitle languages and newly fetched external `.srt` tracks on every media card.
-
-### 📥 Download Clients & Indexers
-- **Supported Download Clients** — Full two-way integration with **qBittorrent**, **Transmission**, **Deluge**, **rTorrent**, **SABnzbd**, and **NZBGet**.
-- **Real-Time Downloads Queue**:
-  - Live speeds, progress bars, ETA calculations, pause/resume, and bulk selection/delete.
-  - **Graceful Magnet Metadata (`metaDL`) Handling** — Shows an active *"Fetching Metadata..."* status with a spinner instead of raw 40-character hex hashes, and safely reports *"Size: Retrieving..."* instead of `NaN`.
-  - **Clean Single-Title Display** — Strips redundant duplicate subtext, cleans up HTML entities (`&ouml;` → `ö`), and removes broken trailing punctuation.
-- **Prowlarr Integration** — Native indexer support for automated background searches and manual interactive release grab modals.
-- **Quality & Release Profiles** — Enforce preferred resolutions (1080p, 4K HDR/DV), audio formats (FLAC, MP3 320k), preferred release groups, and automatic quality upgrades.
-
-### 👥 Users, Requests & Activity (Overseerr / Tautulli)
-- **User Request Portal** — Dedicated portal for family and users to discover and request movies, TV shows, and music with admin approval workflows.
-- **Media Server User Sync** — Auto-discover and import existing user profiles from **Plex**, **Jellyfin**, and **Emby**.
-- **Real-Time Presence & Activity** — Live WebSocket online/offline presence tracking and playback activity monitoring.
-- **JWT Role-Based Auth** — Secure authentication with granular permissions for administrators vs. standard users.
+<div align="center">
+  <img src="docs/screenshots/dashboard.png" alt="Atlas Dashboard" width="900" />
+  <p><em>Atlas library view with poster grid, quality/subtitle indicators, and quick actions.</em></p>
+</div>
 
 ---
 
-## Quick Start 🐳
+## Features
 
-Deploy Atlas with Docker Compose in under two minutes:
+### Media Management
+- **Movies & TV Shows** — Discover trending and upcoming releases via TMDB, monitor seasons and episodes, view cast/crew filmographies, play trailers, and manage release calendars.
+- **Music** — Import artist discographies via MusicBrainz and Deezer, track album completeness (`FLAC`, `MP3`), and stream directly through the persistent floating web audio player.
+- **Books** — Manage eBooks (`EPUB`, `PDF`, etc.) and audiobooks (`M4B`, `MP3`, etc.) with Open Library metadata and built-in reading/listening progress tracking.
 
-### 1. Create your `.env` file
+### Automation & Downloads
+- **Download Clients** — Two-way integration with **qBittorrent**, **Transmission**, **Deluge**, **rTorrent**, **SABnzbd**, and **NZBGet**.
+- **Indexers** — Connect **Prowlarr** or direct **Torznab**, **Newznab**, and **Jackett** indexers with automated background searches and interactive manual search.
+- **Post-Processing & Naming** — Automatic hardlinking/copying, remote-to-local path mapping, custom naming templates (with auto-detection from existing libraries), and executable payload quarantine checks.
+- **Subtitles** — Multi-provider search (**OpenSubtitles**, **SubDL**, **SubSource**), FFmpeg speech-to-subtitle sync and drift repair, forced subtitle reclassification, and AI translation (**Claude**, **DeepSeek**, **Google Gemini**, **Google Translate**).
+
+### Monitoring, Requests & Security
+- **Stream & Watch Activity** — Live session monitoring and watch history tracking for **Plex**, **Jellyfin**, and **Emby**.
+- **User Request Portal** — Dedicated request portal with weekly user quotas, admin approval workflows, and media server user imports.
+- **Notifications** — Alerts for grabs, imports, system health, and requests via **Discord**, **Telegram** (including bot commands), and **Pushover**.
+- **Security** — JWT authentication, role-based access control, optional **TOTP Two-Factor Authentication (2FA)** with recovery codes, and rate limiting.
+- **Mobile Apps** — Capacitor builds for **iOS** (`.ipa`) and **Android** (`.apk`) with built-in update notifications.
+
+---
+
+## Installation
+
+### Prerequisites
+- Docker and Docker Compose
+- A free [TMDB API Key](https://www.themoviedb.org/documentation/api) (configured in the web UI during setup)
+- Host directories for your config and media libraries
+
+### 1. Create a `.env` file
+
+Generate a 32-byte hex `JWT_SECRET` in the same directory as your `docker-compose.yml`:
+
 ```bash
-cat > .env << 'EOF'
-JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
-TMDB_API_KEY=your_tmdb_api_key_here
+cat > .env << EOF
+JWT_SECRET=$(openssl rand -hex 32)
 EOF
 ```
 
 ### 2. Create `docker-compose.yml`
+
 ```yaml
 services:
   atlas:
     image: bdekkernl/atlas:latest
     container_name: Atlas
     restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
     ports:
-      - '9898:9898'
+      - "9898:9898"
     environment:
+      - PUID=1000
+      - PGID=1000
       - TZ=Europe/Amsterdam
       - NODE_ENV=production
       - PORT=9898
+      - CORS_ORIGIN=http://localhost:9898
       - JWT_SECRET=${JWT_SECRET}
-      - TMDB_API_KEY=${TMDB_API_KEY}
     volumes:
-      - '/path/to/atlas/config:/app/server/data'
-      - '/path/to/movies:/data/movies'
-      - '/path/to/tvshows:/data/tvshows'
-      - '/path/to/music:/data/music'
-      - '/path/to/downloads:/data/downloads'
+      - /path/to/atlas/config:/app/server/data
+      - /path/to/movies:/data/movies
+      - /path/to/tvshows:/data/tvshows
+      - /path/to/music:/data/music
+      - /path/to/books:/data/books
+      - /path/to/downloads:/data/downloads
 ```
 
-### 3. Launch
+> **Note:** If you run Atlas behind a reverse proxy on `localhost`, you can bind the port to `127.0.0.1:9898:9898` and set `CORS_ORIGIN` to your public URL (for example, `https://atlas.example.com`).
+
+### 3. Start Atlas
+
 ```bash
 docker compose up -d
 ```
-Open **`http://localhost:9898`** in your browser and complete the initial setup!
 
-> ⚠️ **Prerequisite**: Get a free [TMDB API Key](https://www.themoviedb.org/documentation/api) before starting.
+Open `http://localhost:9898` in your browser and follow the first-time setup wizard to create your admin account, enter your TMDB API key, and connect your library folders, download clients, and indexers.
 
----
+### Updating
 
-## Volume Mounts 📁
-
-| Container Path | Description | Required |
-|---|---|:---:|
-| `/app/server/data` | Database (`database.sqlite`), artwork cache, and application settings | **Yes** |
-| `/data/movies` | Movies storage directory | Optional |
-| `/data/tvshows` | TV Shows storage directory | Optional |
-| `/data/music` | Music albums & artist discographies library | Optional |
-| `/data/downloads` | Completed downloads directory from your torrent/usenet client | Optional |
+```bash
+docker compose pull
+docker compose up -d
+```
 
 ---
 
-## Environment Variables 🌐
+## Configuration
+
+### Environment Variables
 
 | Variable | Required | Default | Description |
-|---|:---:|:---:|---|
-| `JWT_SECRET` | **Yes** | — | Random 32+ character string for JWT session signing |
-| `TMDB_API_KEY` | **Yes** | — | The Movie Database API key |
-| `PORT` | No | `9898` | Web UI and server port |
-| `TZ` | No | `UTC` | Timezone (e.g. `Europe/Amsterdam`, `America/New_York`) |
-| `NODE_ENV` | No | `production` | Environment mode (`production` / `development`) |
-| `CORS_ORIGIN` | No | `http://localhost:9898` | Allowed CORS origin (useful behind reverse proxies) |
-| `ANTHROPIC_API_KEY` | No | — | Optional Claude API key for AI subtitle translations |
-| `DEEPSEEK_API_KEY` | No | — | Optional DeepSeek API key for AI subtitle translations |
-| `GOOGLE_API_KEY` | No | — | Optional Google Cloud API key for subtitle translation |
+| --- | :---: | --- | --- |
+| `JWT_SECRET` | Yes | — | Random secret used to sign authentication tokens (generate with `openssl rand -hex 32`). |
+| `PORT` | No | `9898` | HTTP server and Web UI port inside the container. |
+| `TZ` | No | `UTC` | Container timezone (for example, `Europe/Amsterdam`). |
+| `PUID` | No | `1000` | User ID used for file ownership inside `/app/server/data`. |
+| `PGID` | No | `1000` | Group ID used for file ownership inside `/app/server/data`. |
+| `CORS_ORIGIN` | No | `http://localhost:9898` | Allowed origin(s) for browser requests (comma-separated if multiple). |
+| `NODE_ENV` | No | `production` | Node runtime environment. |
+
+### Volume Mappings
+
+| Container Path | Required | Purpose |
+| --- | :---: | --- |
+| `/app/server/data` | Yes | SQLite database (`database.sqlite`), cached artwork, and settings. |
+| `/data/movies` | No | Movie library root folder. |
+| `/data/tvshows` | No | TV show library root folder. |
+| `/data/music` | No | Music library root folder. |
+| `/data/books` | No | eBooks and audiobooks root folder. |
+| `/data/downloads` | No | Completed downloads directory shared with your download client. |
+
+All service credentials (TMDB, Prowlarr/indexers, download clients, Plex/Jellyfin/Emby, subtitle providers, AI translation keys, and notification webhooks) are configured directly in **Settings** and stored in the database.
 
 ---
 
-## First Run Guide 🚀
+## Mobile Apps (iOS & Android)
 
-1. Open **`http://localhost:9898`**
-2. Head to **Settings → API** and verify your **TMDB API Key**.
-3. Under **Settings → Library**, configure your media library folders:
-   - Movies: `/data/movies`
-   - TV Shows: `/data/tvshows`
-   - Music: `/data/music`
-4. Connect your download client (**Settings → Clients**) and indexers via Prowlarr (**Settings → Indexers**).
-5. Set up your **Quality Profiles** and start tracking your favorite movies, shows, and albums!
+Atlas includes native **iOS** (`.ipa`) and **Android** (`.apk`) companion apps built with Capacitor:
+
+- **Downloads:** Grab `Atlas.ipa` (for sideloading via AltStore/SideStore) or `Atlas.apk` (direct install) from [GitHub Releases](https://github.com/Hoaxr/Atlas/releases) or the [iOS](https://github.com/Hoaxr/Atlas/actions/workflows/ios-ipa.yml) / [Android](https://github.com/Hoaxr/Atlas/actions/workflows/android-apk.yml) GitHub Actions builds.
+- **Connecting:** Point the app to your Atlas server using either your HTTPS domain (e.g. `https://atlas.example.com`) or a local LAN URL (e.g. `http://192.168.1.50:9898`).
+- **Update Checks:** The notification bell automatically alerts you when a newer iOS or Android build is available on GitHub.
 
 ---
 
-## Tech Stack 🛠️
+## Technology Stack
 
-- **Frontend**: React 18, Vite 5, Tailwind CSS, Lucide Icons, React Router 7
-- **Backend**: Node.js 22+, Express, Native `node:sqlite` (zero external SQLite binary dependencies)
-- **Real-Time Engine**: WebSockets (`ws`) for instant presence and queue updates
-- **Audio & Media Processing**: HTML5 Web Audio API, FFmpeg metadata analysis & VAD speech sync
-- **External Integrations**: TMDB, MusicBrainz, Cover Art Archive, SubDL, SubSource, OpenSubtitles, Prowlarr, Plex, Jellyfin, Emby
-
----
-
-## Contributing & Support 💬
-
-- 📖 **Documentation & Source**: [GitHub Repository](https://github.com/Hoaxr/Atlas)
-- 🐛 **Issue Tracker**: [GitHub Issues](https://github.com/Hoaxr/Atlas/issues)
-- 🐳 **Docker Hub**: [bdekkernl/atlas](https://hub.docker.com/r/bdekkernl/atlas)
-- 🌐 **Project Home**: [BDekker.nl](https://bdekker.nl)
+- **Frontend:** React 19, Vite 8, Tailwind CSS 4, React Router 7, Framer Motion, Lucide React, Axios, Capacitor 9 (iOS & Android)
+- **Backend:** Node.js 22, Express 5, WebSocket (`ws`), `node-cron`, `bcrypt`, `jsonwebtoken`, `helmet`
+- **Database:** Built-in `node:sqlite` (SQLite in WAL mode)
+- **Runtime Tools:** FFmpeg (included in the Docker image for media probing and subtitle synchronization)
 
 ---
 
-<p align="center">Made with ❤️ by <a href="https://github.com/Hoaxr">Hoaxr</a> • <a href="https://bdekker.nl">BDekker.nl</a></p>
+## Roadmap
+
+### Completed
+- Unified Movies, TV Shows, Music, and Books management
+- Automated download client, indexer, and post-processing pipelines
+- Subtitle search, FFmpeg speech-sync repair, and AI translation
+- Plex/Jellyfin/Emby active stream monitoring and user request portal
+- TOTP Two-Factor Authentication and security hardening
+- GitHub Actions builds for Docker (`linux/amd64`), iOS (`.ipa`), and Android (`.apk`)
+
+### In Progress
+- Mobile UI/UX refinements across settings and library views
+- Automated mobile app release and update workflows
+
+### Planned
+- Multi-architecture Docker builds (`linux/arm64`)
+- Expanded automated end-to-end test coverage
+
+---
+
+## Support & Contributing
+
+- **Bug Reports & Feature Requests:** Open an issue on [GitHub Issues](https://github.com/Hoaxr/Atlas/issues) with steps to reproduce, container logs, and your Atlas version.
+- **Contributions:** Fork the repository, create a feature branch, run `npm run lint` and `npm test`, and submit a pull request.
+
+---
+
+## License
+
+No `LICENSE` file is currently included in this repository. All rights remain reserved by the author until an explicit license is added.
