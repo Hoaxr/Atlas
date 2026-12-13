@@ -580,17 +580,22 @@ const syncWatchedAnime = async () => {
 };
 
 const syncWatched = async () => {
+  if (!getSimklClientId() || !getSimklAccessToken()) {
+    return { skipped: true, message: 'Simkl is not connected.' };
+  }
   const enabled = db.prepare("SELECT value FROM settings WHERE key = 'simklWatchedSync'").get();
   if (!enabled || enabled.value !== 'true') {
     console.log('[SimklSync] Simkl watched sync is disabled in Settings.');
-    return;
+    return { skipped: true, message: 'Simkl watched sync is disabled in Settings.' };
   }
   console.log('[SimklSync] Starting watched status sync...');
   // Pull from Simkl to update local database (movies, shows, anime)
   const movieCount = await syncWatchedMovies();
   const showCount = await syncWatchedShows();
   const animeCount = await syncWatchedAnime();
-  console.log(`[SimklSync] Sync complete — ${movieCount} movies, ${showCount} shows, ${animeCount} anime marked as watched.`);
+  const summary = `Synced ${movieCount} movies, ${showCount} shows, ${animeCount} anime from Simkl.`;
+  console.log(`[SimklSync] ${summary}`);
+  return summary;
 };
 
 /**

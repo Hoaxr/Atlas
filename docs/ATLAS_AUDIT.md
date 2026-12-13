@@ -35,7 +35,7 @@ All 20 test suites containing **139 automated tests** (including end-to-end medi
 
 ### Domain 3: Download Client Integration
 - **Status:** Complete & Working
-- **Supported Clients:** qBittorrent, Deluge, Transmission, rTorrent, NZBGet, SABnzbd.
+- **Supported Clients:** qBittorrent, Deluge, Transmission, NZBGet, SABnzbd.
 - **Findings:**
   - Normalized adapter interface (`downloadClientService.js`) with malware inspection and quarantine for dangerous payloads (`.exe`, `.bat`, `.cmd`, `.scr`, `.ps1`, `.apk`).
   - Webhook integration (`/api/webhooks/download-client`) allows instant post-processing trigger upon client completion with timing-safe token authentication.

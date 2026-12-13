@@ -517,7 +517,7 @@ const runRefreshMetadata = async () => {
 const simklService = require('./simklService');
 
 const runSimklWatchedSync = async () => {
-  await simklService.syncWatched();
+  return simklService.syncWatched();
 };
 
 const runMissingFilesCheck = async () => {

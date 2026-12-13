@@ -937,7 +937,7 @@ router.post('/clients/test', requireAdmin, async (req, res, next) => {
     if (!hostStr || !(/^(https?:\/\/[\w.-]+(:\d+)?)(\/.*)?$/.test(hostStr) || /^[\w.-]+(:\d+)?$/.test(hostStr))) {
       return res.status(400).json({ status: 'error', message: 'Host must be a valid URL (http(s)://host) or a host[:port] address' });
     }
-    if (!['qbittorrent', 'transmission', 'deluge', 'rtorrent', 'nzbget', 'sabnzbd'].includes(type)) {
+    if (!['qbittorrent', 'transmission', 'deluge', 'nzbget', 'sabnzbd'].includes(type)) {
       return res.status(400).json({ status: 'error', message: 'Invalid download client type' });
     }
     const portNum = Number.parseInt(port, 10);

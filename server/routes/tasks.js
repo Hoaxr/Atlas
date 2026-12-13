@@ -14,6 +14,24 @@ router.get('/', (req, res) => {
     if (!enabledRow || enabledRow.value !== 'true') {
       tasks = tasks.filter(t => t.id !== 'auto_delete_watched');
     }
+
+    const getSettingVal = (k) => db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value || '';
+    const simklConnected = Boolean(getSettingVal('simklClientId') && getSettingVal('simklAccessToken'));
+    const simklSyncEnabled = getSettingVal('simklWatchedSync') === 'true';
+
+    tasks = tasks.map((t) => {
+      if (t.id === 'simkl_watched_sync' && (!simklConnected || !simklSyncEnabled)) {
+        return {
+          ...t,
+          disabled: true,
+          disabledReason: !simklConnected
+            ? 'Connect Simkl in Settings'
+            : 'Enable Sync Watched History in Settings',
+          settingsLink: '/settings?tab=connections',
+        };
+      }
+      return t;
+    });
     
     res.json({ status: 'success', data: tasks });
   } catch (err) {

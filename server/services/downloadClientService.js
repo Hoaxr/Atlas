@@ -10,7 +10,6 @@ const adapters = {
   qbittorrent: require('./clients/qbittorrent'),
   deluge: require('./clients/deluge'),
   transmission: require('./clients/transmission'),
-  rtorrent: require('./clients/rtorrent'),
   nzbget: require('./clients/nzbget'),
   sabnzbd: require('./clients/sabnzbd'),
 };

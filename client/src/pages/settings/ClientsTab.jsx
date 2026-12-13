@@ -134,7 +134,6 @@ export default function ClientsTab({ clients, newClient, setNewClient, clientSta
                 { label: 'qBittorrent', value: 'qbittorrent' },
                 { label: 'Deluge', value: 'deluge' },
                 { label: 'Transmission', value: 'transmission' },
-                { label: 'rTorrent', value: 'rtorrent' },
                 { label: 'NZBGet', value: 'nzbget' },
                 { label: 'SABnzbd', value: 'sabnzbd' },
               ]}

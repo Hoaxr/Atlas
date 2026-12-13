@@ -38,6 +38,8 @@
 
 It brings discovery, automated downloading, library organization, subtitle synchronization, user requests, and active stream monitoring into one interface backed by a single SQLite database — with companion **iOS** and **Android** apps for mobile access. Atlas is designed for home server and NAS users who want full control over their media stack without managing half a dozen containers and ports.
 
+> **Note:** Atlas still requires **[Prowlarr](https://prowlarr.com/)** (or compatible Torznab/Newznab/Jackett indexers) to search and grab releases from indexers.
+
 ---
 
 ## Interface Preview
@@ -109,7 +111,7 @@ It brings discovery, automated downloading, library organization, subtitle synch
 - **Books** — Manage eBooks (`EPUB`, `PDF`, etc.) and audiobooks (`M4B`, `MP3`, etc.) with Open Library metadata and built-in reading/listening progress tracking.
 
 ### Automation & Downloads
-- **Download Clients** — Two-way integration with **qBittorrent**, **Transmission**, **Deluge**, **rTorrent**, **SABnzbd**, and **NZBGet**.
+- **Download Clients** — Two-way integration with **qBittorrent**, **Transmission**, **Deluge**, **SABnzbd**, and **NZBGet**.
 - **Indexers** — Connect **Prowlarr** or direct **Torznab**, **Newznab**, and **Jackett** indexers with automated background searches and interactive manual search.
 - **Post-Processing & Naming** — Automatic hardlinking/copying, remote-to-local path mapping, custom naming templates (with auto-detection from existing libraries), and executable payload quarantine checks.
 - **Subtitles** — Multi-provider search (**OpenSubtitles**, **SubDL**, **SubSource**), FFmpeg speech-to-subtitle sync and drift repair, forced subtitle reclassification, and AI translation (**Claude**, **DeepSeek**, **Google Gemini**, **Google Translate**).
@@ -128,6 +130,7 @@ It brings discovery, automated downloading, library organization, subtitle synch
 ### Prerequisites
 - Docker and Docker Compose
 - A free [TMDB API Key](https://www.themoviedb.org/documentation/api) (configured in the web UI during setup)
+- **[Prowlarr](https://prowlarr.com/)** (or compatible Torznab/Newznab/Jackett indexers) for searching and grabbing releases
 - Host directories for your config and media libraries
 
 ### 1. Create a `.env` file

@@ -47,7 +47,6 @@ const CLIENT_TYPES = [
   { value: 'qbittorrent',  label: 'qBittorrent',  defaultPort: 8080 },
   { value: 'transmission', label: 'Transmission', defaultPort: 9091 },
   { value: 'deluge',       label: 'Deluge',       defaultPort: 8112 },
-  { value: 'rtorrent',     label: 'rTorrent',     defaultPort: 8080 },
   { value: 'nzbget',       label: 'NZBGet',       defaultPort: 6789 },
   { value: 'sabnzbd',      label: 'SABnzbd',      defaultPort: 8080 },
 ];

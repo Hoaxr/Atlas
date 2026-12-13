@@ -26,7 +26,7 @@ Instead of running and maintaining separate Radarr, Sonarr, Lidarr, Bazarr, Taut
 ## Highlights
 
 - **Movies, TV Shows, Music & Books** — TMDB, MusicBrainz/Deezer, and Open Library metadata, release calendars, custom naming templates, and smart cleanup suggestions.
-- **Downloads & Indexers** — Integrates with qBittorrent, Transmission, Deluge, rTorrent, SABnzbd, NZBGet, Prowlarr, Torznab, Newznab, and Jackett.
+- **Downloads & Indexers** — Integrates with qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Prowlarr, Torznab, Newznab, and Jackett.
 - **Subtitles & AI Translation** — Search OpenSubtitles, SubDL, and SubSource; repair timing drift with FFmpeg VAD sync; translate subtitles with Claude, DeepSeek, Gemini, or Google Translate.
 - **Streaming, Requests & Security** — Plex/Jellyfin/Emby session monitoring, user request portal with quotas, Discord/Telegram/Pushover notifications, and TOTP 2FA.
 - **Mobile Apps (iOS & Android)** — Companion Capacitor apps (`.ipa` and `.apk`) with HTTPS and local LAN HTTP support plus built-in update notifications.

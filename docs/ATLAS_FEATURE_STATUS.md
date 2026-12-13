@@ -16,7 +16,7 @@
 | **Active Session Monitoring** | Tautulli | Fully Implemented | Verified (Plex, Jellyfin, Emby session polling) |
 | **Watch History & Autoplay Flap Dampening**| Tautulli | Fully Implemented | Verified (`test/tracker.test.js`) |
 | **User Media Requests & Quotas** | Overseerr | Fully Implemented | Verified (`test/rbac.test.js`) |
-| **Download Client Adapters** | Built-in | Fully Implemented | Verified (qBittorrent, Deluge, Transmission, rTorrent, NZBGet, SABnzbd) |
+| **Download Client Adapters** | Built-in | Fully Implemented | Verified (qBittorrent, Deluge, Transmission, NZBGet, SABnzbd) |
 | **Interactive Trailer Playback** | Built-in | Fully Implemented | Verified (High-contrast poster play trigger, in-app TrailerModal & YouTube search) |
 | **Library & Discover Card Consistency** | UI / UX | Fully Implemented | Verified (Unified footer metadata, rating badges, and action bars) |
 | **Malware Binary Quarantine** | Security Guardrail | Fully Implemented | Verified (`test/security.test.js` blocks `.exe`, `.bat`, etc.) |

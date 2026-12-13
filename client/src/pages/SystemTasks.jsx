@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../lib/api';
 import { motion } from 'framer-motion';
 import {
@@ -462,10 +463,15 @@ export default function SystemTasks() {
                   return (
                     <div
                       key={task.id}
-                      className={`glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 hover:border-slate-700/80 transition-all flex flex-col justify-between gap-3 group relative overflow-hidden ${isOddLast ? 'lg:col-span-2' : ''}`}
+                      className={`glass-panel rounded-2xl p-3.5 sm:p-4 border transition-all flex flex-col justify-between gap-3 group relative overflow-hidden ${
+                        task.disabled
+                          ? 'border-white/5 opacity-60'
+                          : 'border-white/10 hover:border-slate-700/80'
+                      } ${isOddLast ? 'lg:col-span-2' : ''}`}
                     >
                       {/* Left accent bar */}
                       <div className={`absolute top-0 left-0 w-1 h-full transition-colors ${
+                        task.disabled ? 'bg-slate-600' :
                         running ? 'bg-cyan-400 animate-pulse' :
                         task.status === 'error' ? 'bg-rose-500' :
                         'bg-emerald-500/75'
@@ -528,12 +534,21 @@ export default function SystemTasks() {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
+                          {task.disabled && task.settingsLink && (
+                            <Link
+                              to={task.settingsLink}
+                              className="text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 underline underline-offset-2 whitespace-nowrap"
+                              title={task.disabledReason}
+                            >
+                              {task.disabledReason || 'Enable in Settings'}
+                            </Link>
+                          )}
                           {running ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-400 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-full">
                               <Loader2 className="w-3 h-3 animate-spin" />
                               {task.status === 'running' ? 'Running' : 'Done'}
                             </span>
-                          ) : task.status === 'error' && (
+                          ) : task.status === 'error' && !task.disabled && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full">
                               <AlertCircle className="w-3 h-3" />
                               Error
@@ -542,7 +557,7 @@ export default function SystemTasks() {
                           <button
                             type="button"
                             onClick={() => handleRunTask(task.id)}
-                            disabled={running || runningTaskId === task.id}
+                            disabled={task.disabled || running || runningTaskId === task.id}
                             className="flex items-center gap-1.5 bg-[#101e31] hover:bg-[#162740] text-slate-100 hover:text-white border border-[#1c2d46] hover:border-cyan-500/40 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                           >
                             {runningTaskId === task.id ? (

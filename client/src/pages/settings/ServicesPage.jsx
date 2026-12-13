@@ -15,6 +15,7 @@ import {
   Wand2,
   FolderSync,
   AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
 import api from '../../lib/api';
 import { customAlert, customConfirm } from '../../utils/alerts';
@@ -41,7 +42,6 @@ const CLIENT_TYPES = [
   { id: 'qbittorrent', name: 'qBittorrent', port: 8080, description: 'Popular open-source BitTorrent client.' },
   { id: 'deluge', name: 'Deluge', port: 8112, description: 'Lightweight, plugin-friendly BitTorrent client.' },
   { id: 'transmission', name: 'Transmission', port: 9091, description: 'Fast, minimal BitTorrent client.' },
-  { id: 'rtorrent', name: 'rTorrent', port: 80, description: 'High-performance terminal BitTorrent client.' },
   { id: 'nzbget', name: 'NZBGet', port: 6789, description: 'Efficient C++ Usenet downloader.' },
   { id: 'sabnzbd', name: 'SABnzbd', port: 8080, description: 'Automated Usenet binary newsreader.' },
 ];
@@ -158,6 +158,21 @@ const parseEndpoint = (raw, fallbackPort) => {
   }
 };
 
+function ModalActionCard({ ready, readyTitle, pendingTitle, readyDesc, pendingDesc, children }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-[#0b111a]/75 p-3 space-y-2.5">
+      <div className="flex items-start gap-2">
+        <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${ready ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+        <div className="min-w-0">
+          <div className="text-xs font-bold text-slate-200">{ready ? readyTitle : pendingTitle}</div>
+          <p className="text-[11px] text-slate-400 mt-0.5">{ready ? readyDesc : pendingDesc}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
 export default function ServicesPage({
   settings,
   setSettings,
@@ -216,7 +231,7 @@ export default function ServicesPage({
         setDownloadsRoot(res.data?.data?.downloadsRoot || null);
         setActiveMapping(res.data?.data?.mapping || null);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => { cancelled = true; };
   }, []);
 
@@ -556,35 +571,35 @@ export default function ServicesPage({
     <div className="w-full space-y-6 animate-fade-in">
       {/* 1. Media & Metadata */}
       {showSection('connections') && (
-      <div id="section-connections">
-        <SettingsSection
-          title="Media & Metadata"
-          icon={Network}
-          description="Metadata providers, watch-history trackers, and media servers."
-          actions={
-            <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('media')}>
-              Add Service
-            </Button>
-          }
-          divided
-        >
-          {connectedMedia.length === 0 ? (
-            <div className="py-1">
-              <SettingsEmptyState
-                icon={Network}
-                title="No media or metadata services connected"
-                description="Add TMDB for metadata, Simkl for watch sync, or Plex/Jellyfin/Emby for playback tracking."
-                action={
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('media')}>
-                    Add Service
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
+        <div id="section-connections">
+          <SettingsSection
+            title="Media & Metadata"
+            icon={Network}
+            description="Metadata providers, watch-history trackers, and media servers."
+            actions={
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('media')}>
+                Add Service
+              </Button>
+            }
+            divided
+          >
+            {connectedMedia.length === 0 ? (
+              <div className="py-1">
+                <SettingsEmptyState
+                  icon={Network}
+                  title="No media or metadata services connected"
+                  description="Add TMDB for metadata, Simkl for watch sync, or Plex/Jellyfin/Emby for playback tracking."
+                  action={
+                    <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('media')}>
+                      Add Service
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
             connectedMedia.map((item) => (
+            <div key={item.id}>
               <SettingRow
-                key={item.id}
                 title={item.name}
                 description={item.summary}
                 leading={<ProviderLogo id={item.id} size="sm" />}
@@ -620,109 +635,130 @@ export default function ServicesPage({
                   <span className="hidden sm:inline">Remove</span>
                 </Button>
               </SettingRow>
+              {item.id === 'simkl' && (
+                <div className="relative pl-7 sm:pl-10 pb-2">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 sm:left-4 -top-1 h-[calc(50%+4px)] w-3.5 sm:w-6 border-l-2 border-b-2 border-[#1c2d46] rounded-bl-md"
+                  />
+                  <div className="px-3 py-2 rounded-lg bg-[#0b111a]/75 border border-white/10 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-200">Sync Watched History</div>
+                      <div className="text-[11px] text-slate-400 truncate">Periodically pull watched movies and episodes from Simkl.</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(settings.simklWatchedSync)}
+                      aria-label="Sync Watched History"
+                      onClick={() => {
+                        const next = !settings.simklWatchedSync;
+                        persistFields(
+                          { simklWatchedSync: next },
+                          next ? 'Simkl watched sync enabled' : 'Simkl watched sync disabled'
+                        );
+                      }}
+                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 ${
+                        settings.simklWatchedSync
+                          ? 'bg-cyan-500/30 border-cyan-500/50'
+                          : 'bg-[#101e31] border-[#1c2d46]'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-3.5 w-3.5 rounded-full shadow transform transition-transform duration-200 mt-[2px] ${
+                          settings.simklWatchedSync ? 'translate-x-4 bg-cyan-400' : 'translate-x-0.5 bg-slate-500'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
             ))
           )}
-        </SettingsSection>
-      </div>
+          </SettingsSection>
+        </div>
       )}
 
       {/* 2. Notification Channels */}
       {showSection('notifications') && (
-      <div id="section-notifications">
-        <SettingsSection
-          title="Notification Channels"
-          icon={Bell}
-          description="Alert channels and event triggers for grabs, imports, and system health."
-          actions={
-            <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('notifications')}>
-              Add Channel
-            </Button>
-          }
-          divided
-        >
-          {connectedNotifications.length === 0 ? (
-            <div className="py-1">
-              <SettingsEmptyState
-                icon={Bell}
-                title="No notification channels connected"
-                description="Connect Discord, Telegram, or Pushover to receive Atlas alerts."
-              />
-            </div>
-          ) : (
-            connectedNotifications.map((item) => (
-              <SettingRow
-                key={item.id}
-                title={item.name}
-                description={item.summary}
-                leading={<ProviderLogo id={item.id} size="sm" />}
-                badge={<SettingsBadge tone={item.badge.tone}>{item.badge.label}</SettingsBadge>}
-                compactActions
-              >
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={testing[item.id] ? Loader2 : Zap}
-                  loading={testing[item.id]}
-                  aria-label={`Test ${item.name}`}
-                  onClick={item.onTest}
-                >
-                  <span className="hidden sm:inline">Test</span>
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={Edit}
-                  aria-label={`Edit ${item.name}`}
-                  onClick={() => openServiceModal('notifications', item.id)}
-                >
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  icon={Trash2}
-                  aria-label={`Remove ${item.name}`}
-                  onClick={() => disconnectService('notifications', item.id, item.name)}
-                >
-                  <span className="hidden sm:inline">Remove</span>
-                </Button>
-              </SettingRow>
-            ))
-          )}
-
-          <div className="pt-4 space-y-4">
-            {connectedNotifications.length === 0 && (
-              <div className="flex items-center gap-2.5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
-                <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
-                <div>
-                  <p className="text-sm font-semibold text-amber-200">No notification channel set</p>
-                  <p className="text-xs text-amber-300/80">
-                    Connect Discord, Telegram, or Pushover to enable triggers.
-                  </p>
-                </div>
+        <div id="section-notifications">
+          <SettingsSection
+            title="Notification Channels"
+            icon={Bell}
+            description="Alert channels and event triggers for grabs, imports, and system health."
+            actions={
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('notifications')}>
+                Add Channel
+              </Button>
+            }
+            divided
+          >
+            {connectedNotifications.length === 0 ? (
+              <div className="py-1">
+                <SettingsEmptyState
+                  icon={Bell}
+                  title="No notification channels connected"
+                  description="Connect Discord, Telegram, or Pushover to receive Atlas alerts."
+                />
               </div>
+            ) : (
+              connectedNotifications.map((item) => (
+                <SettingRow
+                  key={item.id}
+                  title={item.name}
+                  description={item.summary}
+                  leading={<ProviderLogo id={item.id} size="sm" />}
+                  badge={<SettingsBadge tone={item.badge.tone}>{item.badge.label}</SettingsBadge>}
+                  compactActions
+                >
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={testing[item.id] ? Loader2 : Zap}
+                    loading={testing[item.id]}
+                    aria-label={`Test ${item.name}`}
+                    onClick={item.onTest}
+                  >
+                    <span className="hidden sm:inline">Test</span>
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Edit}
+                    aria-label={`Edit ${item.name}`}
+                    onClick={() => openServiceModal('notifications', item.id)}
+                  >
+                    <span className="hidden sm:inline">Edit</span>
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    icon={Trash2}
+                    aria-label={`Remove ${item.name}`}
+                    onClick={() => disconnectService('notifications', item.id, item.name)}
+                  >
+                    <span className="hidden sm:inline">Remove</span>
+                  </Button>
+                </SettingRow>
+              ))
             )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {CORE_TRIGGERS.map((t) => (
-                <ToggleRow
-                  key={t.key}
-                  variant="checkbox"
-                  disabled={connectedNotifications.length === 0 && !settings[t.key]}
-                  checked={Boolean(settings[t.key])}
-                  onChange={() => handleToggle(t.key)}
-                  title={t.title}
-                  description={t.description}
-                />
-              ))}
-            </div>
+            <div className="pt-4 space-y-4">
+              {connectedNotifications.length === 0 && (
+                <div className="flex items-center gap-2.5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
+                  <AlertCircle className="w-5 h-5 text-amber-400 shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-200">No notification channel set</p>
+                    <p className="text-xs text-amber-300/80">
+                      Connect Discord, Telegram, or Pushover to enable triggers.
+                    </p>
+                  </div>
+                </div>
+              )}
 
-            <AdvancedSection
-              title="Advanced Notification Triggers"
-              description="Playback, subtitle, disk space, backup, health, and security alerts."
-            >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {ADVANCED_TRIGGERS.map((t) => (
+                {CORE_TRIGGERS.map((t) => (
                   <ToggleRow
                     key={t.key}
                     variant="checkbox"
@@ -734,93 +770,192 @@ export default function ServicesPage({
                   />
                 ))}
               </div>
-            </AdvancedSection>
-          </div>
-        </SettingsSection>
-      </div>
+
+              <AdvancedSection
+                title="Advanced Notification Triggers"
+                description="Playback, subtitle, disk space, backup, health, and security alerts."
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {ADVANCED_TRIGGERS.map((t) => (
+                    <ToggleRow
+                      key={t.key}
+                      variant="checkbox"
+                      disabled={connectedNotifications.length === 0 && !settings[t.key]}
+                      checked={Boolean(settings[t.key])}
+                      onChange={() => handleToggle(t.key)}
+                      title={t.title}
+                      description={t.description}
+                    />
+                  ))}
+                </div>
+              </AdvancedSection>
+            </div>
+          </SettingsSection>
+        </div>
       )}
 
       {/* 3. Indexers */}
       {showSection('indexers') && (
-      <div id="section-indexers">
-        <SettingsSection
-          title="Indexers"
-          icon={Search}
-          description="Prowlarr aggregate search, Jackett, Torznab, and Newznab feeds."
-          actions={
-            <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('indexers')}>
-              Add Indexer
-            </Button>
-          }
-          divided
-        >
-          {!prowlarrConfigured && indexers.length === 0 ? (
-            <div className="py-1">
-              <SettingsEmptyState
-                icon={Search}
-                title="No indexers connected"
-                description="Connect Prowlarr or add a Jackett, Torznab, or Newznab feed."
-                action={
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('indexers')}>
-                    Add Indexer
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            <>
-              {prowlarrConfigured && (
-                <SettingRow
-                  title="Prowlarr"
-                  description={settings.prowlarrUrl}
-                  leading={<ProviderLogo id="prowlarr" size="sm" />}
-                  badge={
-                    <SettingsBadge tone={testResults.prowlarr?.tone || 'success'}>
-                      {testResults.prowlarr?.label || 'Configured'}
-                    </SettingsBadge>
+        <div id="section-indexers">
+          <SettingsSection
+            title="Indexers"
+            icon={Search}
+            description="Prowlarr aggregate search, Jackett, Torznab, and Newznab feeds."
+            actions={
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('indexers')}>
+                Add Indexer
+              </Button>
+            }
+            divided
+          >
+            {!prowlarrConfigured && indexers.length === 0 ? (
+              <div className="py-1">
+                <SettingsEmptyState
+                  icon={Search}
+                  title="No indexers connected"
+                  description="Connect Prowlarr or add a Jackett, Torznab, or Newznab feed."
+                  action={
+                    <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('indexers')}>
+                      Add Indexer
+                    </Button>
                   }
-                  compactActions
-                >
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={testing.prowlarr ? Loader2 : Zap}
-                    loading={testing.prowlarr}
-                    aria-label="Test Prowlarr"
-                    onClick={() => testProwlarr(settings.prowlarrUrl, settings.prowlarrApiKey)}
+                />
+              </div>
+            ) : (
+              <>
+                {prowlarrConfigured && (
+                  <SettingRow
+                    title="Prowlarr"
+                    description={settings.prowlarrUrl}
+                    leading={<ProviderLogo id="prowlarr" size="sm" />}
+                    badge={
+                      <SettingsBadge tone={testResults.prowlarr?.tone || 'success'}>
+                        {testResults.prowlarr?.label || 'Configured'}
+                      </SettingsBadge>
+                    }
+                    compactActions
                   >
-                    <span className="hidden sm:inline">Test</span>
-                  </Button>
-                  <Button variant="secondary" size="sm" icon={Edit} aria-label="Edit Prowlarr" onClick={() => openServiceModal('prowlarr', 'prowlarr')}>
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    icon={Trash2}
-                    aria-label="Remove Prowlarr"
-                    onClick={async () => {
-                      if (!(await customConfirm('Remove Prowlarr connection?'))) return;
-                      await persistFields({ prowlarrUrl: '', prowlarrApiKey: '' }, 'Prowlarr removed.');
-                    }}
-                  >
-                    <span className="hidden sm:inline">Remove</span>
-                  </Button>
-                </SettingRow>
-              )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={testing.prowlarr ? Loader2 : Zap}
+                      loading={testing.prowlarr}
+                      aria-label="Test Prowlarr"
+                      onClick={() => testProwlarr(settings.prowlarrUrl, settings.prowlarrApiKey)}
+                    >
+                      <span className="hidden sm:inline">Test</span>
+                    </Button>
+                    <Button variant="secondary" size="sm" icon={Edit} aria-label="Edit Prowlarr" onClick={() => openServiceModal('prowlarr', 'prowlarr')}>
+                      <span className="hidden sm:inline">Edit</span>
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      icon={Trash2}
+                      aria-label="Remove Prowlarr"
+                      onClick={async () => {
+                        if (!(await customConfirm('Remove Prowlarr connection?'))) return;
+                        await persistFields({ prowlarrUrl: '', prowlarrApiKey: '' }, 'Prowlarr removed.');
+                      }}
+                    >
+                      <span className="hidden sm:inline">Remove</span>
+                    </Button>
+                  </SettingRow>
+                )}
 
-              {indexers.map((idx) => {
-                const testKey = `indexer-${idx.id}`;
-                const typeLabel = INDEXER_MAP[idx.type]?.name || idx.type;
+                {indexers.map((idx) => {
+                  const testKey = `indexer-${idx.id}`;
+                  const typeLabel = INDEXER_MAP[idx.type]?.name || idx.type;
+                  return (
+                    <SettingRow
+                      key={idx.id}
+                      title={idx.name}
+                      description={`${typeLabel} · ${idx.url}`}
+                      leading={<ProviderLogo id={idx.type} size="sm" />}
+                      badge={
+                        <SettingsBadge tone={testResults[testKey]?.tone || 'success'}>
+                          {testResults[testKey]?.label || 'Configured'}
+                        </SettingsBadge>
+                      }
+                      compactActions
+                    >
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={testing[testKey] ? Loader2 : Zap}
+                        loading={testing[testKey]}
+                        aria-label={`Test ${idx.name}`}
+                        onClick={() => testDirectIndexer(testKey, { id: idx.id, url: idx.url, apiKey: idx.api_key })}
+                      >
+                        <span className="hidden sm:inline">Test</span>
+                      </Button>
+                      <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${idx.name}`} onClick={() => openServiceModal('indexer', idx)}>
+                        <span className="hidden sm:inline">Edit</span>
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        icon={Trash2}
+                        aria-label={`Remove ${idx.name}`}
+                        onClick={() => handleDeleteEntity?.('indexers', idx.id)}
+                      >
+                        <span className="hidden sm:inline">Remove</span>
+                      </Button>
+                    </SettingRow>
+                  );
+                })}
+              </>
+            )}
+          </SettingsSection>
+        </div>
+      )}
+
+      {/* 4. Download Clients */}
+      {showSection('clients') && (
+        <div id="section-clients">
+          <SettingsSection
+            title="Download Clients"
+            icon={Download}
+            description="Torrent and Usenet clients used for automated grabs and imports."
+            actions={
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('clients')}>
+                Add Client
+              </Button>
+            }
+            divided
+          >
+            {clients.length === 0 ? (
+              <div className="py-1">
+                <SettingsEmptyState
+                  icon={Download}
+                  title="No download clients connected"
+                  description="Add qBittorrent, Transmission, Deluge, SABnzbd, or NZBGet."
+                  action={
+                    <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('clients')}>
+                      Add Client
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              clients.map((c) => {
+                const testKey = `client-${c.id}`;
+                const status = clientStatuses?.[c.id];
+                const live = status === 'live' || status === 'connected' || Boolean(status?.connected);
+                const offline = status && !live;
+                const badge = testResults[testKey] || {
+                  tone: live ? 'success' : offline ? 'danger' : 'neutral',
+                  label: live ? 'Online' : offline ? 'Offline' : 'Checking',
+                };
                 return (
                   <SettingRow
-                    key={idx.id}
-                    title={idx.name}
-                    description={`${typeLabel} · ${idx.url}`}
-                    leading={<ProviderLogo id={idx.type} size="sm" />}
+                    key={c.id}
+                    title={c.name}
+                    description={`${CLIENT_MAP[c.type]?.name || c.type} · ${c.host}:${c.port}`}
+                    leading={<ProviderLogo id={c.type} size="sm" />}
                     badge={
-                      <SettingsBadge tone={testResults[testKey]?.tone || 'success'}>
-                        {testResults[testKey]?.label || 'Configured'}
+                      <SettingsBadge tone={badge.tone}>
+                        {badge.label}
                       </SettingsBadge>
                     }
                     compactActions
@@ -830,257 +965,272 @@ export default function ServicesPage({
                       size="sm"
                       icon={testing[testKey] ? Loader2 : Zap}
                       loading={testing[testKey]}
-                      aria-label={`Test ${idx.name}`}
-                      onClick={() => testDirectIndexer(testKey, { id: idx.id, url: idx.url, apiKey: idx.api_key })}
+                      aria-label={`Test ${c.name}`}
+                      onClick={() => testDownloadClient(testKey, {
+                        id: c.id,
+                        host: c.host,
+                        port: c.port,
+                        username: c.username,
+                        type: c.type,
+                      })}
                     >
                       <span className="hidden sm:inline">Test</span>
                     </Button>
-                    <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${idx.name}`} onClick={() => openServiceModal('indexer', idx)}>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Edit}
+                      aria-label={`Edit ${c.name}`}
+                      onClick={() => openServiceModal('client', c)}
+                    >
                       <span className="hidden sm:inline">Edit</span>
                     </Button>
                     <Button
                       variant="danger"
                       size="sm"
                       icon={Trash2}
-                      aria-label={`Remove ${idx.name}`}
-                      onClick={() => handleDeleteEntity?.('indexers', idx.id)}
+                      aria-label={`Remove ${c.name}`}
+                      onClick={() => handleDeleteEntity?.('clients', c.id)}
                     >
                       <span className="hidden sm:inline">Remove</span>
                     </Button>
                   </SettingRow>
                 );
-              })}
-            </>
-          )}
-        </SettingsSection>
-      </div>
-      )}
+              })
+            )}
 
-      {/* 4. Download Clients */}
-      {showSection('clients') && (
-      <div id="section-clients">
-        <SettingsSection
-          title="Download Clients"
-          icon={Download}
-          description="Torrent and Usenet clients used for automated grabs and imports."
-          actions={
-            <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('clients')}>
-              Add Client
-            </Button>
-          }
-          divided
-        >
-          {clients.length === 0 ? (
-            <div className="py-1">
-              <SettingsEmptyState
-                icon={Download}
-                title="No download clients connected"
-                description="Add qBittorrent, Transmission, Deluge, SABnzbd, or NZBGet."
-                action={
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('clients')}>
-                    Add Client
-                  </Button>
-                }
-              />
-            </div>
-          ) : (
-            clients.map((c) => {
-              const testKey = `client-${c.id}`;
-              const status = clientStatuses?.[c.id];
-              const live = status === 'connected' || status?.connected;
-              const offline = status && !live;
-              const badge = testResults[testKey] || {
-                tone: live ? 'success' : offline ? 'danger' : 'neutral',
-                label: live ? 'Online' : offline ? 'Offline' : 'Checking',
-              };
-              return (
-                <SettingRow
-                  key={c.id}
-                  title={c.name}
-                  description={`${CLIENT_MAP[c.type]?.name || c.type} · ${c.host}:${c.port}`}
-                  leading={<ProviderLogo id={c.type} size="sm" />}
-                  badge={
-                    <SettingsBadge tone={badge.tone}>
-                      {badge.label}
-                    </SettingsBadge>
-                  }
-                  compactActions
-                >
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={testing[testKey] ? Loader2 : Zap}
-                    loading={testing[testKey]}
-                    aria-label={`Test ${c.name}`}
-                    onClick={() => testDownloadClient(testKey, {
-                      id: c.id,
-                      host: c.host,
-                      port: c.port,
-                      username: c.username,
-                      type: c.type,
-                    })}
-                  >
-                    <span className="hidden sm:inline">Test</span>
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    icon={Edit}
-                    aria-label={`Edit ${c.name}`}
-                    onClick={() => openServiceModal('client', c)}
-                  >
-                    <span className="hidden sm:inline">Edit</span>
-                  </Button>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    icon={Trash2}
-                    aria-label={`Remove ${c.name}`}
-                    onClick={() => handleDeleteEntity?.('clients', c.id)}
-                  >
-                    <span className="hidden sm:inline">Remove</span>
-                  </Button>
-                </SettingRow>
-              );
-            })
-          )}
-
-          <ToggleRow
-            checked={Boolean(settings.removeCompletedDownloads)}
-            onChange={() => handleToggle('removeCompletedDownloads')}
-            title="Remove Completed Downloads"
-            description="Automatically remove finished downloads from the client after import."
-          />
-          {settings.removeCompletedDownloads && (
             <ToggleRow
-              checked={Boolean(settings.deleteTorrentFiles)}
-              onChange={() => handleToggle('deleteTorrentFiles')}
-              title="Delete Source Files on Removal"
-              description="Also delete downloaded source files when removing from the client."
+              checked={Boolean(settings.removeCompletedDownloads)}
+              onChange={() => handleToggle('removeCompletedDownloads')}
+              title="Remove Completed Downloads"
+              description="Automatically remove finished downloads from the client after import."
             />
-          )}
-          <ToggleRow
-            checked={Boolean(settings.hideCompletedDownloads)}
-            onChange={() => handleToggle('hideCompletedDownloads')}
-            title="Hide Completed Downloads"
-            description="Hide completed items from the Downloads activity view."
-          />
+            {settings.removeCompletedDownloads && (
+              <ToggleRow
+                checked={Boolean(settings.deleteTorrentFiles)}
+                onChange={() => handleToggle('deleteTorrentFiles')}
+                title="Delete Source Files on Removal"
+                description="Also delete downloaded source files when removing from the client."
+              />
+            )}
+            <ToggleRow
+              checked={Boolean(settings.hideCompletedDownloads)}
+              onChange={() => handleToggle('hideCompletedDownloads')}
+              title="Hide Completed Downloads"
+              description="Hide completed items from the Downloads activity view."
+            />
 
-          <div className="pt-3">
-            <AdvancedSection
-              title="Advanced Settings — Download Path Mapping"
-              description="Translate remote container/client paths into local Atlas filesystem paths."
-              defaultOpen={mappingConfigured}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-slate-400">
-                  {activeMapping?.remote && activeMapping?.local
-                    ? `Active: ${activeMapping.remote} → ${activeMapping.local}`
-                    : downloadsRoot
-                      ? `Detected downloads root: ${downloadsRoot}`
-                      : 'No automatic mapping detected.'}
-                </span>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={Wand2}
-                  loading={detectingMapping}
-                  onClick={async () => {
-                    setDetectingMapping(true);
-                    try {
-                      const res = await api.get('/settings/clients/detect-mapping');
-                      if (res.data?.status === 'success' && res.data.data) {
-                        const { remotePath, localPath } = res.data.data;
-                        setSettings((prev) => ({ ...prev, downloadPathMapping: [remotePath, localPath] }));
-                        customAlert('Path mapping detected!', 'success');
-                      } else {
-                        customAlert('Could not auto-detect a path mapping.', 'error');
+            <div className="pt-3">
+              <AdvancedSection
+                title="Advanced Settings — Download Path Mapping"
+                description="Translate remote container/client paths into local Atlas filesystem paths."
+                defaultOpen={mappingConfigured}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-slate-400">
+                    {activeMapping?.remote && activeMapping?.local
+                      ? `Active: ${activeMapping.remote} → ${activeMapping.local}`
+                      : downloadsRoot
+                        ? `Detected downloads root: ${downloadsRoot}`
+                        : 'No automatic mapping detected.'}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Wand2}
+                    loading={detectingMapping}
+                    onClick={async () => {
+                      setDetectingMapping(true);
+                      try {
+                        const res = await api.get('/settings/clients/detect-mapping');
+                        if (res.data?.status === 'success' && res.data.data) {
+                          const { remotePath, localPath } = res.data.data;
+                          setSettings((prev) => ({ ...prev, downloadPathMapping: [remotePath, localPath] }));
+                          customAlert('Path mapping detected!', 'success');
+                        } else {
+                          customAlert('Could not auto-detect a path mapping.', 'error');
+                        }
+                      } catch {
+                        customAlert('Auto-detection failed.', 'error');
+                      } finally {
+                        setDetectingMapping(false);
                       }
-                    } catch {
-                      customAlert('Auto-detection failed.', 'error');
-                    } finally {
-                      setDetectingMapping(false);
-                    }
-                  }}
-                >
-                  Auto-Detect
-                </Button>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <SettingsLabel title="Remote Path (Client)" icon={FolderSync} />
-                  <input
-                    type="text"
-                    className={`${INPUT_CLASS} font-mono`}
-                    placeholder="/downloads"
-                    value={settings.downloadPathMapping?.[0] || ''}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        downloadPathMapping: [e.target.value, prev.downloadPathMapping?.[1] || ''],
-                      }))
-                    }
-                  />
+                    }}
+                  >
+                    Auto-Detect
+                  </Button>
                 </div>
-                <div>
-                  <SettingsLabel title="Local Path (Atlas)" icon={FolderSync} />
-                  <input
-                    type="text"
-                    className={`${INPUT_CLASS} font-mono`}
-                    placeholder="/mnt/downloads"
-                    value={settings.downloadPathMapping?.[1] || ''}
-                    onChange={(e) =>
-                      setSettings((prev) => ({
-                        ...prev,
-                        downloadPathMapping: [prev.downloadPathMapping?.[0] || '', e.target.value],
-                      }))
-                    }
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <SettingsLabel title="Remote Path (Client)" icon={FolderSync} />
+                    <input
+                      type="text"
+                      className={`${INPUT_CLASS} font-mono`}
+                      placeholder="/downloads"
+                      value={settings.downloadPathMapping?.[0] || ''}
+                      onChange={(e) =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          downloadPathMapping: [e.target.value, prev.downloadPathMapping?.[1] || ''],
+                        }))
+                      }
+                    />
+                  </div>
+                  <div>
+                    <SettingsLabel title="Local Path (Atlas)" icon={FolderSync} />
+                    <input
+                      type="text"
+                      className={`${INPUT_CLASS} font-mono`}
+                      placeholder="/mnt/downloads"
+                      value={settings.downloadPathMapping?.[1] || ''}
+                      onChange={(e) =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          downloadPathMapping: [prev.downloadPathMapping?.[0] || '', e.target.value],
+                        }))
+                      }
+                    />
+                  </div>
                 </div>
-              </div>
-            </AdvancedSection>
-          </div>
-        </SettingsSection>
-      </div>
+              </AdvancedSection>
+            </div>
+          </SettingsSection>
+        </div>
       )}
 
       {/* 5. Subtitle Providers */}
       {showSection('subtitles') && (
-      <div id="section-subtitles">
-        <SettingsSection
-          title="Subtitle Providers"
-          icon={Languages}
-          description="External subtitle databases and preferred search languages."
-          actions={
-            <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('subtitles')}>
-              Add Provider
-            </Button>
-          }
-          divided
-        >
-          {connectedSubtitles.length === 0 ? (
-            <div className="py-1">
-              <SettingsEmptyState
-                icon={Languages}
-                title="No subtitle providers connected"
-                description="Add OpenSubtitles, SubDL, or SubSource to fetch subtitles automatically."
-                action={
-                  <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('subtitles')}>
-                    Add Provider
-                  </Button>
-                }
+        <div id="section-subtitles">
+          <SettingsSection
+            title="Subtitle Providers"
+            icon={Languages}
+            description="External subtitle databases and preferred search languages."
+            actions={
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('subtitles')}>
+                Add Provider
+              </Button>
+            }
+            divided
+          >
+            {connectedSubtitles.length === 0 ? (
+              <div className="py-1">
+                <SettingsEmptyState
+                  icon={Languages}
+                  title="No subtitle providers connected"
+                  description="Add OpenSubtitles, SubDL, or SubSource to fetch subtitles automatically."
+                  action={
+                    <Button variant="secondary" size="sm" icon={Plus} onClick={() => setPicker('subtitles')}>
+                      Add Provider
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              connectedSubtitles.map((p) => {
+                const badge = testResults[p.id] || (
+                  keyStatuses[p.id]?.status === 'connected'
+                    ? { tone: 'success', label: 'Connected' }
+                    : keyStatuses[p.id]?.status === 'warning'
+                      ? { tone: 'warning', label: 'Quota' }
+                      : keyStatuses[p.id]?.status === 'error'
+                        ? { tone: 'danger', label: 'Error' }
+                        : { tone: 'success', label: 'Configured' }
+                );
+                return (
+                  <SettingRow
+                    key={p.id}
+                    title={p.name}
+                    description={p.description}
+                    leading={<ProviderLogo id={p.id} size="sm" />}
+                    badge={<SettingsBadge tone={badge.tone}>{badge.label}</SettingsBadge>}
+                    compactActions
+                  >
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={testing[p.id] ? Loader2 : Zap}
+                      loading={testing[p.id]}
+                      aria-label={`Test ${p.name}`}
+                      onClick={() => testServiceKey(p.id, settings[p.keyField])}
+                    >
+                      <span className="hidden sm:inline">Test</span>
+                    </Button>
+                    <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${p.name}`} onClick={() => openServiceModal('subtitle', p.id)}>
+                      <span className="hidden sm:inline">Edit</span>
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      icon={Trash2}
+                      aria-label={`Remove ${p.name}`}
+                      onClick={() => disconnectService('subtitle', p.id, p.name)}
+                    >
+                      <span className="hidden sm:inline">Remove</span>
+                    </Button>
+                  </SettingRow>
+                );
+              })
+            )}
+
+            <div className="py-4">
+              <SettingsLabel title="Search Languages" />
+              <SettingsHelper text="Languages Atlas searches for when downloading subtitles." className="mt-0 mb-1" />
+              <LanguagePills
+                options={SEARCH_LANGUAGE_OPTIONS}
+                selected={settings.providerLangs || ['en']}
+                onChange={(langs) => setSettings((prev) => ({ ...prev, providerLangs: langs.length ? langs : ['en'] }))}
               />
             </div>
-          ) : (
-            connectedSubtitles.map((p) => {
+          </SettingsSection>
+        </div>
+      )}
+
+      {/* 6. AI Providers */}
+      {showSection('ai') && (
+        <div id="section-ai">
+          <SettingsSection
+            title="AI Providers"
+            icon={Bot}
+            description="Subtitle translation engines — includes free Google Translate or your own AI API key."
+            actions={
+              <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('ai')}>
+                Add AI Provider
+              </Button>
+            }
+            divided
+          >
+            <SettingRow
+              title="Google Translate (Free)"
+              description="Built-in free translation with no API key required."
+              leading={<ProviderLogo id="googleTranslate" size="sm" />}
+              badge={
+                <div className="flex items-center gap-1.5">
+                  <SettingsBadge tone="success">Built-in · Free</SettingsBadge>
+                  {(settings.translationProvider || 'googleTranslate') === 'googleTranslate' && (
+                    <SettingsBadge tone="info">Active</SettingsBadge>
+                  )}
+                </div>
+              }
+            >
+              {(settings.translationProvider || 'googleTranslate') !== 'googleTranslate' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => persistFields({ translationProvider: 'googleTranslate' }, 'Switched to Google Translate (Free).')}
+                >
+                  Set Active
+                </Button>
+              )}
+            </SettingRow>
+
+            {connectedAi.map((p) => {
+              const isActive = (settings.translationProvider || 'googleTranslate') === p.id;
               const badge = testResults[p.id] || (
                 keyStatuses[p.id]?.status === 'connected'
                   ? { tone: 'success', label: 'Connected' }
-                  : keyStatuses[p.id]?.status === 'warning'
-                    ? { tone: 'warning', label: 'Quota' }
-                    : keyStatuses[p.id]?.status === 'error'
-                      ? { tone: 'danger', label: 'Error' }
-                      : { tone: 'success', label: 'Configured' }
+                  : keyStatuses[p.id]?.status === 'error'
+                    ? { tone: 'danger', label: 'Error' }
+                    : { tone: 'success', label: 'Configured' }
               );
               return (
                 <SettingRow
@@ -1088,9 +1238,23 @@ export default function ServicesPage({
                   title={p.name}
                   description={p.description}
                   leading={<ProviderLogo id={p.id} size="sm" />}
-                  badge={<SettingsBadge tone={badge.tone}>{badge.label}</SettingsBadge>}
+                  badge={
+                    <div className="flex items-center gap-1.5">
+                      <SettingsBadge tone={badge.tone}>{badge.label}</SettingsBadge>
+                      {isActive && <SettingsBadge tone="info">Active</SettingsBadge>}
+                    </div>
+                  }
                   compactActions
                 >
+                  {!isActive && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => persistFields({ translationProvider: p.id }, `Switched to ${p.name}.`)}
+                    >
+                      Set Active
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     size="sm"
@@ -1101,7 +1265,7 @@ export default function ServicesPage({
                   >
                     <span className="hidden sm:inline">Test</span>
                   </Button>
-                  <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${p.name}`} onClick={() => openServiceModal('subtitle', p.id)}>
+                  <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${p.name}`} onClick={() => openServiceModal('ai', p.id)}>
                     <span className="hidden sm:inline">Edit</span>
                   </Button>
                   <Button
@@ -1109,150 +1273,40 @@ export default function ServicesPage({
                     size="sm"
                     icon={Trash2}
                     aria-label={`Remove ${p.name}`}
-                    onClick={() => disconnectService('subtitle', p.id, p.name)}
+                    onClick={() => disconnectService('ai', p.id, p.name)}
                   >
                     <span className="hidden sm:inline">Remove</span>
                   </Button>
                 </SettingRow>
               );
-            })
-          )}
+            })}
 
-          <div className="py-4">
-            <SettingsLabel title="Search Languages" />
-            <SettingsHelper text="Languages Atlas searches for when downloading subtitles." className="mt-0 mb-1" />
-            <LanguagePills
-              options={SEARCH_LANGUAGE_OPTIONS}
-              selected={settings.providerLangs || ['en']}
-              onChange={(langs) => setSettings((prev) => ({ ...prev, providerLangs: langs.length ? langs : ['en'] }))}
-            />
-          </div>
-        </SettingsSection>
-      </div>
-      )}
+            <div className="py-4">
+              <SettingsLabel title="Target Translation Languages" />
+              <LanguagePills
+                options={TARGET_LANGUAGE_OPTIONS}
+                selected={settings.targetLangs || []}
+                onChange={(langs) => setSettings((prev) => ({ ...prev, targetLangs: langs }))}
+              />
+            </div>
 
-      {/* 6. AI Providers */}
-      {showSection('ai') && (
-      <div id="section-ai">
-        <SettingsSection
-          title="AI Providers"
-          icon={Bot}
-          description="Subtitle translation engines — includes free Google Translate or your own AI API key."
-          actions={
-            <Button variant="primary" size="sm" icon={Plus} onClick={() => setPicker('ai')}>
-              Add AI Provider
-            </Button>
-          }
-          divided
-        >
-          <SettingRow
-            title="Google Translate (Free)"
-            description="Built-in free translation with no API key required."
-            leading={<ProviderLogo id="googleTranslate" size="sm" />}
-            badge={
-              <div className="flex items-center gap-1.5">
-                <SettingsBadge tone="success">Built-in · Free</SettingsBadge>
-                {(settings.translationProvider || 'googleTranslate') === 'googleTranslate' && (
-                  <SettingsBadge tone="info">Active</SettingsBadge>
-                )}
-              </div>
-            }
-          >
-            {(settings.translationProvider || 'googleTranslate') !== 'googleTranslate' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => persistFields({ translationProvider: 'googleTranslate' }, 'Switched to Google Translate (Free).')}
-              >
-                Set Active
-              </Button>
-            )}
-          </SettingRow>
-
-          {connectedAi.map((p) => {
-            const isActive = (settings.translationProvider || 'googleTranslate') === p.id;
-            const badge = testResults[p.id] || (
-              keyStatuses[p.id]?.status === 'connected'
-                ? { tone: 'success', label: 'Connected' }
-                : keyStatuses[p.id]?.status === 'error'
-                  ? { tone: 'danger', label: 'Error' }
-                  : { tone: 'success', label: 'Configured' }
-            );
-            return (
-              <SettingRow
-                key={p.id}
-                title={p.name}
-                description={p.description}
-                leading={<ProviderLogo id={p.id} size="sm" />}
-                badge={
-                  <div className="flex items-center gap-1.5">
-                    <SettingsBadge tone={badge.tone}>{badge.label}</SettingsBadge>
-                    {isActive && <SettingsBadge tone="info">Active</SettingsBadge>}
-                  </div>
-                }
-                compactActions
-              >
-                {!isActive && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => persistFields({ translationProvider: p.id }, `Switched to ${p.name}.`)}
-                  >
-                    Set Active
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={testing[p.id] ? Loader2 : Zap}
-                  loading={testing[p.id]}
-                  aria-label={`Test ${p.name}`}
-                  onClick={() => testServiceKey(p.id, settings[p.keyField])}
-                >
-                  <span className="hidden sm:inline">Test</span>
-                </Button>
-                <Button variant="secondary" size="sm" icon={Edit} aria-label={`Edit ${p.name}`} onClick={() => openServiceModal('ai', p.id)}>
-                  <span className="hidden sm:inline">Edit</span>
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  icon={Trash2}
-                  aria-label={`Remove ${p.name}`}
-                  onClick={() => disconnectService('ai', p.id, p.name)}
-                >
-                  <span className="hidden sm:inline">Remove</span>
-                </Button>
-              </SettingRow>
-            );
-          })}
-
-          <div className="py-4">
-            <SettingsLabel title="Target Translation Languages" />
-            <LanguagePills
-              options={TARGET_LANGUAGE_OPTIONS}
-              selected={settings.targetLangs || []}
-              onChange={(langs) => setSettings((prev) => ({ ...prev, targetLangs: langs }))}
-            />
-          </div>
-
-          <ToggleRow
-            checked={Boolean(settings.autoTranslate)}
-            onChange={() => handleToggle('autoTranslate')}
-            title="Auto-Translate After Subtitle Download"
-            description="Automatically translate downloaded English subtitles into your target languages."
-          />
-
-          {settings.autoTranslate && (
             <ToggleRow
-              checked={Boolean(settings.preferNativeBeforeTranslate)}
-              onChange={() => handleToggle('preferNativeBeforeTranslate')}
-              title="Prefer Native Subtitles Before Translating"
-              description="Only auto-translate when no native subtitle is found in your target languages."
+              checked={Boolean(settings.autoTranslate)}
+              onChange={() => handleToggle('autoTranslate')}
+              title="Auto-Translate After Subtitle Download"
+              description="Automatically translate downloaded English subtitles into your target languages."
             />
-          )}
-        </SettingsSection>
-      </div>
+
+            {settings.autoTranslate && (
+              <ToggleRow
+                checked={Boolean(settings.preferNativeBeforeTranslate)}
+                onChange={() => handleToggle('preferNativeBeforeTranslate')}
+                title="Prefer Native Subtitles Before Translating"
+                description="Only auto-translate when no native subtitle is found in your target languages."
+              />
+            )}
+          </SettingsSection>
+        </div>
       )}
 
       {/* ── Official-Logo Picker Popups ── */}
@@ -1456,7 +1510,6 @@ export default function ServicesPage({
                       patch = {
                         simklClientId: draft.simklClientId || '',
                         simklClientSecret: draft.simklClientSecret || '',
-                        simklWatchedSync: Boolean(draft.simklWatchedSync),
                       };
                     }
                     if (activeModal.id === 'plex') patch = { plexUrl: draft.plexUrl || '', plexToken: draft.plexToken || '' };
@@ -1495,9 +1548,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, tmdbApiKey: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.tmdb} onClick={() => testServiceKey('tmdb', draft.tmdbApiKey)}>
-                  Test Connection
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.tmdbApiKey)}
+                  readyTitle="API Key Entered"
+                  pendingTitle="API Key Required"
+                  readyDesc="Test your TMDB API key before saving."
+                  pendingDesc="Enter your TMDB v3 API key and test the connection."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.tmdb} onClick={() => testServiceKey('tmdb', draft.tmdbApiKey)}>
+                    Test Connection
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1521,12 +1582,6 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, simklClientSecret: e.target.value }))}
                   />
                 </div>
-                <ToggleRow
-                  checked={Boolean(draft.simklWatchedSync)}
-                  onChange={() => setDraft((p) => ({ ...p, simklWatchedSync: !p.simklWatchedSync }))}
-                  title="Sync Watched History"
-                  description="Periodically pull watched movies and episodes from Simkl."
-                />
                 {simklDeviceCode && simklPolling && (
                   <div className="rounded-xl border border-cyan-500/30 bg-[#0b111a] p-3.5 text-center space-y-1.5">
                     <p className="text-xs text-slate-300">Enter this PIN on Simkl:</p>
@@ -1536,42 +1591,63 @@ export default function ServicesPage({
                     </a>
                   </div>
                 )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={async () => {
-                      await persistFields({
-                        simklClientId: draft.simklClientId || '',
-                        simklClientSecret: draft.simklClientSecret || '',
-                        simklWatchedSync: Boolean(draft.simklWatchedSync),
-                      });
-                      connectSimkl?.();
-                    }}
-                  >
-                    Authorize Simkl
-                  </Button>
-                  {settings.simklAccessToken && (
+                <div className="rounded-xl border border-white/10 bg-[#0b111a]/75 p-3 space-y-2.5">
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
+                        settings.simklAccessToken ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-200">
+                        {settings.simklAccessToken ? 'Simkl Account Linked' : 'Authorization Required'}
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {settings.simklAccessToken
+                          ? 'Re-authorize if your token expired, or pull your Simkl watch history now.'
+                          : 'Click Authorize Simkl to generate a PIN and link your Simkl account.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     <Button
-                      variant="secondary"
+                      variant={settings.simklAccessToken ? 'secondary' : 'primary'}
                       size="sm"
-                      loading={simklPulling}
+                      icon={ExternalLink}
+                      loading={simklPolling}
                       onClick={async () => {
-                        setSimklPulling(true);
-                        try {
-                          await api.post('/tasks/simkl_watched_sync/run');
-                          customAlert('Simkl sync started!', 'success');
-                          fetchSettings?.();
-                        } catch {
-                          customAlert('Failed to start Simkl sync', 'error');
-                        } finally {
-                          setSimklPulling(false);
-                        }
+                        await persistFields({
+                          simklClientId: draft.simklClientId || '',
+                          simklClientSecret: draft.simklClientSecret || '',
+                        });
+                        connectSimkl?.();
                       }}
                     >
-                      Pull Watched Now
+                      {settings.simklAccessToken ? 'Re-authorize Simkl' : 'Authorize Simkl'}
                     </Button>
-                  )}
+                    {settings.simklAccessToken && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={RefreshCw}
+                        loading={simklPulling}
+                        onClick={async () => {
+                          setSimklPulling(true);
+                          try {
+                            await api.post('/tasks/simkl_watched_sync/run');
+                            customAlert('Simkl sync started!', 'success');
+                            fetchSettings?.();
+                          } catch {
+                            customAlert('Failed to start Simkl sync', 'error');
+                          } finally {
+                            setSimklPulling(false);
+                          }
+                        }}
+                      >
+                        Pull Watched Now
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </>
             )}
@@ -1597,13 +1673,44 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, plexToken: e.target.value }))}
                   />
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" size="sm" loading={plexOAuth.loading || plexOAuth.polling} onClick={startPlexOAuth}>
-                    {plexOAuth.polling ? 'Waiting for Plex...' : 'Sign in with Plex'}
-                  </Button>
-                  <Button variant="secondary" size="sm" loading={testing.plex} onClick={() => testMediaServer('plex', draft.plexUrl, draft.plexToken)}>
-                    Test Connection
-                  </Button>
+                <div className="rounded-xl border border-white/10 bg-[#0b111a]/75 p-3 space-y-2.5">
+                  <div className="flex items-start gap-2">
+                    <span
+                      className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
+                        draft.plexToken ? 'bg-emerald-400' : 'bg-amber-400'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-200">
+                        {draft.plexToken ? 'Plex Token Configured' : 'Sign-In Required'}
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {draft.plexToken
+                          ? 'Test your server connection, or sign in again to refresh your Plex token.'
+                          : 'Sign in with your Plex account to fetch a token automatically, then test the connection.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant={draft.plexToken ? 'secondary' : 'primary'}
+                      size="sm"
+                      icon={ExternalLink}
+                      loading={plexOAuth.loading || plexOAuth.polling}
+                      onClick={startPlexOAuth}
+                    >
+                      {plexOAuth.polling ? 'Waiting for Plex...' : draft.plexToken ? 'Re-authenticate Plex' : 'Sign in with Plex'}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={Zap}
+                      loading={testing.plex}
+                      onClick={() => testMediaServer('plex', draft.plexUrl, draft.plexToken)}
+                    >
+                      Test Connection
+                    </Button>
+                  </div>
                 </div>
               </>
             )}
@@ -1629,9 +1736,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, jellyfinApiKey: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.jellyfin} onClick={() => testMediaServer('jellyfin', draft.jellyfinUrl, draft.jellyfinApiKey)}>
-                  Test Connection
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.jellyfinUrl && draft.jellyfinApiKey)}
+                  readyTitle="Credentials Entered"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Test your Jellyfin server connection before saving."
+                  pendingDesc="Enter your Jellyfin server URL and API key, then test the connection."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.jellyfin} onClick={() => testMediaServer('jellyfin', draft.jellyfinUrl, draft.jellyfinApiKey)}>
+                    Test Connection
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1656,9 +1771,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, embyApiKey: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.emby} onClick={() => testMediaServer('emby', draft.embyUrl, draft.embyApiKey)}>
-                  Test Connection
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.embyUrl && draft.embyApiKey)}
+                  readyTitle="Credentials Entered"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Test your Emby server connection before saving."
+                  pendingDesc="Enter your Emby server URL and API key, then test the connection."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.emby} onClick={() => testMediaServer('emby', draft.embyUrl, draft.embyApiKey)}>
+                    Test Connection
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1674,9 +1797,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, discordWebhookUrl: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.discord} onClick={() => testNotification('discord', { webhookUrl: draft.discordWebhookUrl })}>
-                  Send Test Alert
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.discordWebhookUrl)}
+                  readyTitle="Webhook Ready"
+                  pendingTitle="Webhook Required"
+                  readyDesc="Send a test alert to verify your Discord channel receives notifications."
+                  pendingDesc="Paste your Discord webhook URL, then send a test alert."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.discord} onClick={() => testNotification('discord', { webhookUrl: draft.discordWebhookUrl })}>
+                    Send Test Alert
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1700,9 +1831,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, telegramChatId: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.telegram} onClick={() => testNotification('telegram', { botToken: draft.telegramBotToken, chatId: draft.telegramChatId })}>
-                  Send Test Alert
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.telegramBotToken && draft.telegramChatId)}
+                  readyTitle="Bot Configured"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Send a test alert to verify your Telegram bot can message this chat."
+                  pendingDesc="Enter your Telegram Bot Token and Chat ID, then send a test alert."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.telegram} onClick={() => testNotification('telegram', { botToken: draft.telegramBotToken, chatId: draft.telegramChatId })}>
+                    Send Test Alert
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1726,9 +1865,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, pushoverUserKey: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.pushover} onClick={() => testNotification('pushover', { appToken: draft.pushoverAppToken, userKey: draft.pushoverUserKey })}>
-                  Send Test Alert
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.pushoverAppToken && draft.pushoverUserKey)}
+                  readyTitle="Pushover Ready"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Send a test alert to verify your Pushover device receives notifications."
+                  pendingDesc="Enter your Pushover Application Token and User Key, then send a test alert."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.pushover} onClick={() => testNotification('pushover', { appToken: draft.pushoverAppToken, userKey: draft.pushoverUserKey })}>
+                    Send Test Alert
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1753,9 +1900,17 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, prowlarrApiKey: e.target.value }))}
                   />
                 </div>
-                <Button variant="secondary" size="sm" loading={testing.prowlarr} onClick={() => testProwlarr(draft.prowlarrUrl, draft.prowlarrApiKey)}>
-                  Test Connection
-                </Button>
+                <ModalActionCard
+                  ready={Boolean(draft.prowlarrUrl && draft.prowlarrApiKey)}
+                  readyTitle="Credentials Entered"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Test your Prowlarr connection before saving."
+                  pendingDesc="Enter your Prowlarr URL and API key, then test the connection."
+                >
+                  <Button variant="secondary" size="sm" icon={Zap} loading={testing.prowlarr} onClick={() => testProwlarr(draft.prowlarrUrl, draft.prowlarrApiKey)}>
+                    Test Connection
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1795,20 +1950,29 @@ export default function ServicesPage({
                     onChange={(e) => setDraft((p) => ({ ...p, apiKey: e.target.value }))}
                   />
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={testing['indexer-draft']}
-                  onClick={() =>
-                    testDirectIndexer('indexer-draft', {
-                      id: draft.id,
-                      url: draft.url,
-                      apiKey: draft.apiKey,
-                    })
-                  }
+                <ModalActionCard
+                  ready={Boolean(draft.name && draft.url)}
+                  readyTitle="Feed Configured"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Test the indexer feed to verify Atlas can query releases."
+                  pendingDesc="Enter an indexer name and feed URL, then test the connection."
                 >
-                  Test Connection
-                </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Zap}
+                    loading={testing['indexer-draft']}
+                    onClick={() =>
+                      testDirectIndexer('indexer-draft', {
+                        id: draft.id,
+                        url: draft.url,
+                        apiKey: draft.apiKey,
+                      })
+                    }
+                  >
+                    Test Connection
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1854,25 +2018,34 @@ export default function ServicesPage({
                     />
                   </div>
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  loading={testing[draft.id ? `client-${draft.id}` : 'client-draft']}
-                  onClick={() => {
-                    const def = CLIENT_MAP[activeModal.id];
-                    const { host, port } = parseEndpoint(draft.endpoint, def.port);
-                    testDownloadClient(draft.id ? `client-${draft.id}` : 'client-draft', {
-                      id: draft.id,
-                      host,
-                      port,
-                      username: draft.username || '',
-                      password: draft.password || '',
-                      type: def.id,
-                    });
-                  }}
+                <ModalActionCard
+                  ready={Boolean(draft.name && draft.endpoint)}
+                  readyTitle="Endpoint Configured"
+                  pendingTitle="Configuration Required"
+                  readyDesc="Test the download client connection before saving."
+                  pendingDesc="Enter a display name and host/port, then test the connection."
                 >
-                  Test Connection
-                </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={Zap}
+                    loading={testing[draft.id ? `client-${draft.id}` : 'client-draft']}
+                    onClick={() => {
+                      const def = CLIENT_MAP[activeModal.id];
+                      const { host, port } = parseEndpoint(draft.endpoint, def.port);
+                      testDownloadClient(draft.id ? `client-${draft.id}` : 'client-draft', {
+                        id: draft.id,
+                        host,
+                        port,
+                        username: draft.username || '',
+                        password: draft.password || '',
+                        type: def.id,
+                      });
+                    }}
+                  >
+                    Test Connection
+                  </Button>
+                </ModalActionCard>
               </>
             )}
 
@@ -1895,10 +2068,17 @@ export default function ServicesPage({
                     description="Use this model for automatic subtitle translation."
                   />
                 )}
-                <div className="flex flex-wrap items-center gap-2">
+                <ModalActionCard
+                  ready={Boolean(draft.apiKey)}
+                  readyTitle="API Key Entered"
+                  pendingTitle="API Key Required"
+                  readyDesc="Test your API key to verify it works before saving."
+                  pendingDesc="Paste your API key or open the provider site to generate one."
+                >
                   <Button
                     variant="secondary"
                     size="sm"
+                    icon={Zap}
                     loading={testing[activeModal.id]}
                     onClick={() => testServiceKey(activeModal.id, draft.apiKey)}
                   >
@@ -1912,7 +2092,7 @@ export default function ServicesPage({
                   >
                     Get API Key <ExternalLink className="w-3 h-3" />
                   </a>
-                </div>
+                </ModalActionCard>
               </>
             )}
           </div>
