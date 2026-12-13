@@ -35,7 +35,19 @@ Instead of running and maintaining separate Radarr, Sonarr, Lidarr, Bazarr, Taut
 
 ## Interface Preview
 
-![Atlas Dashboard](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/dashboard.png)
+![Atlas Movies Library](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/movies.png)
+
+| TV Shows | Music |
+| :---: | :---: |
+| ![TV Shows](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/tv-shows.png) | ![Music](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/music.png) |
+
+| Books | Downloads |
+| :---: | :---: |
+| ![Books](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/books.png) | ![Downloads](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/downloads.png) |
+
+| Settings | Library Scan |
+| :---: | :---: |
+| ![Settings](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/settings.png) | ![Library Scan](https://raw.githubusercontent.com/Hoaxr/Atlas/main/docs/screenshots/library-scan.png) |
 
 ---
 

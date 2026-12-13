@@ -43,9 +43,61 @@ It brings discovery, automated downloading, library organization, subtitle synch
 ## Interface Preview
 
 <div align="center">
-  <img src="docs/screenshots/dashboard.png" alt="Atlas Dashboard" width="900" />
-  <p><em>Atlas library view with poster grid, quality/subtitle indicators, and quick actions.</em></p>
+  <img src="docs/screenshots/movies.png" alt="Atlas Movies Library" width="900" />
+  <p><em>Movies library view with poster grid, quality/subtitle badges, and search.</em></p>
 </div>
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/tv-shows.png" alt="TV Shows Library" /><br />
+      <sub><strong>TV Shows</strong> — Series tracking, episode counts, and network badges</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/movie-details.png" alt="Movie Details" /><br />
+      <sub><strong>Media Details</strong> — Cast, trailers, quality info, and subtitle tools</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/music.png" alt="Music Library" /><br />
+      <sub><strong>Music Library</strong> — Artist discographies, FLAC/MP3 tags, and web player</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/books.png" alt="Books Library" /><br />
+      <sub><strong>Books Library</strong> — eBooks and audiobooks with Open Library metadata</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/epub-reader.png" alt="Built-in EPUB Reader" /><br />
+      <sub><strong>EPUB Reader</strong> — Built-in reader with chapters, themes, and progress sync</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/downloads.png" alt="Downloads Queue" /><br />
+      <sub><strong>Downloads</strong> — Live torrent and Usenet queue monitoring</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings.png" alt="Settings Hub" /><br />
+      <sub><strong>Settings</strong> — Unified configuration for users, services, and media rules</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/library-scan.png" alt="Library Management & Scanning" /><br />
+      <sub><strong>Library Scan</strong> — Real-time multi-stage library scan and root folders</sub>
+    </td>
+  </tr>
+</table>
+
+<details>
+  <summary>View First-Time Setup Wizard</summary>
+  <br />
+  <div align="center">
+    <img src="docs/screenshots/setup.png" alt="First-Time Setup Wizard" width="850" />
+    <p><em>Guided onboarding for library paths, menu visibility, and service connections.</em></p>
+  </div>
+</details>
 
 ---
 
