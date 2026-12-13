@@ -53,7 +53,7 @@ const detectMapping = async ({ fetchTorrents } = {}) => {
   const clientName = clients[0]?.name || clients[0]?.type || null;
 
   let torrents = [];
-  if (clients.length > 0) {
+  if (fetchTorrents || clients.length > 0) {
     try {
       const fetch = fetchTorrents || (() => require('./downloadClientService').getTorrents());
       torrents = await fetch();
