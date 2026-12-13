@@ -4,6 +4,7 @@ import api from '../lib/api';
 import {
   AlertCircle,
   ArrowLeft,
+  ChevronRight,
   CheckCircle2,
   Loader2,
   Settings2,
@@ -37,7 +38,7 @@ const UsersTab = lazy(() => import('./settings/UsersTab'));
 const SETTINGS_PAGES = [
   {
     id: 'general',
-    label: 'Account & General',
+    label: 'General',
     description: 'Authentication, two-factor security, preferences, layout and backups.',
     icon: Sliders,
   },
@@ -49,13 +50,13 @@ const SETTINGS_PAGES = [
   },
   {
     id: 'services',
-    label: 'Services & Connections',
+    label: 'Services',
     description: 'Media servers, metadata, notifications, indexers, download clients, subtitles and AI.',
     icon: Network,
   },
   {
     id: 'media',
-    label: 'Media Rules',
+    label: 'Media',
     description: 'Quality profiles, release filters, media naming and library management.',
     icon: FolderTree,
   },
@@ -763,6 +764,33 @@ export default function Settings() {
           ? { tab: 'media', label: 'Back to Media' }
           : { tab: 'hub', label: 'Back to Settings' };
 
+  const SUB_SECTION_LABELS = {
+    preferences: 'Preferences',
+    notifications: 'Notifications',
+    connections: 'Media & Metadata',
+    indexers: 'Indexers',
+    clients: 'Download Clients',
+    subtitles: 'Subtitles',
+    ai: 'AI Providers',
+    profiles: 'Quality Profiles',
+    'release-profiles': 'Release Profiles',
+    naming: 'Media Naming',
+    library: 'Library Management',
+  };
+
+  const pageTitleParts = activePage === 'hub' ? ['Settings'] : ['Settings'];
+  if (activePage === 'general') {
+    pageTitleParts.push('General');
+    if (generalSection !== 'all') pageTitleParts.push(SUB_SECTION_LABELS[generalSection] || generalSection);
+  } else if (activePage === 'users') {
+    pageTitleParts.push('General', 'Users & Access');
+  } else if (activePage === 'services') {
+    pageTitleParts.push('Services');
+    if (serviceSection) pageTitleParts.push(SUB_SECTION_LABELS[serviceSection] || serviceSection);
+  } else if (activePage === 'media') {
+    pageTitleParts.push('Media');
+    if (mediaSection !== 'all') pageTitleParts.push(SUB_SECTION_LABELS[mediaSection] || mediaSection);
+  }
   return (
     <div className="space-y-5 max-w-5xl mx-auto">
       <div ref={headerRef} className="flex flex-col gap-3">
@@ -780,9 +808,14 @@ export default function Settings() {
         )}
 
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-100 font-display flex items-center gap-2.5 sm:gap-3 !mb-0">
-            <PageIcon className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 shrink-0" />
-            <span className="truncate">{currentPageMeta ? currentPageMeta.label : 'Settings'}</span>
+          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-slate-100 font-display flex items-center flex-wrap gap-1.5 sm:gap-2 !mb-0">
+            <PageIcon className="w-6 h-6 sm:w-7 sm:h-7 text-cyan-400 shrink-0 mr-1" />
+            {pageTitleParts.map((part, idx) => (
+              <span key={`${part}-${idx}`} className="inline-flex items-center gap-1.5 sm:gap-2">
+                {idx > 0 && <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-slate-500 shrink-0" />}
+                <span>{part}</span>
+              </span>
+            ))}
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 !mb-0 font-sans">
             {currentPageMeta

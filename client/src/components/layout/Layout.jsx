@@ -838,7 +838,12 @@ export default function Layout() {
                                     <ChevronDown className={clsx("w-4 h-4 transition-transform duration-150", settingsExpanded && "rotate-180")} />
                                   </span>
                                 )}
-                                {libraryCount > 0 && (
+                                {(busyLibraries[item.path] || (item.path === '/tasks' && anyTaskRunning)) ? (
+                                  <Loader2
+                                    className="w-4 h-4 text-cyan-400 animate-spin shrink-0"
+                                    aria-label={`${item.name} busy`}
+                                  />
+                                ) : libraryCount > 0 && (
                                   <span className={clsx(
                                     "inline-flex items-center justify-center px-2 py-0.5 min-w-[26px] rounded-md text-xs font-display font-semibold tabular-nums leading-tight border transition-all",
                                     highlight
@@ -847,12 +852,6 @@ export default function Layout() {
                                   )}>
                                     {libraryCount.toLocaleString()}
                                   </span>
-                                )}
-                                {(busyLibraries[item.path] || (item.path === '/tasks' && anyTaskRunning)) && (
-                                  <Loader2
-                                    className="w-3.5 h-3.5 text-cyan-400 animate-spin shrink-0"
-                                    aria-label={`${item.name} busy`}
-                                  />
                                 )}
                                 {item.name === 'Requests' && pendingRequests > 0 && (
                                   <span className={clsx(
