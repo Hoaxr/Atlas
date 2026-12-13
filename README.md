@@ -184,26 +184,6 @@ Atlas includes native **iOS** (`.ipa`) and **Android** (`.apk`) companion apps b
 
 ---
 
-## Roadmap
-
-### Completed
-- Unified Movies, TV Shows, Music, and Books management
-- Automated download client, indexer, and post-processing pipelines
-- Subtitle search, FFmpeg speech-sync repair, and AI translation
-- Plex/Jellyfin/Emby active stream monitoring and user request portal
-- TOTP Two-Factor Authentication and security hardening
-- GitHub Actions builds for Docker (`linux/amd64`), iOS (`.ipa`), and Android (`.apk`)
-
-### In Progress
-- Mobile UI/UX refinements across settings and library views
-- Automated mobile app release and update workflows
-
-### Planned
-- Multi-architecture Docker builds (`linux/arm64`)
-- Expanded automated end-to-end test coverage
-
----
-
 ## Support & Contributing
 
 - **Bug Reports & Feature Requests:** Open an issue on [GitHub Issues](https://github.com/Hoaxr/Atlas/issues) with steps to reproduce, container logs, and your Atlas version.
