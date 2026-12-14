@@ -458,15 +458,36 @@ export default function Discover() {
     };
   };
 
+  const ratingByTmdbId = useMemo(() => {
+    const map = new Map();
+    const voteCounts = new Map();
+    const allItems = [...trendingResults, ...upcomingResults, ...recentResults];
+    for (const m of allItems) {
+      if (!m) continue;
+      const tid = m.ids?.tmdb || m.id;
+      const r = Number(m.vote_average || m.rating);
+      if (!tid || !(r > 0)) continue;
+      const key = String(tid);
+      const vc = Number(m.vote_count) || 0;
+      const prevVc = voteCounts.get(key) ?? -1;
+      if (!map.has(key) || vc >= prevVc) {
+        map.set(key, r);
+        voteCounts.set(key, vc);
+      }
+    }
+    return map;
+  }, [trendingResults, upcomingResults, recentResults]);
+
   const renderMediaCard = (media, isTrending = false, isGrid = false, isUpcoming = false) => {
     if (!media) return null;
 
     const title = media.title || media.name;
     const releaseYear = (media.release_date || media.first_air_date || '')?.split('-')[0] || 'Unknown';
-    const rawRating = Number(media.vote_average || media.rating);
+    const tmdbId = media.ids?.tmdb || media.id;
+    const canonicalRating = tmdbId ? ratingByTmdbId.get(String(tmdbId)) : null;
+    const rawRating = Number(canonicalRating || media.vote_average || media.rating);
     const rating = rawRating > 0 ? rawRating.toFixed(1) : 'N/A';
     const watchers = media.watchers;
-    const tmdbId = media.ids?.tmdb || media.id;
     const keyId = tmdbId || media.title || media.name || Math.random().toString();
     const libItem = tmdbId ? (libraryDetailsMap.get(tmdbId) || libraryDetailsMap.get(Number(tmdbId)) || libraryDetailsMap.get(String(tmdbId))) : null;
     const isInLibrary = Boolean(libItem || (tmdbId && (libraryItems.has(tmdbId) || libraryItems.has(Number(tmdbId)) || libraryItems.has(String(tmdbId)))));
