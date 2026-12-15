@@ -400,7 +400,7 @@ export default function TopBar({ user, activity, updateUrl, updateAheadBy = 0, m
 
         {/* Global search input & live dropdown */}
         <div ref={searchContainerRef} className="flex-1 min-w-0 max-w-xl md:max-w-2xl sm:relative">
-          <div className="flex items-center bg-white dark:bg-[#101e31] border border-slate-200 dark:border-[#1c2d46] focus-within:border-cyan-500/70 focus-within:ring-2 focus-within:ring-cyan-500/20 rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 transition-all shadow-sm group">
+          <div className="relative z-50 flex items-center bg-white dark:bg-[#101e31] border border-slate-200 dark:border-[#1c2d46] focus-within:border-cyan-500/70 focus-within:ring-2 focus-within:ring-cyan-500/20 rounded-xl px-2.5 sm:px-4 py-1.5 sm:py-2 transition-all shadow-sm group">
             <Search className="w-4 h-4 text-slate-400 dark:text-slate-300 group-focus-within:text-cyan-400 transition-colors shrink-0 mr-2 sm:mr-3" />
             <div className="relative flex-1 min-w-0 flex items-center">
               <input
@@ -487,12 +487,13 @@ export default function TopBar({ user, activity, updateUrl, updateAheadBy = 0, m
             <>
               {/* Mobile backdrop to dim the page and dismiss search on tap */}
               <div
-                className="sm:hidden fixed inset-0 top-16 bg-black/60 backdrop-blur-[2px] z-40 animate-fade-in-fast"
+                style={{ top: 'calc(4rem + env(safe-area-inset-top))' }}
+                className="sm:hidden fixed inset-x-0 bottom-0 bg-black/60 backdrop-blur-[2px] z-30 animate-fade-in-fast"
                 onClick={() => setIsSearchOpen(false)}
                 aria-hidden="true"
               />
 
-              <div className="absolute top-full left-2 right-2 sm:left-0 sm:right-0 mt-2 bg-[#0b1320] border border-[#1c2d46] rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.9)] overflow-hidden z-50 animate-fade-in divide-y divide-white/5 max-h-[calc(100dvh-5.5rem)] sm:max-h-[75vh] flex flex-col">
+              <div className="absolute top-full left-2 right-2 sm:left-0 sm:right-0 mt-2 bg-[#0b1320] border border-[#1c2d46] rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.9)] overflow-hidden z-50 animate-fade-in divide-y divide-white/5 max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top))] sm:max-h-[75vh] flex flex-col">
               <div className="overflow-y-auto p-2 space-y-1">
                 {flatRows.length === 0 ? (
                   <div className="py-8 text-center text-xs text-slate-400">
