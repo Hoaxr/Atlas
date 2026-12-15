@@ -1,13 +1,14 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Lock, User, ArrowRight, X, Smartphone, ShieldCheck, KeyRound } from 'lucide-react';
+import { Lock, User, ArrowRight, LogIn, X, Smartphone, ShieldCheck, KeyRound } from 'lucide-react';
 import api from '../lib/api';
 import { isNativeApp } from '../lib/serverUrl';
 import ServerConnect from './ServerConnect';
 import { customAlert } from '../utils/alerts';
 import PasswordInput from '../components/shared/PasswordInput';
 import AtlasLogo from '../components/common/AtlasLogo';
+import loginBg from '../assets/login-bg.jpg';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -19,7 +20,6 @@ export default function Login() {
   
   // Jellyfin Quick Connect State
   const [qcModalOpen, setQcModalOpen] = useState(false);
-  const [showAtlasLogin, setShowAtlasLogin] = useState(false);
   const [qcCode, setQcCode] = useState('');
   const [, setQcSecret] = useState('');
 
@@ -50,9 +50,6 @@ export default function Login() {
           navigate('/');
         } else {
           setAuthOptions({ plexConfigured, jellyfinConfigured });
-          if (!plexConfigured && !jellyfinConfigured) {
-            setShowAtlasLogin(true);
-          }
         }
       }
     }).catch(() => {}).finally(() => setChecking(false));
@@ -285,27 +282,76 @@ export default function Login() {
 
   return (
     <div
-      className="min-h-screen bg-[#0a1320] flex items-center justify-center p-4 relative overflow-hidden"
+      className="min-h-[100dvh] bg-[#060d18] flex flex-col items-center justify-center px-4 pb-36 sm:pb-32 relative overflow-x-hidden overflow-y-auto"
       style={{
         paddingTop: 'calc(1rem + env(safe-area-inset-top))',
-        paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))',
       }}
     >
-      {/* Subtle ambient glow */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] bg-cyan-500/[0.05] rounded-full blur-[130px]" />
-      </div>
+      {/* Home theater room background (wall + console table at bottom-center) */}
+      <div
+        className="absolute inset-0 bg-cover bg-bottom bg-no-repeat pointer-events-none"
+        style={{ backgroundImage: `url(${loginBg})` }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 45%, rgba(4, 10, 20, 0.04) 0%, rgba(4, 9, 18, 0.2) 65%, rgba(2, 5, 10, 0.45) 100%)',
+        }}
+        aria-hidden="true"
+      />
 
-      <div className="w-full max-w-[400px] relative z-10 animate-fade-in">
-        <div className="rounded-2xl border border-[#1c2d46] bg-[#111927] p-6 sm:p-8 shadow-2xl shadow-black/40">
-          <div className="text-center mb-7">
-            <div className="flex items-center justify-center">
-              <AtlasLogo variant="lockup" className="h-10 w-auto" />
+      {/* Wall-mounted OLED TV Frame */}
+      <div className="w-full max-w-[360px] sm:max-w-[420px] md:max-w-[740px] relative z-10 animate-fade-in">
+        {/* Ambilight cyan wall wash behind the TV */}
+        <div
+          className="pointer-events-none absolute -inset-6 sm:-inset-8 bg-cyan-500/20 rounded-[36px] blur-3xl opacity-80"
+          aria-hidden="true"
+        />
+
+        {/* Thin metallic OLED TV Bezel */}
+        <div className="relative rounded-[22px] p-[4px] bg-gradient-to-b from-slate-400/45 via-slate-800/90 to-slate-950 shadow-[0_32px_90px_rgba(0,0,0,0.92),0_0_70px_rgba(6,182,212,0.2)]">
+          {/* Inner OLED Display */}
+          <div className="rounded-[18px] bg-[#060f1d]/80 backdrop-blur-xl relative overflow-hidden grid grid-cols-1 md:grid-cols-12">
+            {/* Subtle OLED glass reflection sheen */}
+            <div
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/[0.045] via-transparent to-transparent z-20"
+              aria-hidden="true"
+            />
+
+            {/* Left TV Screen Panel: Atlas Branding */}
+            <div className="md:col-span-5 relative px-5 pt-5 pb-4 md:p-8 flex flex-col items-center justify-center text-center border-b md:border-b-0 md:border-r border-white/10 overflow-hidden">
+              <div
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(6,182,212,0.18),transparent_70%)]"
+                aria-hidden="true"
+              />
+              <div className="relative z-10 flex flex-col items-center w-full">
+                <AtlasLogo
+                  variant="lockup"
+                  className="h-8 md:h-11 w-auto drop-shadow-[0_0_24px_rgba(6,182,212,0.45)]"
+                />
+                <div className="flex items-center gap-2.5 mt-2 md:mt-2.5 w-full max-w-[230px]">
+                  <div className="h-px flex-1 bg-gradient-to-r from-transparent to-slate-500/45" />
+                  <span className="text-[9px] sm:text-[10px] font-medium tracking-[0.2em] text-slate-400 uppercase whitespace-nowrap">
+                    Your media. All in one place.
+                  </span>
+                  <div className="h-px flex-1 bg-gradient-to-l from-transparent to-slate-500/45" />
+                </div>
+
+                <div className="mt-3 md:mt-7">
+                  <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
+                    {totpRequired ? 'Two-Factor Auth' : 'Welcome back'}
+                  </h2>
+                  <p className="text-slate-400 mt-0.5 md:mt-1 text-xs sm:text-sm">
+                    {totpRequired ? 'Complete two-factor authentication' : 'Sign in to access your media manager'}
+                  </p>
+                </div>
+              </div>
             </div>
-            <p className="text-slate-400 mt-3 text-xs sm:text-sm">
-              {totpRequired ? 'Complete two-factor authentication' : 'Sign in to access your media manager'}
-            </p>
-          </div>
+
+            {/* Right TV Screen Panel: Sign In Form */}
+            <div className="md:col-span-7 p-5 sm:p-6 md:p-8 relative z-10 flex flex-col justify-center">
 
           {totpRequired ? (
             <form onSubmit={handleTotpSubmit} className="space-y-5 animate-fade-in">
@@ -376,33 +422,108 @@ export default function Login() {
               </div>
             </form>
           ) : (
-            <form onSubmit={handleAtlasLogin} className="space-y-5">
-              <div className="flex flex-col gap-2.5">
+            <form onSubmit={handleAtlasLogin} className="space-y-4 relative z-10">
+              <div className="space-y-4">
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+                    <User className="w-3.5 h-3.5 text-slate-400" />
+                    Username
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
+                      <User className="w-4 h-4 text-slate-500" />
+                    </div>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      autoComplete="username"
+                      value={username}
+                      onChange={e => setUsername(e.target.value)}
+                      className="w-full h-11 bg-[#09111d]/80 border border-white/10 rounded-xl pl-10 pr-4 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-cyan-400/60 transition-colors placeholder:text-slate-500 text-sm"
+                      placeholder="Enter your username"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-300 mb-1.5">
+                    <Lock className="w-3.5 h-3.5 text-slate-400" />
+                    Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
+                      <Lock className="w-4 h-4 text-slate-500" />
+                    </div>
+                    <PasswordInput
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      className="w-full h-11 bg-[#09111d]/80 border border-white/10 rounded-xl pl-10 pr-4 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-cyan-400/60 transition-colors placeholder:text-slate-500 text-sm"
+                      placeholder="Enter your password"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-11 px-4 font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-all disabled:opacity-50 bg-gradient-to-r from-cyan-500 via-sky-400 to-cyan-400 hover:from-cyan-400 hover:via-sky-300 hover:to-cyan-300 text-white cursor-pointer shadow-lg shadow-cyan-500/30"
+                >
+                  {loadingMethod === 'atlas' ? (
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      <LogIn className="w-4 h-4" />
+                      Sign In
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex items-center gap-3 pt-1">
+                <div className="h-px bg-white/10 flex-1" />
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">or continue with</span>
+                <div className="h-px bg-white/10 flex-1" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={authOptions.jellyfinConfigured ? handleJellyfinQCInit : undefined}
                   disabled={loading || !authOptions.jellyfinConfigured}
                   title={authOptions.jellyfinConfigured ? 'Sign in with Jellyfin' : 'Configure Jellyfin in Settings to enable'}
-                  className={`w-full px-4 font-semibold text-sm rounded-xl flex flex-col items-center justify-center transition-colors ${
+                  className={`relative overflow-hidden h-14 px-3.5 rounded-xl flex items-center justify-between text-left border transition-all group ${
                     authOptions.jellyfinConfigured
-                      ? 'h-11 bg-[#00a4dc] hover:bg-[#13b5ec] text-white cursor-pointer disabled:opacity-50'
-                      : 'py-2.5 bg-[#00a4dc]/15 text-white/60 border border-[#00a4dc]/25 cursor-not-allowed'
+                      ? 'bg-gradient-to-br from-[#00a4dc]/20 via-[#0c1d30] to-[#aa5cc3]/15 border-[#00a4dc]/40 hover:border-[#00a4dc]/70 hover:from-[#00a4dc]/30 text-white cursor-pointer shadow-lg shadow-[#00a4dc]/10 disabled:opacity-50'
+                      : 'bg-[#0b111a]/80 border-[#1c2d46]/80 text-slate-400 cursor-not-allowed opacity-75'
                   }`}
                 >
+                  <img
+                    src="/icons/jellyfin.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className={`pointer-events-none select-none absolute -right-2 -bottom-2.5 w-14 h-14 object-contain -rotate-12 transition-transform duration-300 ${
+                      authOptions.jellyfinConfigured
+                        ? 'opacity-25 group-hover:opacity-35 group-hover:scale-105'
+                        : 'opacity-10 grayscale'
+                    }`}
+                  />
                   {loadingMethod === 'jellyfin' ? (
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-cyan-400/30 border-t-cyan-400 rounded-full animate-spin relative z-10" />
                   ) : (
-                    <>
-                      <span className="flex items-center justify-center gap-2.5">
-                        <img src="/icons/jellyfin.svg" alt="" className="w-4 h-4 object-contain" aria-hidden="true" />
-                        <span>Sign In with Jellyfin</span>
+                    <div className="relative z-10 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <img src="/icons/jellyfin.svg" alt="" className="w-4 h-4 object-contain shrink-0" aria-hidden="true" />
+                        <span className="text-xs font-bold tracking-tight truncate">Jellyfin</span>
+                      </div>
+                      <span className={`block text-[10px] mt-0.5 truncate ${
+                        authOptions.jellyfinConfigured ? 'text-sky-300/80' : 'text-slate-500'
+                      }`}>
+                        {authOptions.jellyfinConfigured ? 'Quick Connect' : 'Not configured'}
                       </span>
-                      {!authOptions.jellyfinConfigured && (
-                        <span className="text-[11px] font-normal text-slate-400 mt-0.5">
-                          Not configured
-                        </span>
-                      )}
-                    </>
+                    </div>
                   )}
                 </button>
 
@@ -411,105 +532,48 @@ export default function Login() {
                   onClick={authOptions.plexConfigured ? handlePlexLogin : undefined}
                   disabled={loading || !authOptions.plexConfigured}
                   title={authOptions.plexConfigured ? 'Sign in with Plex' : 'Configure Plex in Settings to enable'}
-                  className={`w-full px-4 font-semibold text-sm rounded-xl flex flex-col items-center justify-center transition-colors ${
+                  className={`relative overflow-hidden h-14 px-3.5 rounded-xl flex items-center justify-between text-left border transition-all group ${
                     authOptions.plexConfigured
-                      ? 'h-11 bg-[#e5a00d] hover:bg-[#f0ae1e] text-slate-950 cursor-pointer disabled:opacity-50'
-                      : 'py-2.5 bg-[#e5a00d]/15 text-amber-200/70 border border-[#e5a00d]/25 cursor-not-allowed'
+                      ? 'bg-gradient-to-br from-[#e5a00d]/20 via-[#1b170d] to-amber-700/15 border-[#e5a00d]/40 hover:border-[#e5a00d]/70 hover:from-[#e5a00d]/30 text-white cursor-pointer shadow-lg shadow-[#e5a00d]/10 disabled:opacity-50'
+                      : 'bg-[#0b111a]/80 border-[#1c2d46]/80 text-slate-400 cursor-not-allowed opacity-75'
                   }`}
                 >
+                  <img
+                    src="/icons/plex.svg"
+                    alt=""
+                    aria-hidden="true"
+                    className={`pointer-events-none select-none absolute -right-2 -bottom-2.5 w-14 h-14 object-contain -rotate-12 rounded-lg transition-transform duration-300 ${
+                      authOptions.plexConfigured
+                        ? 'opacity-25 group-hover:opacity-35 group-hover:scale-105'
+                        : 'opacity-10 grayscale'
+                    }`}
+                  />
                   {loadingMethod === 'plex' ? (
-                    <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-amber-400/30 border-t-amber-400 rounded-full animate-spin relative z-10" />
                   ) : (
-                    <>
-                      <span className="flex items-center justify-center gap-2.5">
-                        <img src="/icons/plex.svg" alt="" className="w-4 h-4 object-contain rounded-sm" aria-hidden="true" />
-                        <span>Sign In with Plex</span>
+                    <div className="relative z-10 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <img src="/icons/plex.svg" alt="" className="w-4 h-4 object-contain rounded-sm shrink-0" aria-hidden="true" />
+                        <span className="text-xs font-bold tracking-tight truncate">Plex</span>
+                      </div>
+                      <span className={`block text-[10px] mt-0.5 truncate ${
+                        authOptions.plexConfigured ? 'text-amber-300/80' : 'text-slate-500'
+                      }`}>
+                        {authOptions.plexConfigured ? 'Plex Account' : 'Not configured'}
                       </span>
-                      {!authOptions.plexConfigured && (
-                        <span className="text-[11px] font-normal text-slate-400 mt-0.5">
-                          Not configured
-                        </span>
-                      )}
-                    </>
+                    </div>
                   )}
                 </button>
-
-                <div className="flex items-center gap-3 my-1.5">
-                  <div className="h-px bg-[#1c2d46] flex-1" />
-                  <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">or</span>
-                  <div className="h-px bg-[#1c2d46] flex-1" />
-                </div>
-
-                {!showAtlasLogin ? (
-                  <button
-                    type="button"
-                    onClick={() => setShowAtlasLogin(true)}
-                    className="w-full h-11 px-4 font-medium text-sm rounded-xl flex items-center justify-center gap-2 transition-colors bg-[#0b111a] hover:bg-[#152236] text-slate-200 border border-[#1c2d46] hover:border-slate-600 cursor-pointer"
-                  >
-                    <Shield className="w-4 h-4 text-cyan-400" />
-                    Sign In with Atlas Account
-                  </button>
-                ) : (
-                  <div className="space-y-4 animate-fade-in">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                        Username
-                      </label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <User className="w-4 h-4 text-slate-500" />
-                        </div>
-                        <input
-                          type="text"
-                          required
-                          autoFocus
-                          autoComplete="username"
-                          value={username}
-                          onChange={e => setUsername(e.target.value)}
-                          className="w-full h-11 bg-[#0b111a] border border-[#1c2d46] rounded-xl pl-10 pr-4 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/60 transition-colors placeholder:text-slate-600 text-sm"
-                          placeholder="Enter username"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                        Password
-                      </label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <Lock className="w-4 h-4 text-slate-500" />
-                        </div>
-                        <PasswordInput
-                          required
-                          autoComplete="current-password"
-                          value={password}
-                          onChange={e => setPassword(e.target.value)}
-                          className="w-full h-11 bg-[#0b111a] border border-[#1c2d46] rounded-xl pl-10 pr-4 text-slate-100 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 focus:border-cyan-500/60 transition-colors placeholder:text-slate-600 text-sm"
-                          placeholder="••••••••"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="w-full h-11 px-4 font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 bg-cyan-500 hover:bg-cyan-400 text-slate-950 cursor-pointer mt-1"
-                    >
-                      {loadingMethod === 'atlas' ? (
-                        <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
-                      ) : (
-                        <>
-                          Sign In to Atlas
-                          <ArrowRight className="w-4 h-4" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
               </div>
             </form>
           )}
+            </div>
+          </div>
+
+          {/* TV Bottom Bezel Standby LED */}
+          <div className="h-2.5 flex items-center justify-center">
+            <span className="w-7 h-[3px] rounded-full bg-cyan-400/90 shadow-[0_0_10px_rgba(34,211,238,0.95)]" />
+          </div>
         </div>
       </div>
 

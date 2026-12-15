@@ -451,7 +451,7 @@ export default function ServicesPage({
   const startPlexOAuth = async () => {
     setPlexOAuth({ loading: true, polling: false, code: null });
     try {
-      const res = await api.post('/auth/plex/pin');
+      const res = await api.post('/settings/plex/pin');
       const { pinId, code, authUrl } = res.data?.data || {};
       if (!pinId || !authUrl) throw new Error('Invalid Plex PIN response');
       plexWindowRef.current = window.open(authUrl, 'plexAuth', 'width=600,height=700');
@@ -463,10 +463,14 @@ export default function ServicesPage({
         if (!mountedRef.current || plexPollRef.current !== runId) return;
         attempts++;
         try {
-          const check = await api.get(`/auth/plex/pin/${pinId}`);
-          if (check.data?.data?.authenticated && check.data?.data?.token) {
-            const token = check.data.data.token;
-            setDraft((prev) => ({ ...prev, plexToken: token }));
+          const check = await api.get(`/settings/plex/pin/${pinId}`);
+          if (check.data?.data?.authorized && check.data?.data?.authToken) {
+            const { authToken, plexUrl } = check.data.data;
+            setDraft((prev) => ({
+              ...prev,
+              plexToken: authToken,
+              ...(plexUrl && !prev.plexUrl ? { plexUrl } : {}),
+            }));
             setPlexOAuth({ loading: false, polling: false, code: null });
             try { plexWindowRef.current?.close(); } catch { /* ignore */ }
             customAlert('Plex token received! Click Save to apply.', 'success');
@@ -1677,32 +1681,38 @@ export default function ServicesPage({
                   <div className="flex items-start gap-2">
                     <span
                       className={`mt-1 w-2 h-2 rounded-full shrink-0 ${
-                        draft.plexToken ? 'bg-emerald-400' : 'bg-amber-400'
+                        settings.plexToken ? 'bg-emerald-400' : draft.plexToken ? 'bg-cyan-400' : 'bg-amber-400'
                       }`}
                     />
                     <div className="min-w-0">
                       <div className="text-xs font-bold text-slate-200">
-                        {draft.plexToken ? 'Plex Token Configured' : 'Sign-In Required'}
+                        {settings.plexToken
+                          ? 'Plex Token Configured'
+                          : draft.plexToken
+                            ? 'Ready to Test & Save'
+                            : 'Sign-In Required'}
                       </div>
                       <p className="text-[11px] text-slate-400 mt-0.5">
-                        {draft.plexToken
+                        {settings.plexToken
                           ? 'Test your server connection, or sign in again to refresh your Plex token.'
-                          : 'Sign in with your Plex account to fetch a token automatically, then test the connection.'}
+                          : draft.plexToken
+                            ? 'Click Test Connection to verify your Plex server, then click Save.'
+                            : 'Sign in with your Plex account to fetch a token automatically, or paste a token above.'}
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      variant={draft.plexToken ? 'secondary' : 'primary'}
+                      variant={draft.plexToken || settings.plexToken ? 'secondary' : 'primary'}
                       size="sm"
                       icon={ExternalLink}
                       loading={plexOAuth.loading || plexOAuth.polling}
                       onClick={startPlexOAuth}
                     >
-                      {plexOAuth.polling ? 'Waiting for Plex...' : draft.plexToken ? 'Re-authenticate Plex' : 'Sign in with Plex'}
+                      {plexOAuth.polling ? 'Waiting for Plex...' : settings.plexToken ? 'Re-authenticate Plex' : 'Sign in with Plex'}
                     </Button>
                     <Button
-                      variant="secondary"
+                      variant={draft.plexToken && !settings.plexToken ? 'primary' : 'secondary'}
                       size="sm"
                       icon={Zap}
                       loading={testing.plex}
