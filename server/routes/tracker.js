@@ -17,11 +17,41 @@ const STATS_CACHE_TTL = 60_000; // 60 seconds
 
 const invalidateStatsCache = () => { _statsCache = null; _statsCacheTimestamp = 0; };
 
+const fetchNowWatching = async () => {
+  try {
+    const activeSessions = await watcherService.getAllSessions();
+    const userSession = activeSessions.find(s => watcherService.shouldTrackUser(s.user));
+    if (!userSession) return null;
+    return {
+      id: userSession.id,
+      title: userSession.title,
+      type: userSession.type,
+      user: userSession.user,
+      player: userSession.player || userSession.product || 'Media Player',
+      platform: userSession.platform,
+      server: userSession.server,
+      state: userSession.state || 'playing',
+      progress: Math.round(userSession.progress || 0),
+      timeOffset: userSession.timeOffset,
+      timeTotal: userSession.timeTotal,
+      poster: userSession.poster,
+      tmdb_id: userSession.tmdb_id,
+      media_id: userSession.media_id,
+      quality: userSession.quality,
+      eta: userSession.eta
+    };
+  } catch (e) {
+    console.error('[Tracker] Error fetching active watcher sessions:', e.message);
+    return null;
+  }
+};
+
 router.get('/stats', async (req, res) => {
   const full = req.query.full === '1';
   try {
     if (_statsCache && _statsCache.full === full && Date.now() - _statsCacheTimestamp < STATS_CACHE_TTL) {
-      return res.json({ success: true, stats: _statsCache.stats });
+      const freshNowWatching = await fetchNowWatching();
+      return res.json({ success: true, stats: { ..._statsCache.stats, now_watching: freshNowWatching } });
     }
 
     // 1. Movies stats — deduplicate per tmdb_id so re-watches don't inflate the runtime sum
@@ -112,33 +142,7 @@ router.get('/stats', async (req, res) => {
     };
 
     // Live Active Watching Session for Tracked User
-    let nowWatching = null;
-    try {
-      const activeSessions = await watcherService.getAllSessions();
-      const userSession = activeSessions.find(s => watcherService.shouldTrackUser(s.user));
-      if (userSession) {
-        nowWatching = {
-          id: userSession.id,
-          title: userSession.title,
-          type: userSession.type,
-          user: userSession.user,
-          player: userSession.player || userSession.product || 'Media Player',
-          platform: userSession.platform,
-          server: userSession.server,
-          state: userSession.state || 'playing',
-          progress: Math.round(userSession.progress || 0),
-          timeOffset: userSession.timeOffset,
-          timeTotal: userSession.timeTotal,
-          poster: userSession.poster,
-          tmdb_id: userSession.tmdb_id,
-          media_id: userSession.media_id,
-          quality: userSession.quality,
-          eta: userSession.eta
-        };
-      }
-    } catch (e) {
-      console.error('[Tracker] Error fetching active watcher sessions:', e.message);
-    }
+    const nowWatching = await fetchNowWatching();
 
     // 4. Currently Watching Hero Item (Most recent watched or active progress)
     const currentlyRow = db.prepare(`

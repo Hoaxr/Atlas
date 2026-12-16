@@ -520,12 +520,12 @@ const Tracker = () => {
                 <span className="truncate">{(stats?.movies?.count || 0).toLocaleString()} Movies</span>
               </span>
               <span className="inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[10px] sm:text-xs font-semibold text-slate-200 shadow-sm tabular-nums min-w-0">
-                <Tv className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0" />
-                <span className="truncate">{(stats?.episodes?.count || 0).toLocaleString()} Episodes</span>
-              </span>
-              <span className="inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[10px] sm:text-xs font-semibold text-slate-200 shadow-sm tabular-nums min-w-0">
                 <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0" />
                 <span className="truncate">{(stats?.shows?.count || 0).toLocaleString()} Shows</span>
+              </span>
+              <span className="inline-flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-1 rounded-lg bg-[#0d1626]/90 border border-white/10 text-[10px] sm:text-xs font-semibold text-slate-200 shadow-sm tabular-nums min-w-0">
+                <Tv className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">{(stats?.episodes?.count || 0).toLocaleString()} Episodes</span>
               </span>
             </div>
           </div>
@@ -569,7 +569,7 @@ const Tracker = () => {
                   else if (!isMovie && activeWatching.media_id) navigate(`/shows/${activeWatching.media_id}`);
                   else if (activeWatching.tmdb_id) navigate(`/${isMovie ? 'movies' : 'shows'}/${activeWatching.tmdb_id}`);
                 }}
-                className="w-11 sm:w-12 aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
+                className="w-16 sm:w-[70px] aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
               >
                 <div className="absolute inset-0 flex items-center justify-center text-cyan-400 bg-slate-900">
                   {activeWatching.type === 'movie' ? <Film className="w-5 h-5" /> : <Tv className="w-5 h-5" />}
@@ -673,7 +673,7 @@ const Tracker = () => {
                   else if (!isMovie && currently.show_id) navigate(`/shows/${currently.show_id}`);
                   else if (currently.tmdb_id) navigate(`/${isMovie ? 'movies' : 'shows'}/${currently.tmdb_id}`);
                 }}
-                className="w-11 sm:w-12 aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
+                className="w-16 sm:w-[70px] aspect-[2/3] rounded-lg overflow-hidden bg-slate-950 shrink-0 border border-white/10 shadow-md shadow-black/70 cursor-pointer relative group/poster"
               >
                 <div className="absolute inset-0 flex items-center justify-center text-slate-600 bg-slate-900">
                   {currently.type === 'movie' ? <Film className="w-5 h-5" /> : <Tv className="w-5 h-5" />}

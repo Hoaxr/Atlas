@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck, LayoutGrid } from 'lucide-react';
+import { Shield, Globe, Sliders, Users, ArrowRight, ShieldCheck, LayoutGrid, Eye } from 'lucide-react';
 import api from '../../lib/api';
 import CustomSelect from '../../components/shared/CustomSelect';
 import ToggleRow from '../../components/shared/ToggleRow';
@@ -14,6 +14,7 @@ import {
   SettingRow,
   SettingsBadge,
   AdvancedSection,
+  INPUT_CLASS,
 } from '../../components/settings/layout';
 
 const LANDING_PAGE_OPTIONS = [
@@ -142,6 +143,24 @@ export default function GeneralTab({ settings, setSettings, onNavigateTab }) {
               }}
               options={LANDING_PAGE_OPTIONS}
               searchable={false}
+            />
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          title="Tracker User(s)"
+          description='Controls which Plex, Jellyfin, or Emby username(s) appear in "Now Watching" on the Tracker page and get auto-marked as watched while streaming. Comma-separated, * for all users, or blank for your admin username.'
+          icon={Eye}
+          align="start"
+        >
+          <div className="w-full sm:w-72">
+            <input
+              type="text"
+              name="autoWatchUser"
+              value={settings.autoWatchUser || ''}
+              onChange={handleChange}
+              placeholder="e.g. Bart (or * for all)"
+              className={INPUT_CLASS}
             />
           </div>
         </SettingRow>
