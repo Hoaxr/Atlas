@@ -50,13 +50,13 @@ const connect = () => {
 
         if (data.level === 'success') {
           const msg = (data.message || '').toLowerCase();
-          if (msg.includes('download') || msg.includes('translat') || msg.includes('scan') || msg.includes('subtitle')) {
+          if (msg.includes('download') || msg.includes('translat') || msg.includes('scan') || msg.includes('subtitle') || msg.includes('backup') || msg.includes('synced')) {
             customAlert(data.message, 'success', 4000);
           }
         } else if (data.level === 'error') {
           customAlert(data.message, 'error', 5000);
         } else if (data.level === 'warn') {
-          customAlert(data.message, 'info', 4000);
+          customAlert(data.message, 'warning', 4000);
         }
 
         handlers.forEach(h => {

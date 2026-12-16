@@ -14,6 +14,7 @@ const musicLibraryService = require('../../services/musicLibraryService');
 const musicMetadataService = require('../../services/musicMetadataService');
 const indexerService = require('../../services/indexerService');
 const imageService = require('../../services/imageService');
+const eventBus = require('../../services/eventBus');
 
 // Bump this whenever the music image pipeline/placeholder behaviour changes, so clients
 // stop reusing previously cached art or placeholder images at the same URL.
@@ -109,6 +110,7 @@ const grabBestReleaseForAlbum = async (album, profile) => {
   const downloadClientService = require('../../services/downloadClientService');
   await downloadClientService.addTorrent(best.link, 'music');
   db.prepare("UPDATE music_albums SET status = 'downloading' WHERE id = ?").run(album.id);
+  eventBus.info('Download started', { title: `${album.artist_name} - ${album.title}`, type: 'music', release: best.title });
   return best;
 };
 
@@ -788,6 +790,7 @@ router.post('/albums/:id/grab', async (req, res) => {
     await downloadClientService.addTorrent(torrentUri, 'music');
     const albumId = parseInt(req.params.id);
     db.prepare("UPDATE music_albums SET status = 'downloading' WHERE id = ?").run(albumId);
+    eventBus.info('Manual grab started', { title: title || 'Album release', type: 'music' });
     res.json({ status: 'success', message: `Queued: ${title || 'Album release'}` });
   } catch (err) {
     console.error('%s', safeLogValue(`[MusicGrab] Failed to grab release for album ${req.params.id}: ${err.message}`).replace(/\n|\r/g, ''));

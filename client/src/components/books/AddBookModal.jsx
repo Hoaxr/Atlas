@@ -1,11 +1,21 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { X, Search, Plus, Loader2, BookOpen, User, Headphones } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/api';
+import { withServerUrl } from '../../lib/serverUrl';
+
+const toProxiedCover = (url) => {
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) {
+    return withServerUrl(`/api/library/books/cover-proxy?url=${encodeURIComponent(url)}`);
+  }
+  return withServerUrl(url);
+};
 
 const ThumbImage = ({ src, fallbacks = [], fallback: FallbackIcon, wrapperClass, iconClass }) => {
-  const candidates = [src, ...fallbacks].filter(Boolean);
+  const candidates = [src, ...fallbacks].filter(Boolean).map(toProxiedCover).filter(Boolean);
   const [idx, setIdx] = useState(0);
+  useEffect(() => { setIdx(0); }, [src]);
   const currentSrc = candidates[idx] || null;
   const advance = () => setIdx((i) => i + 1);
 
@@ -41,13 +51,13 @@ export default function AddBookModal({ open, onClose, onAdded }) {
 
   if (!open) return null;
 
-  const handleSearch = async (e) => {
-    e?.preventDefault();
-    if (!query.trim()) return;
+  const runSearch = async (qStr) => {
+    const trimmed = (qStr ?? query).trim();
+    if (!trimmed) return;
     setLoading(true);
     try {
       const res = await api.get('/library/books/search/metadata', {
-        params: { q: query.trim(), type: searchMode },
+        params: { q: trimmed, type: 'all' },
       });
       if (res.data?.status === 'success') {
         setResults(res.data.data || { authors: [], books: [] });
@@ -56,6 +66,19 @@ export default function AddBookModal({ open, onClose, onAdded }) {
       toast.error('Failed to search Open Library');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSearch = (e) => {
+    e?.preventDefault();
+    runSearch(query);
+  };
+
+  const switchMode = (nextMode) => {
+    setSearchMode(nextMode);
+    const list = nextMode === 'author' ? results.authors : results.books;
+    if (query.trim() && (!list || list.length === 0) && !loading) {
+      runSearch(query);
     }
   };
 
@@ -130,14 +153,14 @@ export default function AddBookModal({ open, onClose, onAdded }) {
             <div className="flex bg-[#101e31] p-1 rounded-xl border border-[#1c2d46]">
               <button
                 type="button"
-                onClick={() => setSearchMode('book')}
+                onClick={() => switchMode('book')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${searchMode === 'book' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-300 hover:text-white'}`}
               >
                 <BookOpen className="w-3.5 h-3.5" /> Books
               </button>
               <button
                 type="button"
-                onClick={() => setSearchMode('author')}
+                onClick={() => switchMode('author')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${searchMode === 'author' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-300 hover:text-white'}`}
               >
                 <User className="w-3.5 h-3.5" /> Authors

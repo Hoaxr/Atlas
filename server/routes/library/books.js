@@ -2,15 +2,66 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const axios = require('axios');
 const db = require('../../config/database');
 const bookMetadataService = require('../../services/bookMetadataService');
 const bookLibraryService = require('../../services/bookLibraryService');
 const bookImportService = require('../../services/bookImportService');
 const indexerService = require('../../services/indexerService');
 const downloadClientService = require('../../services/downloadClientService');
+const eventBus = require('../../services/eventBus');
 const { isPathContainedInLibrary } = require('../../utils/fileUtils');
 
 // ── Metadata Search (Open Library) ───────────────────────────────────────────
+
+const ALLOWED_COVER_HOSTS = new Set([
+  'covers.openlibrary.org',
+  'books.google.com',
+  'books.googleusercontent.com',
+  'lh3.googleusercontent.com',
+  'archive.org',
+]);
+
+const isAllowedCoverHost = (hostname) => {
+  const host = String(hostname || '').toLowerCase();
+  return ALLOWED_COVER_HOSTS.has(host) || host.endsWith('.archive.org') || host.endsWith('.googleusercontent.com');
+};
+
+router.get('/cover-proxy', async (req, res) => {
+  try {
+    const rawUrl = req.query.url;
+    if (!rawUrl || typeof rawUrl !== 'string') return res.status(400).end();
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return res.status(400).end();
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return res.status(400).end();
+    if (!isAllowedCoverHost(parsed.hostname)) return res.status(403).end();
+
+    const upstream = await axios.get(parsed.toString(), {
+      responseType: 'arraybuffer',
+      timeout: 8000,
+      maxRedirects: 4,
+      headers: { 'User-Agent': 'Atlas/1.0 (book cover proxy)' },
+      validateStatus: (s) => s >= 200 && s < 400,
+    });
+
+    const contentType = String(upstream.headers['content-type'] || '').toLowerCase();
+    const buf = Buffer.from(upstream.data || '');
+    if (!contentType.startsWith('image/') || buf.length < 100) {
+      return res.status(404).end();
+    }
+
+    res.set('Content-Type', contentType);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.send(buf);
+  } catch {
+    res.status(404).end();
+  }
+});
 
 router.get('/search/metadata', async (req, res, next) => {
   try {
@@ -360,6 +411,7 @@ router.post('/:id/grab', async (req, res, next) => {
     await downloadClientService.addTorrent(torrentUri, 'books');
     db.prepare("UPDATE books SET status = 'downloading', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(book.id);
     bookLibraryService.recomputeAuthorStatus(book.author_id);
+    eventBus.info('Manual grab started', { title: title || book.title, type: 'books' });
     res.json({ status: 'success', message: `Grabbed "${title || book.title}"` });
   } catch (err) {
     next(err);

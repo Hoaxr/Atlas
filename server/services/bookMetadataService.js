@@ -150,7 +150,7 @@ const searchBooks = async (query, limit = 20) => {
       const isbn10 = isbns.find((i) => String(i).length === 10) || null;
       const editionUrl = d.cover_edition_key ? `${OL_COVERS}/b/olid/${d.cover_edition_key}-L.jpg?default=false` : null;
       const isbnUrl = (isbn13 || isbn10) ? `${OL_COVERS}/b/isbn/${isbn13 || isbn10}-L.jpg?default=false` : null;
-      const gbCover = !d.cover_i ? findGbCover(d.title, authorName) : null;
+      const gbCover = findGbCover(d.title, authorName);
       const primaryCover = coverFromId(d.cover_i, 'L') || gbCover || editionUrl || isbnUrl;
       const fallbackCovers = [gbCover, editionUrl, isbnUrl].filter((u) => u && u !== primaryCover);
 

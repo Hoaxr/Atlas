@@ -567,6 +567,7 @@ app.use('/api', (req, res, next) => {
     (req.method === 'GET' && req.path.startsWith('/watcher/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/music/artists/') && req.path.endsWith('/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/music/albums/') && req.path.endsWith('/cover')) ||
+    (req.method === 'GET' && req.path === '/library/books/cover-proxy') ||
     (req.method === 'GET' && req.path.startsWith('/library/books/authors/') && req.path.endsWith('/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/books/') && req.path.endsWith('/cover')) ||
     req.path === '/webhooks/download-client'

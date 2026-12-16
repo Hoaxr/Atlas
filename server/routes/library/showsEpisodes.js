@@ -863,8 +863,14 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
       
       if (sentCount > 0) {
         db.prepare("UPDATE shows SET status = 'downloading' WHERE id = ?").run(req.params.id);
+        eventBus.info('Auto-search download started', { title: show.title, type: 'show', count: sentCount });
+      } else {
+        eventBus.warn('Auto-search: no results found', { title: show.title, type: 'show' });
       }
-    })().catch(err => console.error('[auto-search] Background search failed:', err.message));
+    })().catch(err => {
+      console.error('[auto-search] Background search failed:', err.message);
+      eventBus.error('Auto-search failed', { title: show.title, type: 'show', error: err.message });
+    });
     
     res.json({ status: 'success', message: `Search started in the background for ${episodes.length} episodes across ${Object.keys(seasonGroups).length} season(s).` });
   } catch (err) {
@@ -1228,7 +1234,9 @@ router.post('/episodes/:id/auto-search', async (req, res, next) => {
 
     const results = await indexerService.searchEpisode(episode.show_title, episode.season_number, episode.episode_number, null, null, false, episode.show_tmdb_id);
     
+    const epLabel = `${episode.show_title} S${String(episode.season_number).padStart(2, '0')}E${String(episode.episode_number).padStart(2, '0')}`;
     if (!results || results.length === 0) {
+      eventBus.warn('No torrents found for this episode', { title: epLabel, type: 'episode' });
       return res.status(404).json({ status: 'error', message: 'No torrents found for this episode' });
     }
 
@@ -1237,6 +1245,7 @@ router.post('/episodes/:id/auto-search', async (req, res, next) => {
     
     await downloadClientService.addTorrent(bestResult.link, 'tv');
     db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(bestResult.title, req.params.id);
+    eventBus.info('Download started', { title: epLabel, type: 'episode', release: bestResult.title });
     
     res.json({ status: 'success', message: 'Best result sent to download client', data: bestResult });
   } catch (err) {
@@ -1262,6 +1271,7 @@ router.post('/episodes/:id/download', async (req, res, next) => {
 
     await downloadClientService.addTorrent(torrentUrl, 'tv');
     db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(req.body.title || null, req.params.id);
+    eventBus.info('Manual grab started', { title: req.body.title || 'Unknown', type: 'episode' });
     const ep = db.prepare('SELECT show_id FROM episodes WHERE id = ?').get(req.params.id);
     if (ep) {
       db.prepare("UPDATE shows SET status = 'downloading' WHERE id = ?").run(ep.show_id);
