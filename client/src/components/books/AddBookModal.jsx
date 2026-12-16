@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
-import { X, Search, Plus, Loader2, BookOpen, User, Headphones } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { Search, Plus, Loader2, BookOpen, User, Headphones, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/api';
 import { withServerUrl } from '../../lib/serverUrl';
+import ModalShell from '../shared/ModalShell';
 
 const toProxiedCover = (url) => {
   if (!url) return null;
@@ -48,29 +49,69 @@ export default function AddBookModal({ open, onClose, onAdded }) {
   const [loading, setLoading] = useState(false);
   const [addingId, setAddingId] = useState(null);
   const [results, setResults] = useState({ authors: [], books: [] });
+  const searchTimerRef = useRef(null);
+  const abortRef = useRef(null);
+  const inputRef = useRef(null);
 
-  if (!open) return null;
-
-  const runSearch = async (qStr) => {
-    const trimmed = (qStr ?? query).trim();
-    if (!trimmed) return;
+  const runSearch = useCallback(async (qStr) => {
+    const trimmed = (qStr ?? '').trim();
+    if (!trimmed) {
+      setResults({ authors: [], books: [] });
+      setLoading(false);
+      return;
+    }
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setLoading(true);
     try {
       const res = await api.get('/library/books/search/metadata', {
         params: { q: trimmed, type: 'all' },
+        signal: controller.signal,
       });
       if (res.data?.status === 'success') {
         setResults(res.data.data || { authors: [], books: [] });
       }
-    } catch {
+    } catch (err) {
+      if (controller.signal.aborted || err.code === 'ERR_CANCELED') return;
       toast.error('Failed to search Open Library');
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!open) {
+      clearTimeout(searchTimerRef.current);
+      abortRef.current?.abort();
+      setQuery('');
+      setResults({ authors: [], books: [] });
+      setLoading(false);
+      return;
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (!query.trim()) {
+      clearTimeout(searchTimerRef.current);
+      abortRef.current?.abort();
+      setResults({ authors: [], books: [] });
+      setLoading(false);
+      return;
+    }
+    clearTimeout(searchTimerRef.current);
+    searchTimerRef.current = setTimeout(() => {
+      runSearch(query);
+    }, 450);
+    return () => clearTimeout(searchTimerRef.current);
+  }, [query, open, runSearch]);
+
+  if (!open) return null;
 
   const handleSearch = (e) => {
     e?.preventDefault();
+    clearTimeout(searchTimerRef.current);
     runSearch(query);
   };
 
@@ -78,6 +119,7 @@ export default function AddBookModal({ open, onClose, onAdded }) {
     setSearchMode(nextMode);
     const list = nextMode === 'author' ? results.authors : results.books;
     if (query.trim() && (!list || list.length === 0) && !loading) {
+      clearTimeout(searchTimerRef.current);
       runSearch(query);
     }
   };
@@ -133,95 +175,109 @@ export default function AddBookModal({ open, onClose, onAdded }) {
   const items = searchMode === 'author' ? results.authors : results.books;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4" onClick={onClose}>
-      <div
-        className="w-full max-w-2xl bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="w-5 h-5 text-cyan-400" />
-            <h2 className="text-lg font-bold text-slate-100">Add Books or Authors</h2>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-3.5 sm:p-5 space-y-3 sm:space-y-4 border-b border-slate-800/80">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex bg-[#101e31] p-1 rounded-xl border border-[#1c2d46]">
-              <button
-                type="button"
-                onClick={() => switchMode('book')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${searchMode === 'book' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-300 hover:text-white'}`}
-              >
-                <BookOpen className="w-3.5 h-3.5" /> Books
-              </button>
-              <button
-                type="button"
-                onClick={() => switchMode('author')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${searchMode === 'author' ? 'bg-cyan-500 text-slate-950 font-bold' : 'text-slate-300 hover:text-white'}`}
-              >
-                <User className="w-3.5 h-3.5" /> Authors
-              </button>
-            </div>
-
-            <div className="flex bg-[#101e31] p-1 rounded-xl border border-[#1c2d46]">
-              <button
-                type="button"
-                onClick={() => setBookType('ebook')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${bookType === 'ebook' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
-              >
-                <BookOpen className="w-3.5 h-3.5" /> eBook
-              </button>
-              <button
-                type="button"
-                onClick={() => setBookType('audiobook')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${bookType === 'audiobook' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-white'}`}
-              >
-                <Headphones className="w-3.5 h-3.5" /> Audiobook
-              </button>
-            </div>
-          </div>
-
-          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchMode === 'author' ? 'Search author name (e.g. Brandon Sanderson)...' : 'Search book title or ISBN...'}
-                autoFocus
-                className="w-full bg-[#101e31] border border-[#1c2d46] text-slate-100 text-sm rounded-xl pl-9 pr-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-              />
-            </div>
+    <ModalShell
+      open={open}
+      onClose={onClose}
+      size="2xl"
+      title={searchMode === 'author' ? 'Add Book Author' : 'Add Book'}
+      icon={<BookOpen className="w-5 h-5 text-cyan-400" />}
+    >
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-950/70 rounded-xl border border-white/10">
             <button
-              type="submit"
-              disabled={loading || !query.trim()}
-              className="px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold text-sm rounded-xl transition-colors flex items-center gap-1.5"
+              type="button"
+              onClick={() => switchMode('book')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                searchMode === 'book'
+                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
-              Search
+              <BookOpen className="w-3.5 h-3.5" /> Books
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => switchMode('author')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                searchMode === 'author'
+                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" /> Authors
+            </button>
+          </div>
+
+          <div className="inline-flex items-center gap-1 p-1 bg-slate-950/70 rounded-xl border border-white/10">
+            <button
+              type="button"
+              onClick={() => setBookType('ebook')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                bookType === 'ebook' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" /> eBook
+            </button>
+            <button
+              type="button"
+              onClick={() => setBookType('audiobook')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+                bookType === 'audiobook' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Headphones className="w-3.5 h-3.5" /> Audiobook
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          {items.length === 0 ? (
-            <p className="text-center text-sm text-slate-500 py-10">
-              {loading ? 'Searching Open Library...' : 'Search by book title, author, or ISBN to add to your library.'}
-            </p>
-          ) : searchMode === 'author' ? (
+        {/* Search input bar */}
+        <form onSubmit={handleSearch} className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              searchMode === 'author'
+                ? 'Search authors on Open Library (e.g. Gillian Flynn, Brandon Sanderson)...'
+                : 'Search books on Open Library (e.g. Gone Girl, or ISBN)...'
+            }
+            autoFocus
+            className="w-full pl-10 pr-10 py-2.5 bg-slate-950/70 border border-white/10 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-500/15 transition-all"
+          />
+          {loading ? (
+            <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none flex items-center">
+              <Loader2 className="w-4 h-4 text-cyan-400 animate-spin" />
+            </div>
+          ) : query ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setResults({ authors: [], books: [] });
+                inputRef.current?.focus();
+              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-200 hover:bg-white/5 transition-colors cursor-pointer"
+              title="Clear search"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          ) : null}
+        </form>
+
+        {/* Results list */}
+        <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1 -mr-1 custom-scrollbar">
+          {searchMode === 'author' ? (
             items.map((a) => (
-              <div key={a.olid} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/50 border border-white/5 hover:border-cyan-500/30 transition-colors">
+              <div key={a.olid} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/50 hover:bg-slate-900/70 border border-white/10 hover:border-white/20 transition-all">
                 <div className="flex items-center gap-3 min-w-0">
                   <ThumbImage
                     src={a.image_url}
                     fallback={User}
-                    wrapperClass="w-11 h-11 rounded-full bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500"
-                    iconClass="w-5 h-5"
+                    wrapperClass="w-10 h-10 rounded-lg bg-slate-900/80 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center text-slate-400"
+                    iconClass="w-4 h-4"
                   />
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-slate-100 truncate">{a.name}</p>
@@ -233,7 +289,7 @@ export default function AddBookModal({ open, onClose, onAdded }) {
                 <button
                   onClick={() => handleAddAuthor(a)}
                   disabled={addingId === a.olid}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold flex items-center gap-1 shrink-0 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-semibold flex items-center gap-1 shrink-0 disabled:opacity-50 shadow-sm shadow-cyan-500/20 cursor-pointer"
                 >
                   {addingId === a.olid ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                   Add Author
@@ -242,14 +298,14 @@ export default function AddBookModal({ open, onClose, onAdded }) {
             ))
           ) : (
             items.map((b) => (
-              <div key={b.olid} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/50 border border-white/5 hover:border-cyan-500/30 transition-colors">
+              <div key={b.olid} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/50 hover:bg-slate-900/70 border border-white/10 hover:border-white/20 transition-all">
                 <div className="flex items-center gap-3 min-w-0">
                   <ThumbImage
                     src={b.cover_url}
                     fallbacks={b.fallback_covers}
                     fallback={BookOpen}
-                    wrapperClass="w-10 h-14 rounded-lg bg-slate-800 overflow-hidden shrink-0 flex items-center justify-center text-slate-500"
-                    iconClass="w-5 h-5"
+                    wrapperClass="w-10 h-14 rounded-lg bg-slate-900/80 border border-white/10 overflow-hidden shrink-0 flex items-center justify-center text-slate-400"
+                    iconClass="w-4 h-4"
                   />
                   <div className="min-w-0">
                     <p className="font-semibold text-sm text-slate-100 truncate">{b.title}</p>
@@ -261,7 +317,7 @@ export default function AddBookModal({ open, onClose, onAdded }) {
                 <button
                   onClick={() => handleAddBook(b)}
                   disabled={addingId === b.olid}
-                  className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold flex items-center gap-1 shrink-0 disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white text-xs font-semibold flex items-center gap-1 shrink-0 disabled:opacity-50 shadow-sm shadow-cyan-500/20 cursor-pointer"
                 >
                   {addingId === b.olid ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
                   Add
@@ -269,8 +325,34 @@ export default function AddBookModal({ open, onClose, onAdded }) {
               </div>
             ))
           )}
+
+          {!loading && query.trim() && items.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-8 px-4 rounded-xl border border-white/5 bg-slate-950/35 text-center">
+              <Search className="w-5 h-5 text-slate-500 mb-2" />
+              <p className="text-sm font-medium text-slate-300">
+                No {searchMode === 'author' ? 'authors' : 'books'} found for &ldquo;{query}&rdquo;
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">Try a different spelling or include the author name.</p>
+            </div>
+          )}
+
+          {!query.trim() && (
+            <div className="flex flex-col items-center justify-center py-8 px-4 rounded-xl border border-dashed border-white/10 bg-slate-950/30 text-center">
+              <div className="w-10 h-10 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-center text-cyan-400/80 mb-2.5">
+                {searchMode === 'author' ? <User className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
+              </div>
+              <p className="text-sm font-medium text-slate-300">
+                Search Open Library for {searchMode === 'author' ? 'an author' : 'a book'}
+              </p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {searchMode === 'author'
+                  ? 'Results appear automatically as you type.'
+                  : 'Results appear automatically as you type. Search by title, author, or ISBN.'}
+              </p>
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }

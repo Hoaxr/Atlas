@@ -729,7 +729,10 @@ export default function Dashboard() {
         </div>
 
         <button
-          onClick={() => navigate(viewMode === 'movies' ? '/discover?mode=movies' : '/discover?mode=shows')}
+          onClick={() => {
+            navigate(viewMode === 'movies' ? '/discover?mode=movies' : '/discover?mode=shows');
+            setTimeout(() => window.dispatchEvent(new CustomEvent('atlas-focus-search')), 50);
+          }}
           className="flex items-center gap-1.5 px-5 h-10 bg-gradient-to-b from-[#38a7f4] to-[#2291ea] hover:from-[#47b2fc] hover:to-[#2e9ef4] text-slate-950 rounded-2xl text-sm font-semibold transition-all shadow-sm active:scale-95 shrink-0"
           title={viewMode === 'movies' ? 'Add Movie' : 'Add Show'}
         >
