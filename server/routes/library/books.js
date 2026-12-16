@@ -353,6 +353,18 @@ router.put('/:id', (req, res, next) => {
   }
 });
 
+router.post('/:id/finished', (req, res, next) => {
+  try {
+    const book = db.prepare('SELECT id, finished FROM books WHERE id = ?').get(req.params.id);
+    if (!book) return res.status(404).json({ status: 'error', message: 'Book not found' });
+    const nextVal = req.body.finished !== undefined ? (req.body.finished ? 1 : 0) : (book.finished ? 0 : 1);
+    db.prepare('UPDATE books SET finished = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(nextVal, book.id);
+    res.json({ status: 'success', data: { finished: nextVal } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.delete('/:id', (req, res, next) => {
   try {
     const deleteFiles = req.query.deleteFiles === 'true';

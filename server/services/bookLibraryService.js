@@ -368,7 +368,10 @@ const getAuthorById = (id, userId = 0) => {
     WHERE b.author_id = ?
     ORDER BY b.release_year DESC, b.title ASC
   `).all(uid, id);
-  return { ...author, books };
+  return {
+    ...author,
+    books: books.map((b) => (b.progress_percent ? { ...b, progress_percent: getBookProgress(b.id, uid).overall_percent } : b)),
+  };
 };
 
 const getBookProgress = (bookId, userId = 0) => {
@@ -495,7 +498,7 @@ const resetBookProgress = (bookId, userId = 0, mediaKind = null) => {
 
 const getBooks = (userId = 0) => {
   const uid = Number(userId) || 0;
-  return db.prepare(`
+  const rows = db.prepare(`
     SELECT
       b.*,
       a.name as author_name,
@@ -530,6 +533,7 @@ const getBooks = (userId = 0) => {
     ) bp_agg ON bp_agg.book_id = b.id
     ORDER BY b.added_at DESC
   `).all(uid);
+  return rows.map((b) => (b.progress_percent ? { ...b, progress_percent: getBookProgress(b.id, uid).overall_percent } : b));
 };
 
 const getBookById = (id, userId = 0) => {

@@ -194,6 +194,13 @@ const importBookDownload = async (bookId, sourcePath) => {
   bookLibraryService.recomputeBookStatus(book.id);
   bookLibraryService.recomputeAuthorStatus(author.id);
   eventBus.emit('event', { type: 'BOOK_IMPORTED', id: book.id, count: imported.length });
+  if (imported.length > 0) {
+    eventBus.success('Download complete', {
+      title: `${author.name} - ${book.title}`,
+      type: book.book_type === 'audiobook' ? 'audiobook' : 'book',
+      destinationPath: destDir,
+    });
+  }
   return { importedCount: imported.length, destDir };
 };
 

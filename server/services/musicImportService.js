@@ -585,6 +585,11 @@ const importMusicDownload = async (downloadPath, downloadName) => {
         imported: importedPaths.length,
         format,
       });
+      eventBus.success('Download complete', {
+        title: `${artist.name} - ${album.title}`,
+        type: 'music',
+        destinationPath: albumFolder,
+      });
 
       console.log(`[MusicImport] ✓ Imported ${importedPaths.length} tracks → ${artist.name} / ${album.title} (${format})`);
     }

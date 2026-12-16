@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Search, AlertCircle, CheckCircle2, CheckSquare, Square, Headphones, Play } from 'lucide-react';
+import { BookOpen, Search, AlertCircle, CheckCircle2, CheckSquare, Square, Headphones, Play, Check } from 'lucide-react';
 import { bookCoverUrl } from '../../lib/posterUrl';
 import { getPosterCardScale } from '../../lib/posterSize';
 import LoadingImage from '../shared/LoadingImage';
@@ -206,6 +206,24 @@ export default function BookCard({
           </div>
         )}
 
+        {Boolean(book.finished) && (
+          <div
+            title="Finished"
+            style={{
+              bottom: `${cardScale.cornerOffset + (Number(book.progress_percent) > 0 ? 6 : 0)}px`,
+              left: `${cardScale.cornerOffset}px`,
+              height: `${cardScale.seasonHeight}px`,
+              paddingLeft: `${cardScale.seasonPaddingX}px`,
+              paddingRight: `${cardScale.seasonPaddingX}px`,
+              fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
+            }}
+            className="absolute z-20 pointer-events-none inline-flex items-center gap-1 rounded-lg font-bold uppercase tracking-wider bg-emerald-500/90 backdrop-blur text-slate-950 border border-emerald-300/60 shadow-lg leading-none"
+          >
+            <Check className="w-3 h-3 stroke-[3]" />
+            <span>Finished</span>
+          </div>
+        )}
+
         {Number(book.progress_percent) > 0 && (
           <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-slate-950/85 z-20 pointer-events-none">
             <div
@@ -235,7 +253,25 @@ export default function BookCard({
         </div>
         <div className="flex items-center justify-between gap-2 mt-1.5 text-[11px] text-slate-400 font-medium">
           <span className="tabular-nums">{book.release_year || ''}</span>
-          {Number(book.progress_percent) > 0 && (
+          {Boolean(book.finished) && (
+          <div
+            title="Finished"
+            style={{
+              bottom: `${cardScale.cornerOffset + (Number(book.progress_percent) > 0 ? 6 : 0)}px`,
+              left: `${cardScale.cornerOffset}px`,
+              height: `${cardScale.seasonHeight}px`,
+              paddingLeft: `${cardScale.seasonPaddingX}px`,
+              paddingRight: `${cardScale.seasonPaddingX}px`,
+              fontSize: `${Math.max(9, Math.round(cardScale.seasonFontSize * 0.85))}px`,
+            }}
+            className="absolute z-20 pointer-events-none inline-flex items-center gap-1 rounded-lg font-bold uppercase tracking-wider bg-emerald-500/90 backdrop-blur text-slate-950 border border-emerald-300/60 shadow-lg leading-none"
+          >
+            <Check className="w-3 h-3 stroke-[3]" />
+            <span>Finished</span>
+          </div>
+        )}
+
+        {Number(book.progress_percent) > 0 && (
             <span className="text-[10px] font-bold text-cyan-400 tabular-nums">
               {Math.round(Number(book.progress_percent))}%
             </span>

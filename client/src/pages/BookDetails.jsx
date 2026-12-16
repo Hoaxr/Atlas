@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink, RotateCcw, ChevronLeft, ChevronRight, Folder } from 'lucide-react';
+import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink, RotateCcw, ChevronLeft, ChevronRight, Folder, CheckCircle2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
 import DeleteMediaModal from '../components/shared/DeleteMediaModal';
@@ -173,6 +173,20 @@ export default function BookDetails() {
     }
   };
 
+  const handleToggleFinished = async () => {
+    if (!book) return;
+    const prevVal = book.finished;
+    const nextVal = prevVal ? 0 : 1;
+    setBook((prev) => (prev ? { ...prev, finished: nextVal } : prev));
+    try {
+      await api.post(`/library/books/${book.id}/finished`, { finished: nextVal });
+      toast.success(nextVal ? 'Marked as finished' : 'Marked as unfinished');
+    } catch {
+      setBook((prev) => (prev ? { ...prev, finished: prevVal } : prev));
+      toast.error('Failed to update finished status');
+    }
+  };
+
   const handleResetProgress = async (mediaKind = null) => {
     if (!book) return;
     try {
@@ -341,6 +355,12 @@ export default function BookDetails() {
                   className="relative z-10 w-full h-full object-cover"
                 />
                 <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/90 to-transparent pointer-events-none z-10" />
+                {Boolean(book.finished) && (
+                  <div className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1 bg-emerald-500/90 backdrop-blur-sm border border-emerald-300/60 px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider text-slate-950 shadow-lg">
+                    <CheckCircle2 className="w-3 h-3 stroke-[2.5]" />
+                    <span>Finished</span>
+                  </div>
+                )}
                 {book.olid && (
                   <a
                     href={`https://openlibrary.org${book.olid.startsWith('/') ? book.olid : `/works/${book.olid}`}`}
@@ -588,6 +608,18 @@ export default function BookDetails() {
                 >
                   <Search className="w-4 h-4 text-cyan-400" />
                   <span>Search Releases</span>
+                </button>
+                <button
+                  onClick={handleToggleFinished}
+                  className={`px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                    book.finished
+                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/40'
+                      : 'bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 border-white/10 hover:border-emerald-500/40'
+                  }`}
+                  title={book.finished ? 'Mark as unfinished' : 'Mark as finished'}
+                >
+                  <CheckCircle2 className={`w-4 h-4 ${book.finished ? 'text-emerald-400' : 'text-slate-400'}`} />
+                  <span>{book.finished ? 'Finished' : 'Mark Finished'}</span>
                 </button>
               </div>
             </div>

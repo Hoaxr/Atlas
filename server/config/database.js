@@ -1871,6 +1871,7 @@ const MIGRATIONS = [
           quality_profile_id INTEGER DEFAULT NULL,
           folder_path TEXT DEFAULT NULL,
           monitored INTEGER DEFAULT 1,
+          finished INTEGER DEFAULT 0,
           status TEXT DEFAULT 'missing',
           file_format TEXT DEFAULT NULL,
           added_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -2028,6 +2029,15 @@ const MIGRATIONS = [
     run: (db) => {
       if (!hasColumn('release_profiles', 'must_contain_any')) {
         db.exec("ALTER TABLE release_profiles ADD COLUMN must_contain_any TEXT DEFAULT '[]';");
+      }
+    }
+  },
+  {
+    id: 69,
+    name: 'add_books_finished',
+    run: (db) => {
+      if (!hasColumn('books', 'finished')) {
+        db.exec('ALTER TABLE books ADD COLUMN finished INTEGER DEFAULT 0;');
       }
     }
   }
