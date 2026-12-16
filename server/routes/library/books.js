@@ -14,18 +14,13 @@ const { isPathContainedInLibrary } = require('../../utils/fileUtils');
 
 // ── Metadata Search (Open Library) ───────────────────────────────────────────
 
-const ALLOWED_COVER_HOSTS = new Set([
-  'covers.openlibrary.org',
-  'books.google.com',
-  'books.googleusercontent.com',
-  'lh3.googleusercontent.com',
-  'archive.org',
+const COVER_ORIGIN_MAP = new Map([
+  ['covers.openlibrary.org', 'https://covers.openlibrary.org'],
+  ['books.google.com', 'https://books.google.com'],
+  ['books.googleusercontent.com', 'https://books.googleusercontent.com'],
+  ['lh3.googleusercontent.com', 'https://lh3.googleusercontent.com'],
+  ['archive.org', 'https://archive.org'],
 ]);
-
-const isAllowedCoverHost = (hostname) => {
-  const host = String(hostname || '').toLowerCase();
-  return ALLOWED_COVER_HOSTS.has(host) || host.endsWith('.archive.org') || host.endsWith('.googleusercontent.com');
-};
 
 router.get('/cover-proxy', async (req, res) => {
   try {
@@ -38,9 +33,16 @@ router.get('/cover-proxy', async (req, res) => {
       return res.status(400).end();
     }
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return res.status(400).end();
-    if (!isAllowedCoverHost(parsed.hostname)) return res.status(403).end();
 
-    const upstream = await axios.get(parsed.toString(), {
+    const origin = COVER_ORIGIN_MAP.get(String(parsed.hostname || '').toLowerCase());
+    if (!origin) return res.status(403).end();
+
+    const safePath = `${parsed.pathname}${parsed.search}`;
+    if (!safePath.startsWith('/') || safePath.startsWith('//') || safePath.includes('..')) {
+      return res.status(400).end();
+    }
+
+    const upstream = await axios.get(`${origin}${safePath}`, {
       responseType: 'arraybuffer',
       timeout: 8000,
       maxRedirects: 4,
