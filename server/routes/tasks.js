@@ -18,19 +18,65 @@ router.get('/', (req, res) => {
     const getSettingVal = (k) => db.prepare('SELECT value FROM settings WHERE key = ?').get(k)?.value || '';
     const simklConnected = Boolean(getSettingVal('simklClientId') && getSettingVal('simklAccessToken'));
     const simklSyncEnabled = getSettingVal('simklWatchedSync') === 'true';
+    const hasTmdb = Boolean(getSettingVal('tmdbApiKey'));
+    const hasProwlarr = Boolean(getSettingVal('prowlarrUrl') && getSettingVal('prowlarrApiKey'));
+    const enabledIndexers = db.prepare('SELECT COUNT(*) as c FROM indexers WHERE enabled = 1').get()?.c || 0;
+    const hasIndexer = hasProwlarr || enabledIndexers > 0;
+    const hasDownloadClient = (db.prepare('SELECT COUNT(*) as c FROM download_clients WHERE enabled = 1').get()?.c || 0) > 0;
+    const hasSubtitleProvider = Boolean(getSettingVal('osApiKey') || getSettingVal('subdlApiKey') || getSettingVal('subsourceApiKey'));
+    const translationProvider = getSettingVal('translationProvider') || 'googleTranslate';
+    const hasTranslationProvider =
+      translationProvider === 'googleTranslate' ||
+      Boolean(getSettingVal('claudeApiKey') || getSettingVal('deepseekApiKey') || getSettingVal('geminiApiKey'));
+    const hasMusicPath = (db.prepare("SELECT COUNT(*) as c FROM library_paths WHERE type = 'music'").get()?.c || 0) > 0;
+    const hasBookPath = (db.prepare("SELECT COUNT(*) as c FROM library_paths WHERE type = 'books'").get()?.c || 0) > 0;
+
+    const disableRules = {
+      simkl_watched_sync: (!simklConnected || !simklSyncEnabled) && {
+        disabledReason: !simklConnected ? 'Connect Simkl in Settings' : 'Enable Sync Watched History in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      refresh_metadata: !hasTmdb && {
+        disabledReason: 'Configure TMDB API Key in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      search_cycle: !hasIndexer && {
+        disabledReason: 'Configure Prowlarr or an Indexer in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      music_search_cycle: !hasIndexer && {
+        disabledReason: 'Configure Prowlarr or an Indexer in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      book_search_cycle: !hasIndexer && {
+        disabledReason: 'Configure Prowlarr or an Indexer in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      media_mover: !hasDownloadClient && {
+        disabledReason: 'Configure a Download Client in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      subtitle_downloader: !hasSubtitleProvider && {
+        disabledReason: 'Configure a Subtitle Provider in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      ai_translator: !hasTranslationProvider && {
+        disabledReason: 'Configure an AI Translator Key in Settings',
+        settingsLink: '/settings?tab=connections',
+      },
+      music_library_scan: !hasMusicPath && {
+        disabledReason: 'Add a Music Library Path in Settings',
+        settingsLink: '/settings?tab=library',
+      },
+      book_library_scan: !hasBookPath && {
+        disabledReason: 'Add a Book Library Path in Settings',
+        settingsLink: '/settings?tab=library',
+      },
+    };
 
     tasks = tasks.map((t) => {
-      if (t.id === 'simkl_watched_sync' && (!simklConnected || !simklSyncEnabled)) {
-        return {
-          ...t,
-          disabled: true,
-          disabledReason: !simklConnected
-            ? 'Connect Simkl in Settings'
-            : 'Enable Sync Watched History in Settings',
-          settingsLink: '/settings?tab=connections',
-        };
-      }
-      return t;
+      const rule = disableRules[t.id];
+      return rule ? { ...t, disabled: true, ...rule } : t;
     });
     
     res.json({ status: 'success', data: tasks });

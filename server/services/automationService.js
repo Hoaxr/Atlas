@@ -58,7 +58,7 @@ let isSearchCycleRunning = false;
 const runSearchCycle = async () => {
   if (isSearchCycleRunning) {
     console.warn('[Automation] Search cycle already running — skipping this tick.');
-    return;
+    return { skipped: true, message: 'Skipped (already running)' };
   }
   isSearchCycleRunning = true;
   try {
@@ -69,7 +69,7 @@ const runSearchCycle = async () => {
     const prowlarrApiKey = getSetting('prowlarrApiKey');
     if (!prowlarrUrl || !prowlarrApiKey) {
       console.log('[Automation] Search cycle skipped: Prowlarr not configured.');
-      return;
+      return { skipped: true, message: 'Skipped (Prowlarr not configured)' };
     }
     // Fetch active torrents to prevent double-downloading
     const activeTorrents = await downloadClientService.getTorrents().catch(() => []);
@@ -388,6 +388,10 @@ const runSearchCycle = async () => {
     
     await runWithConcurrency(monitoredEpisodes, 3, processEpisode);
 
+    if (monitoredMovies.length === 0 && monitoredEpisodes.length === 0) {
+      return { skipped: true, message: 'Skipped (no missing monitored items)' };
+    }
+
     if (movieFailures > 0 || episodeFailures > 0) {
       eventBus.warn('Search cycle completed with errors', { 
         movieFailures, 
@@ -398,6 +402,8 @@ const runSearchCycle = async () => {
         omittedFailureDetails: movieFailures + episodeFailures - failureDetails.length,
       });
     }
+
+    return `Checked ${monitoredMovies.length} movie(s) and ${monitoredEpisodes.length} episode(s)`;
   } finally {
     isSearchCycleRunning = false;
   }
