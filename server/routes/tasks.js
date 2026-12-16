@@ -20,9 +20,9 @@ router.get('/', (req, res) => {
     const simklSyncEnabled = getSettingVal('simklWatchedSync') === 'true';
     const hasTmdb = Boolean(getSettingVal('tmdbApiKey'));
     const hasProwlarr = Boolean(getSettingVal('prowlarrUrl') && getSettingVal('prowlarrApiKey'));
-    const enabledIndexers = db.prepare('SELECT COUNT(*) as c FROM indexers WHERE enabled = 1').get()?.c || 0;
+    const enabledIndexers = db.prepare('SELECT COUNT(*) as c FROM indexers').get()?.c || 0;
     const hasIndexer = hasProwlarr || enabledIndexers > 0;
-    const hasDownloadClient = (db.prepare('SELECT COUNT(*) as c FROM download_clients WHERE enabled = 1').get()?.c || 0) > 0;
+    const hasDownloadClient = (db.prepare('SELECT COUNT(*) as c FROM download_clients').get()?.c || 0) > 0;
     const hasSubtitleProvider = Boolean(getSettingVal('osApiKey') || getSettingVal('subdlApiKey') || getSettingVal('subsourceApiKey'));
     const translationProvider = getSettingVal('translationProvider') || 'googleTranslate';
     const hasTranslationProvider =
