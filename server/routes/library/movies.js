@@ -492,17 +492,18 @@ router.post('/', async (req, res, next) => {
     if (!tmdbId) {
       return res.status(400).json({ status: 'error', message: 'tmdbId is required' });
     }
-    const result = await libraryService.addMovie(tmdbId, rootFolderPath);
+    const added = await libraryService.addMovie(tmdbId, rootFolderPath);
     if (qualityProfileId) {
-      db.prepare('UPDATE movies SET quality_profile_id = ? WHERE id = ?').run(qualityProfileId, result.id);
+      db.prepare('UPDATE movies SET quality_profile_id = ? WHERE id = ?').run(qualityProfileId, added.id);
     }
+    const result = (await refreshMovieData(added.id)) || added;
     eventBus.emit('event', {
       type: 'MOVIE_ADDED',
       data: result,
       message: `Movie added: ${result.title}`
     });
 
-    if (autoSearch && result && result.id) {
+    if (autoSearch && result && result.id && result.status !== 'downloaded') {
       // Dispatch immediate background search for the newly added movie
       setImmediate(async () => {
         try {
