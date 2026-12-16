@@ -83,9 +83,17 @@ export const customConfirm = (message, opts = {}) => {
           {/* Header with close */}
           <div className="flex items-start justify-between px-5 pt-5 pb-2">
             <div className="flex items-center gap-3">
-              <div className={`p-2.5 rounded-xl shrink-0 ${opts.type === 'warning' ? 'bg-amber-500/10 text-amber-400' : 'bg-red-500/10 text-red-400'}`}>
+              <div className={`p-2.5 rounded-xl shrink-0 ${
+                opts.type === 'warning'
+                  ? 'bg-amber-500/10 text-amber-400'
+                  : opts.type === 'info'
+                    ? 'bg-cyan-500/10 text-cyan-400'
+                    : 'bg-red-500/10 text-red-400'
+              }`}>
                 {opts.type === 'warning' ? (
                   <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                ) : opts.type === 'info' ? (
+                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 ) : (
                   <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
                 )}
@@ -120,7 +128,13 @@ export const customConfirm = (message, opts = {}) => {
             </button>
             <button
               onClick={() => { toast.dismiss(t.id); resolve(true); }}
-              className={`flex-1 py-2.5 text-sm font-semibold rounded-xl text-white transition-colors shadow-lg ${opts.type === 'warning' ? 'bg-amber-500 hover:bg-amber-400 shadow-amber-500/20' : 'bg-red-500 hover:bg-red-400 shadow-red-500/20'}`}
+              className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-colors shadow-lg ${
+                opts.type === 'warning'
+                  ? 'bg-amber-500 hover:bg-amber-400 text-white shadow-amber-500/20'
+                  : opts.type === 'info'
+                    ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-cyan-500/20'
+                    : 'bg-red-500 hover:bg-red-400 text-white shadow-red-500/20'
+              }`}
             >
               {opts.confirmText || 'Confirm'}
             </button>

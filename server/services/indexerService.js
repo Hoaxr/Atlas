@@ -967,5 +967,7 @@ module.exports = {
   getCircuitStatus,
   filterAndSortResults,
   parseTorznabXml,
+  getEnabledReleaseProfiles,
+  matchesReleaseProfiles,
 };
 

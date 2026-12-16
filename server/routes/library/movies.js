@@ -15,6 +15,7 @@ const tmdbService = require('../../services/tmdbService');
 const subtitleService = require('../../services/subtitles');
 const { decodeSubtitleBuffer } = require('../../services/subtitles/parser');
 const { getMediaMetadata, parseAudioFromFileName } = require('../../utils/videoUtils');
+const { parseResolution, isCutoffMet } = require('../../utils/mediaParsing');
 const { extractLang, translateSrt, writeFileIfAbsent, LANG_CODE } = require('./helpers');
 const { findLargestVideoFile, safelyDeleteMovieFiles } = require('../../utils/fileUtils');
 const { scanSubtitleLangs } = require('../../services/scanner/fileScanner');
@@ -432,18 +433,52 @@ router.post('/:id/auto-search', async (req, res, next) => {
     const movie = await refreshMovieData(req.params.id);
     if (!movie) return res.status(404).json({ status: 'error', message: 'Movie not found' });
 
+    const profile = movie.quality_profile_id
+      ? db.prepare('SELECT * FROM quality_profiles WHERE id = ?').get(movie.quality_profile_id)
+      : null;
+
+    let searchCurrentQuality = null;
+
     if (movie.status === 'downloaded' && movie.file_path) {
-      return res.json({ status: 'success', message: 'Movie is already downloaded on disk. Skipping search.' });
+      let currentQuality = movie.resolution;
+      if (!currentQuality || currentQuality === 'Unknown') {
+        currentQuality = parseResolution(movie.scene_name || '');
+      }
+      if (!currentQuality || currentQuality === 'Unknown') {
+        currentQuality = parseResolution(movie.file_path || '');
+      }
+
+      let qualities = [];
+      if (profile?.qualities) {
+        try { qualities = JSON.parse(profile.qualities); } catch { qualities = []; }
+      }
+
+      const releaseProfiles = indexerService.getEnabledReleaseProfiles();
+      const existingTitle = (movie.scene_name || path.basename(movie.file_path) || '').toLowerCase();
+      const meetsReleaseProfiles = releaseProfiles.length === 0 || indexerService.matchesReleaseProfiles(existingTitle, null, 'movies', releaseProfiles);
+      const meetsQualityProfile = !profile || !profile.upgrade_allowed || isCutoffMet(currentQuality, profile.cutoff, qualities);
+
+      if (meetsQualityProfile && meetsReleaseProfiles) {
+        return res.json({ status: 'success', message: 'Movie already meets profile requirements. No download needed.' });
+      }
+
+      // Only require a strictly higher resolution if the existing file already satisfies release profiles
+      searchCurrentQuality = meetsReleaseProfiles ? currentQuality : null;
     }
 
-    const results = await indexerService.searchMovie(movie.title, movie.year, null, null, false, movie.tmdb_id);
+    const results = await indexerService.searchMovie(movie.title, movie.year, profile, searchCurrentQuality, false, movie.tmdb_id);
     if (!results || results.length === 0) {
-      return res.json({ status: 'error', message: 'No torrents found for this movie' });
+      const msg = movie.status === 'downloaded' && movie.file_path
+        ? 'No matching release found meeting profile requirements. Keeping existing file.'
+        : 'No torrents found for this movie';
+      eventBus.warn(msg, { title: movie.title, type: 'movie' });
+      return res.json({ status: 'error', message: msg });
     }
 
     const bestResult = results[0];
     await downloadClientService.addTorrent(bestResult.link, 'movie');
     db.prepare("UPDATE movies SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE id = ?").run(bestResult.title, req.params.id);
+    eventBus.info('Download started', { title: movie.title, type: 'movie', release: bestResult.title });
     
     res.json({ status: 'success', message: 'Best result sent to download client', data: bestResult });
   } catch (err) {

@@ -512,7 +512,10 @@ export default function MovieDetails() {
                   <button
                     onClick={async () => {
                       if (autoSearching) return;
-                      if (await customConfirm(`Auto-search releases for "${movie.title}"?`)) {
+                      const confirmMsg = movie.status === 'downloaded'
+                        ? `Check if "${movie.title}" meets your profile requirements and search for a matching upgrade?\n\nIf a matching release is found, it will be downloaded and replace the existing file when finished.`
+                        : `Auto-search releases for "${movie.title}"?`;
+                      if (await customConfirm(confirmMsg, { title: 'Auto Search', confirmText: 'Search', type: 'info' })) {
                         setAutoSearching(true);
                         try {
                           const res = await api.post(`/library/movies/${movie.id}/auto-search`);
