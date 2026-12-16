@@ -76,12 +76,14 @@ const SubtitlesCell = ({ item, providerLangs }) => {
     : (() => { try { return JSON.parse(item.subtitles || '[]'); } catch { return []; } })();
   const existingLangs = subsList.map(s => typeof s === 'string' ? s.toLowerCase() : (s.lang || '').toLowerCase()).filter(Boolean);
 
+  const displayLangs = [...new Set([...(providerLangs || []).map(c => c.toLowerCase()), ...existingLangs])];
+
   return (
     <td className="py-2.5 px-4">
-      {providerLangs && providerLangs.length > 0 ? (
+      {displayLangs.length > 0 ? (
         <div className="flex flex-wrap gap-1">
-          {providerLangs.map(code => {
-            const exists = existingLangs.includes(code.toLowerCase());
+          {displayLangs.map(code => {
+            const exists = existingLangs.includes(code);
             return (
               <span key={code} className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded border ${
                 exists

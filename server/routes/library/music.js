@@ -35,8 +35,8 @@ const serveImage = (res, filePath) => {
     if (!isInImageDir && !isLibraryContained) {
       return res.status(403).json({ status: 'error', message: 'Access denied: File outside authorized image and library paths' });
     }
-    // Cache real art for 1 day; Refresh buttons append ?t= cache-buster so updates show immediately.
-    return res.sendFile(resolved, { maxAge: '1d' });
+    // Cache real art for 7 days (immutable); Refresh buttons append ?t= cache-buster so updates show immediately.
+    return res.sendFile(resolved, { headers: { 'Cache-Control': 'public, max-age=604800, immutable' } });
   }
   // The placeholder must never be cached. If it is, a temporarily-missing cover stays
   // "broken" in the browser for the whole max-age window even after real art appears.

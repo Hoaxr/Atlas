@@ -158,7 +158,7 @@ router.get('/authors/:id/image', async (req, res) => {
       if (imageUrl) await bookLibraryService.cacheAuthorImage(author.id, imageUrl);
     }
     if (fs.existsSync(cachePath)) {
-      return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800' } });
+      return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800, immutable' } });
     }
     res.status(404).end();
   } catch {
@@ -388,7 +388,7 @@ router.get('/:id/cover', async (req, res) => {
       cachePath = await bookLibraryService.resolveAndCacheBookCover(book.id);
     }
     if (cachePath && fs.existsSync(cachePath)) {
-      return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800' } });
+      return res.sendFile(cachePath, { headers: { 'Cache-Control': 'public, max-age=604800, immutable' } });
     }
     res.status(404).end();
   } catch {

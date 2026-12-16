@@ -812,7 +812,8 @@ export default function MovieDetails() {
                             })();
                             const existingCodes = subsData.map(s => typeof s === 'string' ? s : s.lang).filter(Boolean);
                             const hasExistingSub = subsData.length > 0;
-                            return providerLangs.map(code => (
+                            const displayLangs = [...new Set([...providerLangs, ...existingCodes])];
+                            return displayLangs.map(code => (
                               <SubtitleLanguageBadge
                                 key={code}
                                 code={code}
