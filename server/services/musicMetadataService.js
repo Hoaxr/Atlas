@@ -173,6 +173,8 @@ const searchArtist = async (query) => {
   return results;
 };
 
+const getCachedArtistById = (mbid) => (mbid ? getCached(`artist:${mbid}`) : null);
+
 const getArtistById = async (mbid) => {
   const cacheKey = `artist:${mbid}`;
   const cached = getCached(cacheKey);
@@ -614,6 +616,7 @@ module.exports = {
   findBestArtistMatch,
   searchArtist,
   getArtistById,
+  getCachedArtistById,
   getArtistBio,
   searchAlbum,
   getAlbumById,

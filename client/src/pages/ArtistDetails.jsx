@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../lib/api';
+import useWebSocket from '../lib/useWebSocket';
 import { albumCoverUrl, artistImageUrl } from '../lib/posterUrl';
 import { withServerUrl } from '../lib/serverUrl';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
@@ -22,6 +23,7 @@ export default function ArtistDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { playArtist, currentTrack, isPlaying, togglePlay } = useAudioPlayer();
+  const { onEvent } = useWebSocket();
 
   const [artist, setArtist] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,15 @@ export default function ArtistDetails() {
     setManualSearchAlbum(null);
     fetchArtist();
   }, [fetchArtist]);
+
+  useEffect(() => {
+    const off = onEvent((evt) => {
+      if (evt?.type === 'MUSIC_ARTIST_UPDATED' && Number(evt.artistId) === Number(id)) {
+        fetchArtist();
+      }
+    });
+    return off;
+  }, [onEvent, id, fetchArtist]);
 
   const handleToggleMonitor = async () => {
     if (!artist) return;

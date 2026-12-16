@@ -522,39 +522,59 @@ router.post('/artists', async (req, res, next) => {
   }
 });
 
+const artistHydrating = new Set();
+
+const hydrateArtistInBackground = (artistSnapshot) => {
+  if (!artistSnapshot?.id || artistHydrating.has(artistSnapshot.id)) return;
+  artistHydrating.add(artistSnapshot.id);
+  setImmediate(async () => {
+    try {
+      let changed = false;
+      if (!artistSnapshot.overview && (artistSnapshot.mbid || artistSnapshot.name)) {
+        try {
+          const bio = await musicMetadataService.getArtistBio(artistSnapshot.mbid, artistSnapshot.name);
+          if (bio) {
+            db.prepare('UPDATE music_artists SET overview = ? WHERE id = ?').run(bio, artistSnapshot.id);
+            changed = true;
+          }
+        } catch { /* ignore */ }
+      }
+      if (artistSnapshot.mbid) {
+        try {
+          const mbArtist = await musicMetadataService.getArtistById(artistSnapshot.mbid);
+          if (mbArtist?.releaseGroups) {
+            await musicLibraryService.syncArtistAlbums(artistSnapshot.id, mbArtist.releaseGroups);
+            changed = true;
+          }
+        } catch { /* ignore */ }
+      }
+      if (changed) {
+        eventBus.emit('event', { type: 'MUSIC_ARTIST_UPDATED', artistId: artistSnapshot.id });
+      }
+    } finally {
+      artistHydrating.delete(artistSnapshot.id);
+    }
+  });
+};
+
 router.get('/artists/:id', async (req, res, next) => {
   try {
     let artist = musicLibraryService.getArtistById(parseInt(req.params.id));
     if (!artist) return res.status(404).json({ status: 'error', message: 'Artist not found' });
 
-    // Backfill artist biography if missing
-    if (!artist.overview && (artist.mbid || artist.name)) {
-      try {
-        const bio = await musicMetadataService.getArtistBio(artist.mbid, artist.name);
-        if (bio) {
-          db.prepare('UPDATE music_artists SET overview = ? WHERE id = ?').run(bio, artist.id);
-          artist.overview = bio;
-        }
-      } catch { /* ignore */ }
-    }
-
     // Make sure the artist folder exists on disk
     const ensuredFolder = musicLibraryService.ensureArtistFolder(artist);
     if (ensuredFolder) artist.folder_path = ensuredFolder;
 
-    // Count unadded studio albums from MusicBrainz discography (read-only; never inserted or downloaded)
+    // Use cached MusicBrainz discography immediately when available; otherwise hydrate in background
     let unaddedAlbums = [];
-    if (artist.mbid) {
-      let mbArtist;
-      try {
-        mbArtist = await musicMetadataService.getArtistById(artist.mbid);
-      } catch { /* ignore metadata lookup failures */ }
-
-      if (mbArtist?.releaseGroups) {
-        unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, mbArtist.releaseGroups);
-        await musicLibraryService.syncArtistAlbums(artist.id, mbArtist.releaseGroups);
-        artist = musicLibraryService.getArtistById(artist.id) || artist;
-      }
+    const cachedMbArtist = artist.mbid ? musicMetadataService.getCachedArtistById(artist.mbid) : null;
+    if (cachedMbArtist?.releaseGroups) {
+      unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, cachedMbArtist.releaseGroups);
+      await musicLibraryService.syncArtistAlbums(artist.id, cachedMbArtist.releaseGroups);
+      artist = musicLibraryService.getArtistById(artist.id) || artist;
+    } else if ((!artist.overview && (artist.mbid || artist.name)) || artist.mbid) {
+      hydrateArtistInBackground({ id: artist.id, mbid: artist.mbid, name: artist.name, overview: artist.overview });
     }
 
     // Annotate albums with cover URL
