@@ -469,8 +469,8 @@ router.post('/:id/auto-search', async (req, res, next) => {
     const results = await indexerService.searchMovie(movie.title, movie.year, profile, searchCurrentQuality, false, movie.tmdb_id);
     if (!results || results.length === 0) {
       const msg = movie.status === 'downloaded' && movie.file_path
-        ? 'No matching release found meeting profile requirements. Keeping existing file.'
-        : 'No torrents found for this movie';
+        ? `No matching release found for "${movie.title}" meeting profile requirements. Keeping existing file.`
+        : `No torrents found for "${movie.title}"`;
       eventBus.warn(msg, { title: movie.title, type: 'movie' });
       return res.json({ status: 'error', message: msg });
     }

@@ -1236,8 +1236,9 @@ router.post('/episodes/:id/auto-search', async (req, res, next) => {
     
     const epLabel = `${episode.show_title} S${String(episode.season_number).padStart(2, '0')}E${String(episode.episode_number).padStart(2, '0')}`;
     if (!results || results.length === 0) {
-      eventBus.warn('No torrents found for this episode', { title: epLabel, type: 'episode' });
-      return res.status(404).json({ status: 'error', message: 'No torrents found for this episode' });
+      const msg = `No torrents found for "${epLabel}"`;
+      eventBus.warn(msg, { title: epLabel, type: 'episode' });
+      return res.status(404).json({ status: 'error', message: msg });
     }
 
     // Sort by seeders descending and pick top
