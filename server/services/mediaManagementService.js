@@ -665,8 +665,12 @@ const runMediaManagement = async () => {
       return 'skipped';
     }
     
-    // Filter finished torrents
-    const finishedTorrents = torrentList.filter(t => t.progress >= 100);
+    // Filter finished torrents (match Downloads.jsx: rounded 100% or seeding/uploading/completed state, excluding errors)
+    const finishedTorrents = torrentList.filter(t => {
+      const s = String(t.state || '').toLowerCase();
+      if (s.includes('error') || s.includes('fail') || s.includes('missing')) return false;
+      return Math.round(t.progress || 0) >= 100 || s.includes('seed') || s.includes('upload') || s.includes('complete');
+    });
 
     const pendingMovies = db.prepare("SELECT * FROM movies WHERE status IN ('downloading', 'monitored', 'missing')").all();
     const pendingEpisodes = db.prepare(`
