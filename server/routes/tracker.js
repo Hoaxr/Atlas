@@ -959,7 +959,7 @@ router.get('/this-week', async (req, res) => {
       LIMIT 30
     `).all(fromStr, toStr);
 
-    // Episodes airing in the next 30 days (only for shows the user has actually started watching)
+    // Episodes airing in the next 30 days (monitored shows/episodes or shows the user has started watching)
     const episodes = db.prepare(`
       SELECT 
         e.id as episode_id,
@@ -984,7 +984,8 @@ router.get('/this-week', async (req, res) => {
         AND e.air_date <= ? 
         AND e.watched = 0
         AND (
-          EXISTS (
+          (s.monitored = 1 AND e.monitored = 1)
+          OR EXISTS (
             SELECT 1 FROM episodes ep_w 
             WHERE ep_w.show_id = s.id 
               AND (ep_w.watched = 1 OR ep_w.watch_progress > 0)
@@ -995,7 +996,7 @@ router.get('/this-week', async (req, res) => {
           )
         )
       ORDER BY air_date ASC, s.title, e.season_number, e.episode_number
-      LIMIT 30
+      LIMIT 50
     `).all(wideFromStr, toStr);
 
     const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];

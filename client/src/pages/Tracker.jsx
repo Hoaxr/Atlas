@@ -8,7 +8,7 @@ import { cachedTracker, setCachedTracker } from '../lib/libraryCache';
 import toast from 'react-hot-toast';
 import { 
   Clock, Film, Tv, Play, Pause, ChevronRight, ChevronLeft, Trash2, Undo2, 
-  Calendar, CheckCircle2, TrendingUp, Zap
+  Calendar, CheckCircle2, TrendingUp
 } from 'lucide-react';
 import { tmdbImgUrl, posterUrl } from '../lib/posterUrl';
 import { withServerUrl } from '../lib/serverUrl';
@@ -111,12 +111,31 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
   const quality = item.movie_quality || item.ep_quality;
   const hdr = item.movie_hdr || item.ep_hdr;
 
+  const groupedList = item._groupedItems || [item];
+  const isMultiEp = !isMovie && groupedList.length > 1;
+  const epNumbers = groupedList
+    .map((g) => Number(g.episode_number))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .sort((a, b) => a - b);
+  const seasonLabel = `S${String(item.season_number || 1).padStart(2, '0')}`;
+  const epRangeLabel = isMultiEp && epNumbers.length >= 2
+    ? `${seasonLabel} E${String(epNumbers[0]).padStart(2, '0')} – E${String(epNumbers[epNumbers.length - 1]).padStart(2, '0')}`
+    : `${seasonLabel} E${String(item.episode_number || 1).padStart(2, '0')}`;
+
   return (
-    <div className="relative group p-3 rounded-2xl glass-panel border border-white/10 hover:border-cyan-500/30 transition-all duration-200 flex gap-3 items-center">
-      {/* Poster */}
+    <div className="relative group px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#0b1322]/85 border border-white/10 hover:border-cyan-500/30 transition-all duration-200 flex gap-3.5 items-center overflow-hidden">
+      {/* Left colored accent bar */}
+      <div
+        className={`w-1 self-stretch -my-3 -ml-3.5 sm:-ml-4 shrink-0 ${
+          isMovie ? 'bg-cyan-500' : 'bg-indigo-500'
+        }`}
+        aria-hidden="true"
+      />
+
+      {/* Thumbnail */}
       <div
         onClick={handleTitleClick}
-        className="relative w-12 h-16 sm:w-14 sm:h-20 bg-slate-950 rounded-xl overflow-hidden shrink-0 cursor-pointer border border-white/10 group/poster"
+        className="relative w-12 h-12 sm:w-14 sm:h-14 bg-slate-950 rounded-xl overflow-hidden shrink-0 cursor-pointer border border-white/10 group/poster"
       >
         {imgSrc && !imgError ? (
           <img
@@ -135,22 +154,22 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
       </div>
 
       {/* Card Body */}
-      <div className="flex-1 min-w-0 space-y-1">
+      <div className="flex-1 min-w-0 space-y-0.5">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md border ${
+          <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md border leading-none ${
             isMovie
               ? 'text-cyan-400 bg-cyan-500/10 border-cyan-500/20'
-              : 'text-purple-400 bg-purple-500/10 border-purple-500/20'
+              : 'text-indigo-300 bg-indigo-500/15 border-indigo-500/25'
           }`}>
             {isMovie ? 'Movie' : 'Episode'}
           </span>
           {quality && (
-            <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md bg-[#101e31] text-slate-300 border border-[#1c2d46]">
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[#101e31] text-slate-300 border border-[#1c2d46] leading-none">
               {quality}
             </span>
           )}
           {hdr && (
-            <span className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20">
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/20 leading-none">
               {hdr}
             </span>
           )}
@@ -158,41 +177,47 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
 
         <h3
           onClick={handleTitleClick}
-          className="text-slate-100 font-semibold text-xs sm:text-sm truncate cursor-pointer hover:text-cyan-400 transition-colors leading-tight"
+          className="text-slate-100 font-bold text-sm sm:text-[15px] truncate cursor-pointer hover:text-cyan-400 transition-colors leading-snug pt-0.5"
           title={title}
         >
           {title}
         </h3>
 
-        <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
+        <div className="flex items-center gap-2 text-xs text-slate-400 tabular-nums">
           {!isMovie && (item.season_number !== null && item.season_number !== undefined || item.episode_number !== null && item.episode_number !== undefined) && (
-            <span>S{String(item.season_number || 1).padStart(2, '0')} E{String(item.episode_number || 1).padStart(2, '0')}</span>
+            <span>{epRangeLabel}</span>
           )}
+          {!isMovie && runtimeMin && <span className="text-slate-600">•</span>}
           {runtimeMin && (
-            <span className="text-slate-500">{formatRuntime(runtimeMin)}</span>
+            <span className="text-slate-400">
+              {formatRuntime(runtimeMin)}{isMultiEp ? ' each' : ''}
+            </span>
           )}
         </div>
       </div>
 
       {/* Right-side status & actions */}
-      <div className="shrink-0 flex flex-col items-end justify-between self-stretch gap-1.5">
-        <span className="flex items-center gap-1 text-emerald-400 font-semibold text-xs" title="Watched">
-          <CheckCircle2 className="w-4 h-4" />
+      <div className="shrink-0 flex items-center gap-3 sm:gap-4">
+        <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold text-xs" title="Watched">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span className="hidden sm:inline">Watched</span>
         </span>
 
-        <div className="flex items-center gap-1">
+        <div className="h-7 w-px bg-white/10 hidden sm:block" />
+
+        <div className="flex items-center gap-1.5">
           <button
             onClick={() => handleMarkUnwatched(item)}
-            className="p-1.5 rounded-lg bg-[#101e31] hover:bg-amber-500/10 text-slate-400 hover:text-amber-300 border border-[#1c2d46] hover:border-amber-500/30 transition-all cursor-pointer"
-            title="Mark unwatched"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-[#101e31] hover:bg-amber-500/15 text-slate-400 hover:text-amber-300 border border-[#1c2d46] hover:border-amber-500/30 transition-all cursor-pointer"
+            title={isMultiEp ? `Mark ${groupedList.length} episodes unwatched` : 'Mark unwatched'}
             aria-label="Mark unwatched"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => handleDeleteHistory(item.history_id)}
-            className="p-1.5 rounded-lg bg-[#101e31] hover:bg-rose-500/10 text-slate-400 hover:text-rose-400 border border-[#1c2d46] hover:border-rose-500/30 transition-all cursor-pointer"
-            title="Remove from history"
+            onClick={() => handleDeleteHistory(groupedList.map((g) => g.history_id))}
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-[#101e31] hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 border border-[#1c2d46] hover:border-rose-500/30 transition-all cursor-pointer"
+            title={isMultiEp ? `Remove ${groupedList.length} entries from history` : 'Remove from history'}
             aria-label="Remove from history"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -339,10 +364,12 @@ const Tracker = () => {
     await fetchData();
   };
 
-  const handleDeleteHistory = async (historyId) => {
+  const handleDeleteHistory = async (historyIds) => {
+    const ids = Array.isArray(historyIds) ? historyIds : [historyIds];
     try {
-      await api.delete(`/tracker/history/${historyId}`);
-      setHistory(prev => prev.filter(item => item.history_id !== historyId));
+      await Promise.all(ids.map((id) => api.delete(`/tracker/history/${id}`)));
+      const idSet = new Set(ids);
+      setHistory(prev => prev.filter(item => !idSet.has(item.history_id)));
       toast.success('Removed from history');
       await fetchData();
     } catch (err) {
@@ -352,14 +379,16 @@ const Tracker = () => {
   };
 
   const handleMarkUnwatched = async (item) => {
+    const itemsToUnwatch = item._groupedItems || [item];
     try {
-      await api.post('/tracker/mark-unwatched', {
-        tmdbId: item.tmdb_id,
-        type: item.type,
-        season: item.season_number,
-        episode: item.episode_number
-      });
-      setHistory(prev => prev.filter(h => h.history_id !== item.history_id));
+      await Promise.all(itemsToUnwatch.map((g) => api.post('/tracker/mark-unwatched', {
+        tmdbId: g.tmdb_id,
+        type: g.type,
+        season: g.season_number,
+        episode: g.episode_number
+      })));
+      const idSet = new Set(itemsToUnwatch.map((g) => g.history_id));
+      setHistory(prev => prev.filter(h => !idSet.has(h.history_id)));
       toast.success('Marked as unwatched');
       await fetchData();
     } catch (err) {
@@ -745,10 +774,11 @@ const Tracker = () => {
         <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
           <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
             <div className="min-w-0 mr-2">
-              <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
-                <Play className="w-4 h-4 text-cyan-400 fill-cyan-400" /> Continue Watching
+              <h2 className="text-lg sm:text-xl font-bold text-slate-100 flex items-center gap-2.5 tracking-tight">
+                <span className="w-1.5 h-6 rounded-full bg-cyan-400 shrink-0" />
+                Continue Watching
               </h2>
-              <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Pick up right where you left off across your library</p>
+              <p className="text-xs sm:text-sm text-slate-400 mt-1 hidden sm:block">Pick up right where you left off across your library</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button onClick={() => scrollContainer('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
@@ -779,10 +809,11 @@ const Tracker = () => {
         <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
           <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
             <div className="min-w-0 mr-2">
-              <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-cyan-400" /> Next Up
+              <h2 className="text-lg sm:text-xl font-bold text-slate-100 flex items-center gap-2.5 tracking-tight">
+                <span className="w-1.5 h-6 rounded-full bg-cyan-400 shrink-0" />
+                Next Up
               </h2>
-              <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Upcoming releases in the next 30 days</p>
+              <p className="text-xs sm:text-sm text-slate-400 mt-1 hidden sm:block">Upcoming releases in the next 30 days</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button onClick={() => scrollContainerWeek('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
@@ -810,10 +841,11 @@ const Tracker = () => {
       <div className="glass-panel rounded-2xl border border-white/10 p-4 sm:p-6">
         <div className="flex justify-between items-center pb-3 border-b border-white/10 mb-5">
           <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
-              <Clock className="w-4 h-4 text-cyan-400" /> Watch Activity Feed
+            <h3 className="text-lg sm:text-xl font-bold text-slate-100 flex items-center gap-2.5 tracking-tight">
+              <span className="w-1.5 h-6 rounded-full bg-cyan-400 shrink-0" />
+              Watch Activity Feed
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">Chronological activity stream of watched movies & episodes</p>
+            <p className="text-xs sm:text-sm text-slate-400 mt-1 hidden sm:block">Chronological activity stream of watched movies & episodes</p>
           </div>
         </div>
 
@@ -832,7 +864,7 @@ const Tracker = () => {
                 <div className="flex items-center gap-2 px-1">
                   <Calendar className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   <span className="text-xs font-bold text-slate-300 uppercase tracking-wider">{groupTitle}</span>
-                  <span className="text-[11px] font-semibold text-slate-400 bg-[#101e31] border border-[#1c2d46] px-2 py-0.5 rounded-full font-mono">
+                  <span className="text-[11px] font-semibold text-slate-400 bg-[#101e31] border border-[#1c2d46] px-2.5 py-0.5 rounded-full tabular-nums">
                     {moviesCount > 0 && `${moviesCount} movie${moviesCount > 1 ? 's' : ''}`}
                     {moviesCount > 0 && episodesCount > 0 && ' · '}
                     {episodesCount > 0 && `${episodesCount} ep${episodesCount > 1 ? 's' : ''}`}
@@ -840,15 +872,33 @@ const Tracker = () => {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {items.map((item, idx) => (
-                    <TimelineHistoryCard
-                      key={item.history_id || idx}
-                      item={item}
-                      handleMarkUnwatched={handleMarkUnwatched}
-                      handleDeleteHistory={handleDeleteHistory}
-                    />
-                  ))}
+                <div className="space-y-2.5">
+                  {(() => {
+                    const merged = [];
+                    const epGroupMap = new Map();
+                    for (const it of items) {
+                      if (it.type !== 'movie' && it.tmdb_id && it.season_number !== null && it.season_number !== undefined) {
+                        const k = `${it.tmdb_id}-s${it.season_number}`;
+                        if (epGroupMap.has(k)) {
+                          epGroupMap.get(k)._groupedItems.push(it);
+                          continue;
+                        }
+                        const row = { ...it, _groupedItems: [it] };
+                        epGroupMap.set(k, row);
+                        merged.push(row);
+                      } else {
+                        merged.push(it);
+                      }
+                    }
+                    return merged.map((item, idx) => (
+                      <TimelineHistoryCard
+                        key={item.history_id || idx}
+                        item={item}
+                        handleMarkUnwatched={handleMarkUnwatched}
+                        handleDeleteHistory={handleDeleteHistory}
+                      />
+                    ));
+                  })()}
                 </div>
               </div>
             );
