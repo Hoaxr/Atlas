@@ -2021,6 +2021,15 @@ const MIGRATIONS = [
         if (changed) upd.run(album_id, album_id, album_id);
       }
     }
+  },
+  {
+    id: 68,
+    name: 'add_release_profiles_must_contain_any',
+    run: (db) => {
+      if (!hasColumn('release_profiles', 'must_contain_any')) {
+        db.exec("ALTER TABLE release_profiles ADD COLUMN must_contain_any TEXT DEFAULT '[]';");
+      }
+    }
   }
 ];
 
