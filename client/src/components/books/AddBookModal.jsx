@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Search, Plus, Loader2, BookOpen, User, Headphones, X } from 'lucide-react';
+import { Search, Plus, Loader2, BookOpen, User, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../lib/api';
 import { withServerUrl } from '../../lib/serverUrl';
@@ -44,7 +44,6 @@ const ThumbImage = ({ src, fallbacks = [], fallback: FallbackIcon, wrapperClass,
 
 export default function AddBookModal({ open, onClose, onAdded }) {
   const [searchMode, setSearchMode] = useState('book'); // 'book' | 'author'
-  const [bookType, setBookType] = useState('ebook'); // 'ebook' | 'audiobook'
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [addingId, setAddingId] = useState(null);
@@ -138,7 +137,6 @@ export default function AddBookModal({ open, onClose, onAdded }) {
         isbn13: b.isbn_13,
         pageCount: b.page_count,
         genres: b.genres,
-        bookType,
       });
       if (res.data?.status === 'success') {
         toast.success(`Added "${b.title}"`);
@@ -158,7 +156,6 @@ export default function AddBookModal({ open, onClose, onAdded }) {
       const res = await api.post('/library/books/authors', {
         olid: a.olid,
         name: a.name,
-        bookType,
       });
       if (res.data?.status === 'success') {
         toast.success(`Added author "${a.name}"`);
@@ -183,52 +180,29 @@ export default function AddBookModal({ open, onClose, onAdded }) {
       icon={<BookOpen className="w-5 h-5 text-cyan-400" />}
     >
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-950/70 rounded-xl border border-white/10">
-            <button
-              type="button"
-              onClick={() => switchMode('book')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                searchMode === 'book'
-                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" /> Books
-            </button>
-            <button
-              type="button"
-              onClick={() => switchMode('author')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                searchMode === 'author'
-                  ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" /> Authors
-            </button>
-          </div>
-
-          <div className="inline-flex items-center gap-1 p-1 bg-slate-950/70 rounded-xl border border-white/10">
-            <button
-              type="button"
-              onClick={() => setBookType('ebook')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                bookType === 'ebook' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" /> eBook
-            </button>
-            <button
-              type="button"
-              onClick={() => setBookType('audiobook')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                bookType === 'audiobook' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Headphones className="w-3.5 h-3.5" /> Audiobook
-            </button>
-          </div>
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-950/70 rounded-xl border border-white/10">
+          <button
+            type="button"
+            onClick={() => switchMode('book')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+              searchMode === 'book'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" /> Books
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('author')}
+            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+              searchMode === 'author'
+                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <User className="w-3.5 h-3.5" /> Authors
+          </button>
         </div>
 
         {/* Search input bar */}
