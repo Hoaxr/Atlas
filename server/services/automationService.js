@@ -1039,6 +1039,7 @@ const runMusicSearchCycle = async () => {
       if (best && best.link) {
         await downloadClientService.addTorrent(best.link, 'music');
         db.prepare("UPDATE music_albums SET status = 'downloading' WHERE id = ?").run(album.id);
+        eventBus.info('Download started', { title: `${album.artist_name} - ${album.title}`, type: 'music', release: best.title });
         grabbed++;
         console.log(`[MusicSearch] Grabbed: ${album.artist_name} - ${album.title} (${best.title})`);
       } else {
@@ -1084,8 +1085,10 @@ const runMusicMetadataRefresh = async () => {
         WHERE id = ?
       `).run(fresh.overview || '', JSON.stringify(fresh.genres || []), fresh.rating || 0, artist.id);
 
-      // Sync any new release groups
-      await musicLibraryService.syncArtistAlbums(artist.id, fresh.releaseGroups || []);
+      // Sync any new release groups (auto-insert studio albums for monitored artists)
+      await musicLibraryService.syncArtistAlbums(artist.id, fresh.releaseGroups || [], {
+        insertMissing: Boolean(artist.monitored),
+      });
       console.log(`[MusicMetadata] Refreshed: ${artist.name}`);
     } catch (err) {
       console.warn(`[MusicMetadata] Failed for ${artist.name}: ${err.message}`);

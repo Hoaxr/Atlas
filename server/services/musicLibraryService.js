@@ -247,11 +247,26 @@ const getUnaddedDiscographyAlbums = (existingAlbums, releaseGroups) => {
   return unadded;
 };
 
-const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false } = {}) => {
-  const artist = db.prepare('SELECT * FROM music_artists WHERE id = ?').get(artistId);
-  if (!artist || !Array.isArray(releaseGroups)) return;
+const DEFAULT_EXCLUDED_SECONDARY_TYPES = new Set([
+  'compilation', 'live', 'remix', 'soundtrack', 'spokenword',
+  'interview', 'audiobook', 'dj-mix', 'mixtape/street', 'demo',
+]);
 
+const syncArtistAlbums = async (
+  artistId,
+  releaseGroups,
+  { insertMissing = false, albumTypes = ['album'], excludeSecondaryTypes = DEFAULT_EXCLUDED_SECONDARY_TYPES, defaultMonitored } = {}
+) => {
+  const artist = db.prepare('SELECT * FROM music_artists WHERE id = ?').get(artistId);
+  if (!artist || !Array.isArray(releaseGroups)) return { inserted: 0, updated: 0 };
+
+  const allowedTypes = new Set(albumTypes.map(t => String(t).toLowerCase()));
+  const excludedSecondary = excludeSecondaryTypes instanceof Set
+    ? excludeSecondaryTypes
+    : new Set((excludeSecondaryTypes || []).map(t => String(t).toLowerCase()));
   const existingAlbums = db.prepare('SELECT id, mbid, title, status FROM music_albums WHERE artist_id = ?').all(artistId);
+  let inserted = 0;
+  let updated = 0;
 
   for (const rg of releaseGroups) {
     if (!rg.title) continue;
@@ -263,22 +278,25 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
       db.prepare(`
         UPDATE music_albums SET
           mbid = COALESCE(mbid, ?),
-          release_date = COALESCE(release_date, ?),
-          year = COALESCE(year, ?),
+          release_date = COALESCE(NULLIF(?, ''), release_date),
+          year = COALESCE(?, year),
           album_type = COALESCE(NULLIF(album_type, 'Album'), ?),
           genres = CASE WHEN genres IS NULL OR genres = '[]' THEN ? ELSE genres END
         WHERE id = ?
-      `).run(rg.mbid, rg.releaseDate, rg.year, rg.albumType || 'Album', genresJson, match.id);
+      `).run(rg.mbid, rg.releaseDate || null, rg.year || null, rg.albumType || 'Album', genresJson, match.id);
 
       match.mbid = match.mbid || rg.mbid;
+      updated++;
     } else if (insertMissing) {
-      // 3. Insert new missing release from artist's discography (Albums only — no Singles or EPs)
-      const isAlbum = (rg.albumType || 'Album').toLowerCase() === 'album';
-      if (!isAlbum) continue;
+      // Insert new missing release from artist's discography (studio albums only by default)
+      const primaryType = (rg.albumType || 'Album').toLowerCase();
+      if (!allowedTypes.has(primaryType)) continue;
+      const secondary = Array.isArray(rg.secondaryTypes) ? rg.secondaryTypes : [];
+      if (secondary.some(st => excludedSecondary.has(String(st).toLowerCase()))) continue;
 
       try {
         const profileId = artist.quality_profile_id || 1;
-        const artistMonitored = artist.monitored ? 1 : 0;
+        const shouldMonitor = defaultMonitored !== undefined ? (defaultMonitored ? 1 : 0) : (artist.monitored ? 1 : 0);
         const insertRes = db.prepare(`
           INSERT INTO music_albums (
             mbid, artist_id, title, release_date, year, album_type, status, monitored, quality_profile_id, genres
@@ -290,8 +308,8 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
           rg.releaseDate,
           rg.year,
           rg.albumType || 'Album',
-          artistMonitored ? 'monitored' : 'unmonitored',
-          artistMonitored,
+          shouldMonitor ? 'monitored' : 'unmonitored',
+          shouldMonitor,
           profileId,
           JSON.stringify(rg.genres || [])
         );
@@ -300,13 +318,16 @@ const syncArtistAlbums = async (artistId, releaseGroups, { insertMissing = false
           id: insertRes.lastInsertRowid,
           mbid: rg.mbid,
           title: rg.title,
-          status: artistMonitored ? 'monitored' : 'unmonitored'
+          status: shouldMonitor ? 'monitored' : 'unmonitored'
         });
+        inserted++;
       } catch {
         // Unique constraint or duplicate
       }
     }
   }
+
+  return { inserted, updated };
 };
 
 const getArtists = (limit = 0, offset = 0, sort = 'name_asc', filters = {}) => {
@@ -699,7 +720,7 @@ const refreshArtist = async (artistId) => {
   } catch { /* ignore */ }
 
   if (fresh.releaseGroups?.length > 0) {
-    await syncArtistAlbums(artist.id, fresh.releaseGroups);
+    await syncArtistAlbums(artist.id, fresh.releaseGroups, { insertMissing: Boolean(artist.monitored) });
   }
 
   eventBus.emit({ type: 'MUSIC_ARTIST_UPDATED', artistId: artist.id });

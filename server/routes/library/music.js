@@ -543,7 +543,9 @@ const hydrateArtistInBackground = (artistSnapshot) => {
         try {
           const mbArtist = await musicMetadataService.getArtistById(artistSnapshot.mbid);
           if (mbArtist?.releaseGroups) {
-            await musicLibraryService.syncArtistAlbums(artistSnapshot.id, mbArtist.releaseGroups);
+            await musicLibraryService.syncArtistAlbums(artistSnapshot.id, mbArtist.releaseGroups, {
+              insertMissing: Boolean(artistSnapshot.monitored),
+            });
             changed = true;
           }
         } catch { /* ignore */ }
@@ -570,11 +572,13 @@ router.get('/artists/:id', async (req, res, next) => {
     let unaddedAlbums = [];
     const cachedMbArtist = artist.mbid ? musicMetadataService.getCachedArtistById(artist.mbid) : null;
     if (cachedMbArtist?.releaseGroups) {
-      unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, cachedMbArtist.releaseGroups);
-      await musicLibraryService.syncArtistAlbums(artist.id, cachedMbArtist.releaseGroups);
+      await musicLibraryService.syncArtistAlbums(artist.id, cachedMbArtist.releaseGroups, {
+        insertMissing: Boolean(artist.monitored),
+      });
       artist = musicLibraryService.getArtistById(artist.id) || artist;
+      unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, cachedMbArtist.releaseGroups);
     } else if ((!artist.overview && (artist.mbid || artist.name)) || artist.mbid) {
-      hydrateArtistInBackground({ id: artist.id, mbid: artist.mbid, name: artist.name, overview: artist.overview });
+      hydrateArtistInBackground({ id: artist.id, mbid: artist.mbid, name: artist.name, overview: artist.overview, monitored: artist.monitored });
     }
 
     // Annotate albums with cover URL
