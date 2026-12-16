@@ -78,7 +78,7 @@ export default function Music() {
     if (statusFilter !== 'all') count++;
     if (activeTab === 'albums' && typeFilter !== 'all') count++;
     if (activeTab === 'albums' && formatFilter !== 'all') count++;
-    if ((activeTab === 'albums' || activeTab === 'artists') && genreFilter.length > 0) count++;
+    if (activeTab === 'albums' && genreFilter.length > 0) count++;
     return count;
   }, [statusFilter, typeFilter, formatFilter, genreFilter, activeTab]);
 
@@ -685,7 +685,7 @@ export default function Music() {
                 </FilterSelect>
               )}
 
-              {(activeTab === 'albums' || activeTab === 'artists') && genreOptions.length > 0 && (
+              {activeTab === 'albums' && genreOptions.length > 0 && (
                 <MultiFilterSelect
                   values={genreFilter}
                   onChange={setGenreFilter}
@@ -738,7 +738,7 @@ export default function Music() {
                 </button>
               </span>
             )}
-            {(activeTab === 'albums' || activeTab === 'artists') && genreFilter.length > 0 && (
+            {activeTab === 'albums' && genreFilter.length > 0 && (
               <span className="inline-flex items-center gap-1 text-xs bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-2 py-0.5 rounded-full">
                 Genres: {genreFilter.join(', ')}
                 <button onClick={() => setGenreFilter([])} className="hover:text-white transition-colors" aria-label="Clear genre filter">
