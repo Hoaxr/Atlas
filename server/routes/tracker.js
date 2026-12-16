@@ -88,13 +88,28 @@ router.get('/stats', async (req, res) => {
       SELECT COUNT(*) as count FROM shows WHERE watched = 1
     `).get() || { count: 0 };
 
-    const finishedSeasons = db.prepare(`
+    const finishedSeasonsFromHistory = db.prepare(`
       SELECT COUNT(*) as count FROM (
         SELECT DISTINCT tmdb_id, season_number
         FROM watch_history
         WHERE type = 'episode' AND season_number > 0
       )
     `).get() || { count: 0 };
+
+    const finishedSeasonsFromLibrary = db.prepare(`
+      SELECT COUNT(*) as count FROM (
+        SELECT show_id, season_number
+        FROM episodes
+        WHERE season_number > 0
+          AND (air_date IS NULL OR date(air_date) <= date('now'))
+        GROUP BY show_id, season_number
+        HAVING COUNT(*) > 0 AND SUM(CASE WHEN watched = 1 THEN 1 ELSE 0 END) = COUNT(*)
+      )
+    `).get() || { count: 0 };
+
+    const finishedSeasons = {
+      count: Math.max(finishedSeasonsFromHistory.count, finishedSeasonsFromLibrary.count)
+    };
 
     // Live Active Watching Session for Tracked User
     let nowWatching = null;
