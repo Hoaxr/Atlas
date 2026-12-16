@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import clsx from 'clsx';
 import { 
   Search, Loader2, Plus, Clock, CheckCircle2, XCircle, Key, Star, X, Film, 
-  Tv, CalendarClock, Dices, Check, TrendingUp, DownloadCloud, Heart,
+  Tv, CalendarClock, Check, TrendingUp, DownloadCloud, Heart,
   CircleUser, ChevronDown, ArrowRightLeft
 } from 'lucide-react';
 
@@ -567,7 +567,43 @@ export default function UserPortal() {
                   title="Surprise me with a random title"
                   className="flex items-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700/80 hover:border-cyan-500/40 text-slate-300 hover:text-white transition-all text-xs sm:text-sm font-semibold shadow-sm cursor-pointer group shrink-0"
                 >
-                  <Dices className="w-4 h-4 text-cyan-400 group-hover:rotate-12 transition-transform duration-200" />
+                  <svg
+                    viewBox="0 0 28 28"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="w-6 h-6 sm:w-7 sm:h-7 shrink-0 drop-shadow-[0_2px_4px_rgba(6,182,212,0.35)] group-hover:rotate-12 group-hover:scale-110 transition-transform duration-200"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="surprise-die-back" x1="12" y1="2" x2="26" y2="16" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#38bdf8" />
+                        <stop offset="100%" stopColor="#0284c7" />
+                      </linearGradient>
+                      <linearGradient id="surprise-die-front" x1="2" y1="10" x2="17" y2="25" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stopColor="#f8fafc" />
+                        <stop offset="100%" stopColor="#cbd5e1" />
+                      </linearGradient>
+                      <filter id="surprise-die-shadow" x="0" y="7" width="20" height="21" filterUnits="userSpaceOnUse">
+                        <feDropShadow dx="1" dy="1.5" stdDeviation="1.2" floodColor="#020617" floodOpacity="0.55" />
+                      </filter>
+                    </defs>
+                    {/* Back die (cyan) */}
+                    <g transform="rotate(14 19 9.5)">
+                      <rect x="12.5" y="3" width="13" height="13" rx="3" fill="url(#surprise-die-back)" stroke="#7dd3fc" strokeWidth="0.75" />
+                      <circle cx="16.2" cy="6.7" r="1.15" fill="#f0f9ff" />
+                      <circle cx="21.8" cy="6.7" r="1.15" fill="#f0f9ff" />
+                      <circle cx="19" cy="9.5" r="1.15" fill="#f0f9ff" />
+                      <circle cx="16.2" cy="12.3" r="1.15" fill="#f0f9ff" />
+                      <circle cx="21.8" cy="12.3" r="1.15" fill="#f0f9ff" />
+                    </g>
+                    {/* Front die (ivory/slate) */}
+                    <g transform="rotate(-10 9.5 17.5)" filter="url(#surprise-die-shadow)">
+                      <rect x="3" y="11" width="13" height="13" rx="3" fill="url(#surprise-die-front)" stroke="#ffffff" strokeWidth="0.75" />
+                      <circle cx="6.7" cy="14.7" r="1.2" fill="#0f172a" />
+                      <circle cx="9.5" cy="17.5" r="1.25" fill="#0891b2" />
+                      <circle cx="12.3" cy="20.3" r="1.2" fill="#0f172a" />
+                    </g>
+                  </svg>
                   <span className="hidden sm:inline">Surprise Me</span>
                 </button>
               </div>
