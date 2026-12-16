@@ -514,6 +514,7 @@ const getEnabledReleaseProfiles = () => {
     `).all().map(p => ({
       ...p,
       must_contain: JSON.parse(p.must_contain || '[]').map(t => t.toLowerCase()),
+      must_contain_any: JSON.parse(p.must_contain_any || '[]').map(t => t.toLowerCase()),
       must_not_contain: JSON.parse(p.must_not_contain || '[]').map(t => t.toLowerCase()),
     }));
   } catch {
@@ -526,7 +527,8 @@ const matchesReleaseProfiles = (titleLower, indexerName, type, releaseProfiles) 
     if (rp.apply_to && rp.apply_to !== 'all' && rp.apply_to !== type) continue;
     if (rp.indexer_name && rp.indexer_name !== indexerName) continue;
     if (rp.must_not_contain.length > 0 && rp.must_not_contain.some(t => titleLower.includes(t))) return false;
-    if (rp.must_contain.length > 0 && !rp.must_contain.every(t => titleLower.includes(t))) return false;
+    if (rp.must_contain.length > 0 && !rp.must_contain.every(t => (t.includes('|') ? t.split('|').some(alt => alt.trim() && titleLower.includes(alt.trim())) : titleLower.includes(t)))) return false;
+    if (rp.must_contain_any?.length > 0 && !rp.must_contain_any.some(t => titleLower.includes(t))) return false;
   }
   return true;
 };

@@ -221,7 +221,7 @@ export default function Settings() {
   const [newPathType, setNewPathType] = useState('movies');
   const [newProfile, setNewProfile] = useState({ name: '', qualities: ['720p', '1080p', '2160p'], cutoff: '1080p', upgrade_allowed: true, media_type: 'both' });
   const [editingProfile, setEditingProfile] = useState(null);
-  const [newReleaseProfile, setNewReleaseProfile] = useState({ name: '', enabled: true, must_contain: [], must_not_contain: [], indexer_id: null, apply_to: 'all' });
+  const [newReleaseProfile, setNewReleaseProfile] = useState({ name: '', enabled: true, must_contain: [], must_contain_any: [], must_not_contain: [], indexer_id: null, apply_to: 'all' });
   const [editingReleaseProfile, setEditingReleaseProfile] = useState(null);
 
   const [status, setStatus] = useState({ type: '', message: '' });
@@ -692,7 +692,7 @@ export default function Settings() {
       await api.post('/release-profiles', profile);
       fetchReleaseProfiles();
       customAlert('Release profile added!', 'success');
-      setNewReleaseProfile({ name: '', enabled: true, must_contain: [], must_not_contain: [], indexer_id: null });
+      setNewReleaseProfile({ name: '', enabled: true, must_contain: [], must_contain_any: [], must_not_contain: [], indexer_id: null });
     } catch {
       customAlert('Failed to add release profile', 'error');
     }

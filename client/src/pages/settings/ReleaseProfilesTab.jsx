@@ -14,6 +14,7 @@ import {
 } from '../../components/settings/layout';
 
 const INCLUDE_TAG = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+const INCLUDE_ANY_TAG = 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
 const EXCLUDE_TAG = 'bg-rose-500/15 text-rose-300 border-rose-500/30';
 const LIST_TAG = 'text-[11px] font-medium px-2 py-0.5 rounded-md border inline-flex items-center gap-1';
 
@@ -29,6 +30,7 @@ const DEFAULT_PROFILE = {
   name: '',
   enabled: true,
   must_contain: [],
+  must_contain_any: [],
   must_not_contain: [],
   indexer_id: null,
   apply_to: 'all',
@@ -203,11 +205,16 @@ export default function ReleaseProfilesTab({
                     <SettingsBadge tone="info">{scopeLabel}</SettingsBadge>
                   </div>
 
-                  {(p.must_contain?.length > 0 || p.must_not_contain?.length > 0) && (
+                  {(p.must_contain?.length > 0 || p.must_contain_any?.length > 0 || p.must_not_contain?.length > 0) && (
                     <div className="flex flex-wrap items-center gap-1.5 mt-2">
                       {p.must_contain?.map((t) => (
                         <span key={t} className={`${LIST_TAG} ${INCLUDE_TAG}`}>
                           <span className="font-bold">+</span> {t}
+                        </span>
+                      ))}
+                      {p.must_contain_any?.map((t) => (
+                        <span key={t} className={`${LIST_TAG} ${INCLUDE_ANY_TAG}`} title="Must contain at least one (OR)">
+                          <span className="font-bold">~</span> {t}
                         </span>
                       ))}
                       {p.must_not_contain?.map((t) => (
@@ -292,7 +299,7 @@ export default function ReleaseProfilesTab({
             </div>
 
             <div>
-              <SettingsLabel title="Must Contain" />
+              <SettingsLabel title="Must Contain (All)" />
               <TagInput
                 tags={modal.data.must_contain || []}
                 setTags={(tags) => setModal((m) => ({ ...m, data: { ...m.data, must_contain: tags } }))}
@@ -300,6 +307,17 @@ export default function ReleaseProfilesTab({
                 colorClass={INCLUDE_TAG}
               />
               <SettingsHelper text="Release must contain ALL of these terms (case-insensitive)." />
+            </div>
+
+            <div>
+              <SettingsLabel title="Must Contain Any (OR)" />
+              <TagInput
+                tags={modal.data.must_contain_any || []}
+                setTags={(tags) => setModal((m) => ({ ...m, data: { ...m.data, must_contain_any: tags } }))}
+                placeholder="e.g. YTS, Neonoir (Enter or comma)"
+                colorClass={INCLUDE_ANY_TAG}
+              />
+              <SettingsHelper text="Release must contain AT LEAST ONE of these terms (case-insensitive)." />
             </div>
 
             <div>

@@ -10,6 +10,7 @@ router.get('/', (req, res) => {
       ...p,
       enabled: Boolean(p.enabled),
       must_contain: JSON.parse(p.must_contain || '[]'),
+      must_contain_any: JSON.parse(p.must_contain_any || '[]'),
       must_not_contain: JSON.parse(p.must_not_contain || '[]')
     }));
     res.json({ status: 'success', data: profiles });
@@ -33,18 +34,20 @@ const validateTerms = (arr) => {
 // Create a release profile
 router.post('/', (req, res, next) => {
   try {
-    const { name, enabled, must_contain, must_not_contain, indexer_id, apply_to } = req.body;
+    const { name, enabled, must_contain, must_contain_any, must_not_contain, indexer_id, apply_to } = req.body;
     const cleanMustContain = validateTerms(must_contain);
+    const cleanMustContainAny = validateTerms(must_contain_any);
     const cleanMustNotContain = validateTerms(must_not_contain);
 
     const stmt = db.prepare(`
-      INSERT INTO release_profiles (name, enabled, must_contain, must_not_contain, indexer_id, apply_to)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO release_profiles (name, enabled, must_contain, must_contain_any, must_not_contain, indexer_id, apply_to)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
     const info = stmt.run(
       name || 'New Profile',
       enabled ? 1 : 0,
       JSON.stringify(cleanMustContain),
+      JSON.stringify(cleanMustContainAny),
       JSON.stringify(cleanMustNotContain),
       indexer_id || null,
       apply_to || 'all'
@@ -59,19 +62,21 @@ router.post('/', (req, res, next) => {
 router.put('/:id', (req, res, next) => {
   try {
     const { id } = req.params;
-    const { name, enabled, must_contain, must_not_contain, indexer_id, apply_to } = req.body;
+    const { name, enabled, must_contain, must_contain_any, must_not_contain, indexer_id, apply_to } = req.body;
     const cleanMustContain = validateTerms(must_contain);
+    const cleanMustContainAny = validateTerms(must_contain_any);
     const cleanMustNotContain = validateTerms(must_not_contain);
 
     const stmt = db.prepare(`
       UPDATE release_profiles 
-      SET name = ?, enabled = ?, must_contain = ?, must_not_contain = ?, indexer_id = ?, apply_to = ?
+      SET name = ?, enabled = ?, must_contain = ?, must_contain_any = ?, must_not_contain = ?, indexer_id = ?, apply_to = ?
       WHERE id = ?
     `);
     stmt.run(
       name,
       enabled ? 1 : 0,
       JSON.stringify(cleanMustContain),
+      JSON.stringify(cleanMustContainAny),
       JSON.stringify(cleanMustNotContain),
       indexer_id || null,
       apply_to || 'all',

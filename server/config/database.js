@@ -200,6 +200,7 @@ db.exec(`
     name TEXT,
     enabled INTEGER DEFAULT 1,
     must_contain TEXT DEFAULT '[]',
+    must_contain_any TEXT DEFAULT '[]',
     must_not_contain TEXT DEFAULT '[]',
     indexer_id INTEGER
   );
@@ -337,6 +338,7 @@ const MIGRATIONS = [
         ['quality_profiles', 'upgrade_allowed', 'INTEGER DEFAULT 1'],
         ['quality_profiles', 'media_type', "TEXT DEFAULT 'both'"],
         ['release_profiles', 'apply_to', "TEXT DEFAULT 'all'"],
+        ['release_profiles', 'must_contain_any', "TEXT DEFAULT '[]'"],
         ['users', 'origin', "TEXT DEFAULT 'atlas'"],
         ['movies', 'rating', 'REAL DEFAULT 0'],
         ['shows', 'rating', 'REAL DEFAULT 0'],
