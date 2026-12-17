@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const fs = require('fs');
 const { safeLogValue } = require('../../utils/safeLog');
 const fsp = require('fs/promises');
 const path = require('path');

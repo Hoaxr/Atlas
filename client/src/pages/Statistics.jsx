@@ -916,8 +916,8 @@ export default function Statistics() {
                   }
                 })();
                 const canRepairRow =
-                  (sub.sync_status === 'offset_detected' && sub.sync_offset != null) ||
-                  (sub.sync_status === 'drift_detected' && sub.sync_drift != null);
+                  (sub.sync_status === 'offset_detected' && sub.sync_offset !== null && sub.sync_offset !== undefined) ||
+                  (sub.sync_status === 'drift_detected' && sub.sync_drift !== null && sub.sync_drift !== undefined);
 
                 return (
                 <div key={sub.id || sub.filename} className="px-4 py-3 hover:bg-white/[0.03] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
@@ -22,6 +22,14 @@ export function getLocalDateKey(dateStr) {
   return dateStr.split('T')[0];
 }
 
+const toDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const getWindowForDate = (anchor) => {
+  const start = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
+  const end = new Date(anchor.getFullYear(), anchor.getMonth() + 3, 0);
+  return { start: toDateStr(start), end: toDateStr(end) };
+};
+
 export default function Calendar() {
   const navigate = useNavigate();
   const [episodes, setEpisodes] = useState(() => cachedCalendar || []);
@@ -32,20 +40,14 @@ export default function Calendar() {
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('calendarViewMode') || 'month');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [loadedRange, setLoadedRange] = useState(null);
+  const currentDateRef = useRef(currentDate);
+  currentDateRef.current = currentDate;
 
   useEffect(() => {
     localStorage.setItem('calendarViewMode', viewMode);
   }, [viewMode]);
 
-  const toDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-  const getWindowForDate = (anchor) => {
-    const start = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
-    const end = new Date(anchor.getFullYear(), anchor.getMonth() + 3, 0);
-    return { start: toDateStr(start), end: toDateStr(end) };
-  };
-
-  const fetchUpcoming = async (silent = false, anchor = currentDate) => {
+  const fetchUpcoming = useCallback(async (silent = false, anchor = currentDateRef.current) => {
     const range = getWindowForDate(anchor);
     if (!silent) setLoading(true);
     try {
@@ -62,15 +64,15 @@ export default function Calendar() {
     } finally {
       if (!silent) setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchUpcoming(Boolean(cachedCalendar), currentDate);
+    fetchUpcoming(Boolean(cachedCalendar), currentDateRef.current);
 
     const REFRESH_INTERVAL = 5 * 60 * 1000;
-    const interval = setInterval(() => fetchUpcoming(true, currentDate), REFRESH_INTERVAL);
+    const interval = setInterval(() => fetchUpcoming(true, currentDateRef.current), REFRESH_INTERVAL);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchUpcoming]);
 
   useEffect(() => {
     if (!loadedRange) return;
@@ -79,7 +81,7 @@ export default function Calendar() {
     if (visibleStart < loadedRange.start || visibleEnd > loadedRange.end) {
       fetchUpcoming(false, currentDate);
     }
-  }, [currentDate, loadedRange]);
+  }, [currentDate, loadedRange, fetchUpcoming]);
 
   const groupedByDate = useMemo(() => {
     const groups = {};

@@ -552,8 +552,8 @@ export default function MediaHealth() {
                             return String(sub.sync_details);
                           })();
                           const canRepairRow =
-                            (sub.sync_status === 'offset_detected' && sub.sync_offset != null) ||
-                            (sub.sync_status === 'drift_detected' && sub.sync_drift != null);
+                            (sub.sync_status === 'offset_detected' && sub.sync_offset !== null && sub.sync_offset !== undefined) ||
+                            (sub.sync_status === 'drift_detected' && sub.sync_drift !== null && sub.sync_drift !== undefined);
 
                           return (
                             <li key={sub.id || sub.filename} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors">
