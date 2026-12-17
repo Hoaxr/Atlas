@@ -168,6 +168,17 @@ const getAiredCutoffSql = () => {
   return "date('now', 'localtime')";
 };
 
+const _dtfCache = new Map();
+
+const _getDtf = (key, locale, opts) => {
+  let dtf = _dtfCache.get(key);
+  if (!dtf) {
+    dtf = new Intl.DateTimeFormat(locale, opts);
+    _dtfCache.set(key, dtf);
+  }
+  return dtf;
+};
+
 /**
  * Format an ISO-8601 airstamp into a YYYY-MM-DD date string in the user's timezone.
  * @param {string|null|undefined} airstamp
@@ -180,9 +191,9 @@ const formatAirstampToLocalDate = (airstamp, tz = getUserTimezone()) => {
   if (Number.isNaN(d.getTime())) return null;
   const opts = { year: 'numeric', month: '2-digit', day: '2-digit' };
   try {
-    return new Intl.DateTimeFormat('en-CA', tz ? { ...opts, timeZone: tz } : opts).format(d);
+    return _getDtf(`date:${tz || ''}`, 'en-CA', tz ? { ...opts, timeZone: tz } : opts).format(d);
   } catch {
-    return new Intl.DateTimeFormat('en-CA', opts).format(d);
+    return _getDtf('date:', 'en-CA', opts).format(d);
   }
 };
 
@@ -198,9 +209,9 @@ const formatAirstampToLocalTime = (airstamp, tz = getUserTimezone()) => {
   if (Number.isNaN(d.getTime())) return null;
   const opts = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
   try {
-    return new Intl.DateTimeFormat('en-GB', tz ? { ...opts, timeZone: tz } : opts).format(d);
+    return _getDtf(`time:${tz || ''}`, 'en-GB', tz ? { ...opts, timeZone: tz } : opts).format(d);
   } catch {
-    return new Intl.DateTimeFormat('en-GB', opts).format(d);
+    return _getDtf('time:', 'en-GB', opts).format(d);
   }
 };
 

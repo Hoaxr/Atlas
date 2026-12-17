@@ -31,18 +31,29 @@ export default function Calendar() {
 
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('calendarViewMode') || 'month');
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [loadedRange, setLoadedRange] = useState(null);
 
   useEffect(() => {
     localStorage.setItem('calendarViewMode', viewMode);
   }, [viewMode]);
 
-  const fetchUpcoming = async (silent = false) => {
+  const toDateStr = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  const getWindowForDate = (anchor) => {
+    const start = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
+    const end = new Date(anchor.getFullYear(), anchor.getMonth() + 3, 0);
+    return { start: toDateStr(start), end: toDateStr(end) };
+  };
+
+  const fetchUpcoming = async (silent = false, anchor = currentDate) => {
+    const range = getWindowForDate(anchor);
     if (!silent) setLoading(true);
     try {
-      const res = await api.get('/library/calendar');
+      const res = await api.get('/library/calendar', { params: range });
       if (res.data.status === 'success') {
         setEpisodes(res.data.data);
         setCachedCalendar(res.data.data);
+        setLoadedRange(range);
         setError('');
       }
     } catch (err) {
@@ -54,12 +65,21 @@ export default function Calendar() {
   };
 
   useEffect(() => {
-    fetchUpcoming(Boolean(cachedCalendar));
+    fetchUpcoming(Boolean(cachedCalendar), currentDate);
 
     const REFRESH_INTERVAL = 5 * 60 * 1000;
-    const interval = setInterval(() => fetchUpcoming(true), REFRESH_INTERVAL);
+    const interval = setInterval(() => fetchUpcoming(true, currentDate), REFRESH_INTERVAL);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!loadedRange) return;
+    const visibleStart = toDateStr(new Date(currentDate.getFullYear(), currentDate.getMonth(), 1));
+    const visibleEnd = toDateStr(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0));
+    if (visibleStart < loadedRange.start || visibleEnd > loadedRange.end) {
+      fetchUpcoming(false, currentDate);
+    }
+  }, [currentDate, loadedRange]);
 
   const groupedByDate = useMemo(() => {
     const groups = {};

@@ -728,6 +728,14 @@ router.get('/calendar', async (req, res, next) => {
     const shiftSqlM = 'm.release_date';
     const tz = getUserTimezone();
 
+    const startParam = typeof req.query.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.start) ? req.query.start : null;
+    const endParam = typeof req.query.end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.end) ? req.query.end : null;
+    const hasRange = Boolean(startParam && endParam);
+
+    const epDateClause = hasRange ? "AND substr(e.air_date, 1, 10) >= date(?, '-2 days') AND substr(e.air_date, 1, 10) <= date(?, '+2 days')" : '';
+    const mvDateClause = hasRange ? "AND substr(m.release_date, 1, 10) >= ? AND substr(m.release_date, 1, 10) <= ?" : '';
+    const params = hasRange ? [startParam, endParam, startParam, endParam] : [];
+
     const upcoming = db.prepare(`
       SELECT 
         e.title, 
@@ -749,6 +757,7 @@ router.get('/calendar', async (req, res, next) => {
         AND s.monitored = 1
         AND e.monitored = 1
         AND s.status != 'unmonitored'
+        ${epDateClause}
       UNION ALL
       SELECT 
         m.title,
@@ -768,8 +777,9 @@ router.get('/calendar', async (req, res, next) => {
       WHERE m.release_date IS NOT NULL
         AND m.monitored = 1
         AND m.status != 'unmonitored'
+        ${mvDateClause}
       ORDER BY date ASC
-    `).all();
+    `).all(...params);
 
     const formatted = upcoming.map(item => {
       let dateStr = item.date;
@@ -783,10 +793,16 @@ router.get('/calendar', async (req, res, next) => {
         airTime = formatAirstampToLocalTime(item.airstamp, tz);
       }
       return { ...item, date: dateStr, air_time: airTime };
+    }).filter(item => {
+      if (!hasRange) return true;
+      return item.date && item.date >= startParam && item.date <= endParam;
     }).sort((a, b) => {
-      const dateCmp = String(a.date || '').localeCompare(String(b.date || ''));
-      if (dateCmp !== 0) return dateCmp;
-      return String(a.air_time || '').localeCompare(String(b.air_time || ''));
+      const da = a.date || '';
+      const dbStr = b.date || '';
+      if (da !== dbStr) return da < dbStr ? -1 : 1;
+      const ta = a.air_time || '';
+      const tb = b.air_time || '';
+      return ta < tb ? -1 : ta > tb ? 1 : 0;
     });
 
     res.json({ status: 'success', data: formatted });
