@@ -7,7 +7,7 @@ import clsx from 'clsx';
 import {
   AlertCircle, CheckCircle2, Activity, Database, Zap,
   Film, Tv, Server, Cloud, DownloadCloud, Globe, Cpu, Music,
-  Settings, BookOpen, FolderTree, Clock, Trash2
+  Settings, BookOpen, FolderTree, Clock, Trash2, ShieldCheck
 } from 'lucide-react';
 import useWebSocket from '../lib/useWebSocket';
 import EmptyState from '../components/shared/EmptyState';
@@ -248,6 +248,15 @@ export default function Status() {
           )}
           <Clock className={`relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 transition-colors duration-150 ${activeTab === 'activity' ? 'text-slate-950' : 'text-slate-100'}`} />
           <span className="relative z-10">Activity Log</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/stats/health')}
+          className="relative flex items-center justify-center gap-2.5 px-4 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap text-slate-100 hover:text-cyan-300 transition-colors duration-150 cursor-pointer"
+        >
+          <ShieldCheck className="relative z-10 w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0" />
+          <span className="relative z-10">Media Health</span>
         </button>
       </div>
 
