@@ -472,12 +472,66 @@ router.get('/sync-issues', (req, res, next) => {
     // Automatically reclassify pending low-cue forced tracks in the background
     subtitleSyncService.reclassifyForcedSubtitles().catch(() => {});
 
-    const totalCount = db.prepare(`
-      SELECT COUNT(*) as count FROM subtitle_tracks
-      WHERE sync_status IN ('duration_mismatch', 'drift_detected', 'offset_detected', 'desynced', 'invalid_timing')
-        AND (is_forced IS NULL OR is_forced = 0)
-        AND (sync_status != 'duration_mismatch' OR cue_count IS NULL OR cue_count >= 65 OR cue_count = 0)
-    `).get()?.count || 0;
+    const statusFilter = String(req.query.status || 'all').trim();
+    const searchQuery = String(req.query.q || '').trim().toLowerCase();
+
+    const baseWhere = `
+      st.sync_status IN ('duration_mismatch', 'drift_detected', 'offset_detected', 'desynced', 'invalid_timing')
+      AND (st.is_forced IS NULL OR st.is_forced = 0)
+      AND (st.sync_status != 'duration_mismatch' OR st.cue_count IS NULL OR st.cue_count >= 65 OR st.cue_count = 0)
+    `;
+
+    const groupedRows = db.prepare(`
+      SELECT st.sync_status, COUNT(*) as count
+      FROM subtitle_tracks st
+      WHERE ${baseWhere}
+      GROUP BY st.sync_status
+    `).all();
+
+    const countsByStatus = {
+      offset_detected: 0,
+      drift_detected: 0,
+      duration_mismatch: 0,
+      desynced: 0,
+      invalid_timing: 0,
+    };
+    let totalCount = 0;
+    for (const row of groupedRows) {
+      if (row.sync_status in countsByStatus) {
+        countsByStatus[row.sync_status] = row.count;
+      }
+      totalCount += row.count;
+    }
+
+    const extraClauses = [];
+    const params = [];
+    if (statusFilter === 'fixable') {
+      extraClauses.push(`st.sync_status IN ('offset_detected', 'drift_detected')`);
+    } else if (statusFilter === 'desynced_or_invalid') {
+      extraClauses.push(`st.sync_status IN ('desynced', 'invalid_timing')`);
+    } else if (statusFilter !== 'all' && statusFilter in countsByStatus) {
+      extraClauses.push(`st.sync_status = ?`);
+      params.push(statusFilter);
+    }
+
+    if (searchQuery) {
+      extraClauses.push(`(LOWER(COALESCE(m.title, s.title, '')) LIKE ? OR LOWER(st.filename) LIKE ?)`);
+      const like = `%${searchQuery}%`;
+      params.push(like, like);
+    }
+
+    const whereSql = extraClauses.length > 0
+      ? `${baseWhere} AND ${extraClauses.join(' AND ')}`
+      : baseWhere;
+
+    const filteredTotal = db.prepare(`
+      SELECT COUNT(*) as count
+      FROM subtitle_tracks st
+      LEFT JOIN movies m ON st.media_type = 'movie' AND st.media_id = m.id
+      LEFT JOIN episodes e ON st.media_type = 'episode' AND st.media_id = e.id
+      LEFT JOIN shows s ON e.show_id = s.id
+      WHERE ${whereSql}
+    `).get(...params)?.count || 0;
 
     const issues = db.prepare(`
       SELECT st.*, 
@@ -493,13 +547,19 @@ router.get('/sync-issues', (req, res, next) => {
       LEFT JOIN movies m ON st.media_type = 'movie' AND st.media_id = m.id
       LEFT JOIN episodes e ON st.media_type = 'episode' AND st.media_id = e.id
       LEFT JOIN shows s ON e.show_id = s.id
-      WHERE st.sync_status IN ('duration_mismatch', 'drift_detected', 'offset_detected', 'desynced', 'invalid_timing')
-        AND (st.is_forced IS NULL OR st.is_forced = 0)
-        AND (st.sync_status != 'duration_mismatch' OR st.cue_count IS NULL OR st.cue_count >= 65 OR st.cue_count = 0)
-      ORDER BY st.updated_at DESC
+      WHERE ${whereSql}
+      ORDER BY
+        CASE st.sync_status
+          WHEN 'offset_detected' THEN 0
+          WHEN 'drift_detected' THEN 1
+          WHEN 'desynced' THEN 2
+          WHEN 'invalid_timing' THEN 3
+          ELSE 4
+        END,
+        st.updated_at DESC
       LIMIT 100
-    `).all();
-    res.json({ status: 'success', data: issues, totalCount });
+    `).all(...params);
+    res.json({ status: 'success', data: issues, totalCount, filteredTotal, countsByStatus });
   } catch (err) {
     next(err);
   }

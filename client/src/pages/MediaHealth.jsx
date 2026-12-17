@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
-import { Activity, ShieldCheck, ChevronDown, ChevronUp, Search, Languages, CheckCircle2, Trash2, Loader2, Eye } from 'lucide-react';
+import { Activity, ShieldCheck, ChevronDown, ChevronUp, Search, Languages, CheckCircle2, Trash2, Loader2, Wrench, X } from 'lucide-react';
 import { useStickyBar } from '../lib/useStickyBar';
 import StickyBar from '../components/shared/StickyBar';
 import { customAlert, customConfirm } from '../utils/alerts';
@@ -11,7 +11,10 @@ export default function MediaHealth() {
   const { headerRef, stickyVisible } = useStickyBar();
   const [healthData, setHealthData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [autoRepairLoading, setAutoRepairLoading] = useState(false);
   const [actionLoadingFile, setActionLoadingFile] = useState(null);
+  const [syncFilter, setSyncFilter] = useState('all');
+  const [syncSearch, setSyncSearch] = useState('');
 
   // Expanded sections state
   const [expandedSection, setExpandedSection] = useState(null); // 'movies-missing', 'movies-unmet', etc.
@@ -30,6 +33,45 @@ export default function MediaHealth() {
       console.error('Failed to fetch media health', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAutoRepair = async () => {
+    if (!await customConfirm('Automatically repair all high-confidence subtitle offsets and framerate drifts across your library? Safe .bak backups will be created.', 'Auto-Repair Subtitles')) {
+      return;
+    }
+    setAutoRepairLoading(true);
+    try {
+      const res = await api.post('/library/subtitles/auto-repair');
+      if (res.data?.status === 'success') {
+        const { totalRepaired, offsetRepaired, driftRepaired, reclassified } = res.data.data || {};
+        customAlert(`Auto-repair complete! Fixed ${totalRepaired || 0} subtitle track(s) (${offsetRepaired || 0} offsets, ${driftRepaired || 0} drifts, ${reclassified || 0} forced).`, 'success');
+        fetchHealth(true);
+      }
+    } catch (e) {
+      customAlert(e.response?.data?.message || 'Auto-repair encountered an error', 'error');
+    } finally {
+      setAutoRepairLoading(false);
+    }
+  };
+
+  const handleRepairSub = async (sub) => {
+    setActionLoadingFile(sub.filename);
+    try {
+      const isOffset = sub.sync_status === 'offset_detected';
+      const endpoint = isOffset ? '/library/subtitles/repair/offset' : '/library/subtitles/repair/drift';
+      const payload = isOffset
+        ? { mediaType: sub.media_type, mediaId: sub.media_id, filename: sub.filename, offsetSeconds: sub.sync_offset }
+        : { mediaType: sub.media_type, mediaId: sub.media_id, filename: sub.filename, slope: sub.sync_drift };
+      const res = await api.post(endpoint, payload);
+      if (res.data?.status === 'success') {
+        customAlert(`Repaired "${sub.filename}"`, 'success');
+        fetchHealth(true);
+      }
+    } catch (e) {
+      customAlert(e.response?.data?.message || 'Repair failed', 'error');
+    } finally {
+      setActionLoadingFile(null);
     }
   };
 
@@ -263,11 +305,13 @@ export default function MediaHealth() {
                   <div className="w-2 h-2 rounded-full bg-rose-400" />
                   <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Missing Files
-                    {movieCounts.missing > 0 && (
-                      <span className="text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/25 px-2 py-0.5 rounded-md tabular-nums">
-                        {movieCounts.missing}
-                      </span>
-                    )}
+                    <span className={`text-xs font-semibold border px-2 py-0.5 rounded-md tabular-nums ${
+                      movieCounts.missing > 0
+                        ? 'bg-rose-500/15 text-rose-400 border-rose-500/25'
+                        : 'bg-slate-800/80 text-slate-400 border-white/10'
+                    }`}>
+                      {movieCounts.missing}
+                    </span>
                   </span>
                 </div>
                 {expandedSection === 'movies-missing' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
@@ -362,11 +406,13 @@ export default function MediaHealth() {
                   <div className="w-2 h-2 rounded-full bg-rose-400" />
                   <span className="text-sm text-slate-200 font-medium flex items-center gap-2">
                     Missing Files
-                    {epCounts.missing > 0 && (
-                      <span className="text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/25 px-2 py-0.5 rounded-md tabular-nums">
-                        {epCounts.missing}
-                      </span>
-                    )}
+                    <span className={`text-xs font-semibold border px-2 py-0.5 rounded-md tabular-nums ${
+                      epCounts.missing > 0
+                        ? 'bg-rose-500/15 text-rose-400 border-rose-500/25'
+                        : 'bg-slate-800/80 text-slate-400 border-white/10'
+                    }`}>
+                      {epCounts.missing}
+                    </span>
                   </span>
                 </div>
                 {expandedSection === 'eps-missing' ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
@@ -379,128 +425,223 @@ export default function MediaHealth() {
         </div>
 
         {/* Subtitle Synchronization Health */}
-        <div className="lg:col-span-2 bg-slate-900/75 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl shadow-black/30">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0">
-                <Languages className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-100">
-                  Subtitle Synchronization Health
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Automated audio speech VAD timing & cross-track drift verification
-                </p>
-              </div>
-            </div>
+        {(() => {
+          const fixableCount = subtitleIssues.filter(s => s.sync_status === 'offset_detected' || s.sync_status === 'drift_detected').length;
+          const mismatchCount = subtitleIssues.filter(s => s.sync_status === 'duration_mismatch').length;
+          const otherCount = subtitleIssues.filter(s => s.sync_status === 'desynced' || s.sync_status === 'invalid_timing').length;
+          const filterTabs = [
+            { id: 'all', label: 'All', count: subtitleIssues.length },
+            { id: 'fixable', label: 'Fixable', count: fixableCount },
+            { id: 'duration_mismatch', label: 'Cut / Runtime', count: mismatchCount },
+            { id: 'other', label: 'Desync / Invalid', count: otherCount },
+          ];
+          const queryLower = syncSearch.trim().toLowerCase();
+          const filteredIssues = subtitleIssues.filter((sub) => {
+            if (syncFilter === 'fixable' && sub.sync_status !== 'offset_detected' && sub.sync_status !== 'drift_detected') return false;
+            if (syncFilter === 'duration_mismatch' && sub.sync_status !== 'duration_mismatch') return false;
+            if (syncFilter === 'other' && sub.sync_status !== 'desynced' && sub.sync_status !== 'invalid_timing') return false;
+            if (queryLower) {
+              const titleMatch = (sub.title || '').toLowerCase().includes(queryLower);
+              const fileMatch = (sub.filename || '').toLowerCase().includes(queryLower);
+              if (!titleMatch && !fileMatch) return false;
+            }
+            return true;
+          });
 
-            <span className={`px-3 py-1 text-xs font-semibold rounded-lg border tabular-nums ${
-              subtitleIssues.length === 0
-                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-            }`}>
-              {subtitleIssues.length === 0 ? 'All Subtitles Synced' : `${subtitleIssues.length} Sync Issue${subtitleIssues.length > 1 ? 's' : ''}`}
-            </span>
-          </div>
+          return (
+            <div className="lg:col-span-2 bg-slate-900/75 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl shadow-black/30">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center text-cyan-400 shrink-0">
+                    <Languages className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-100">
+                      Subtitle Synchronization Health
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Automated audio speech VAD timing & cross-track drift verification
+                    </p>
+                  </div>
+                </div>
 
-          {subtitleIssues.length === 0 ? (
-            <div className="p-6 text-center text-slate-400 text-sm bg-slate-950/50 rounded-xl border border-white/10 flex items-center justify-center gap-2.5">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-              <span>No subtitle synchronization anomalies detected across library</span>
-            </div>
-          ) : (
-            <div className="bg-slate-950/55 rounded-xl border border-white/10 overflow-hidden">
-              <ul className="divide-y divide-white/5 max-h-[28rem] overflow-y-auto custom-scrollbar">
-                {subtitleIssues.map((sub) => (
-                  <li key={sub.id || sub.filename} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <button
-                          onClick={() => navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`)}
-                          className="text-sm font-semibold text-slate-100 truncate hover:text-cyan-400 text-left cursor-pointer transition-colors"
-                          title={sub.title}
-                        >
-                          {sub.title}
-                        </button>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 uppercase font-bold text-[10px] shrink-0">
-                          {sub.lang_code}
-                        </span>
-                      </div>
-                      {sub.sync_details && (
-                        <p className="text-xs text-slate-500 mt-1 truncate">
-                          {(() => {
-                            try {
-                              if (typeof sub.sync_details === 'string' && sub.sync_details.startsWith('{')) {
-                                const parsed = JSON.parse(sub.sync_details);
-                                return parsed.message || sub.sync_details;
-                              }
-                              if (typeof sub.sync_details === 'object' && sub.sync_details?.message) {
-                                return sub.sync_details.message;
-                              }
-                              return String(sub.sync_details);
-                            } catch {
-                              return String(sub.sync_details);
-                            }
-                          })()}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                      {sub.sync_status === 'offset_detected' && (
-                        <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold tabular-nums">
-                          Offset: {sub.sync_offset > 0 ? `+${sub.sync_offset}s` : `${sub.sync_offset}s`}
-                        </span>
-                      )}
-                      {sub.sync_status === 'drift_detected' && (
-                        <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
-                          Framerate Drift
-                        </span>
-                      )}
-                      {sub.sync_status === 'duration_mismatch' && (
-                        <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
-                          Runtime / Cut Mismatch
-                        </span>
-                      )}
-                      {sub.sync_status === 'desynced' && (
-                        <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
-                          Speech Desync
-                        </span>
-                      )}
-                      <div className="flex items-center gap-1.5">
-                        {sub.lang_code !== 'en' && (
+                <div className="flex items-center gap-2">
+                  {subtitleIssues.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleAutoRepair}
+                      disabled={autoRepairLoading || fixableCount === 0}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                      title="Automatically repair all fixable offsets and framerate drifts across the library"
+                    >
+                      {autoRepairLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
+                      Auto-Repair Fixable{fixableCount > 0 ? ` (${fixableCount})` : ''}
+                    </button>
+                  )}
+                  <span className={`px-3 py-1.5 text-xs font-semibold rounded-lg border tabular-nums ${
+                    subtitleIssues.length === 0
+                      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                  }`}>
+                    {subtitleIssues.length === 0 ? 'All Subtitles Synced' : `${subtitleIssues.length} Sync Issue${subtitleIssues.length > 1 ? 's' : ''}`}
+                  </span>
+                </div>
+              </div>
+
+              {subtitleIssues.length === 0 ? (
+                <div className="p-6 text-center text-slate-400 text-sm bg-slate-950/50 rounded-xl border border-white/10 flex items-center justify-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span>No subtitle synchronization anomalies detected across library</span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {filterTabs.map((tab) => {
+                        const active = syncFilter === tab.id;
+                        return (
                           <button
-                            onClick={() => handleTranslateSub(sub)}
-                            disabled={actionLoadingFile === sub.filename}
-                            className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                            title="AI translate full track from English"
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setSyncFilter(tab.id)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
+                              active
+                                ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                                : 'bg-slate-950/60 text-slate-400 border-white/10 hover:text-slate-200 hover:border-white/20'
+                            }`}
                           >
-                            {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
+                            {tab.label} <span className="opacity-75">({tab.count})</span>
                           </button>
-                        )}
-                        <button
-                          onClick={() => handleDeleteSub(sub)}
-                          disabled={actionLoadingFile === sub.filename}
-                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors cursor-pointer disabled:opacity-50"
-                          title="Delete broken subtitle file"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`)}
-                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 transition-colors shrink-0 cursor-pointer"
-                          title="View media item"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                        );
+                      })}
                     </div>
-                  </li>
-                ))}
-              </ul>
+                    <div className="relative md:w-52 shrink-0">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={syncSearch}
+                        onChange={(e) => setSyncSearch(e.target.value)}
+                        placeholder="Filter title or file..."
+                        className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-slate-950/80 border border-white/10 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
+                      />
+                      {syncSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setSyncSearch('')}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                          aria-label="Clear filter"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-slate-950/55 rounded-xl border border-white/10 overflow-hidden">
+                    {filteredIssues.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-slate-500">
+                        No subtitle tracks match the current filter.
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-white/5 max-h-[28rem] overflow-y-auto custom-scrollbar">
+                        {filteredIssues.map((sub) => {
+                          const detailText = (() => {
+                            if (!sub.sync_details) return null;
+                            if (typeof sub.sync_details === 'string') return sub.sync_details;
+                            if (typeof sub.sync_details === 'object' && sub.sync_details?.message) return sub.sync_details.message;
+                            return String(sub.sync_details);
+                          })();
+                          const canRepairRow =
+                            (sub.sync_status === 'offset_detected' && sub.sync_offset != null) ||
+                            (sub.sync_status === 'drift_detected' && sub.sync_drift != null);
+
+                          return (
+                            <li key={sub.id || sub.filename} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.03] transition-colors">
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <button
+                                    onClick={() => navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`)}
+                                    className="text-sm font-semibold text-slate-100 truncate max-w-full hover:text-cyan-400 text-left cursor-pointer transition-colors"
+                                    title={sub.title}
+                                  >
+                                    {sub.title}
+                                  </button>
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 uppercase font-bold text-[10px] shrink-0">
+                                    {sub.lang_code}
+                                  </span>
+                                  {sub.sync_status === 'offset_detected' && (
+                                    <span className="px-2 py-0.5 rounded-md border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold tabular-nums shrink-0">
+                                      Offset: {sub.sync_offset > 0 ? `+${sub.sync_offset}s` : `${sub.sync_offset}s`}
+                                    </span>
+                                  )}
+                                  {sub.sync_status === 'drift_detected' && (
+                                    <span className="px-2 py-0.5 rounded-md border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold shrink-0">
+                                      Framerate Drift
+                                    </span>
+                                  )}
+                                  {sub.sync_status === 'duration_mismatch' && (
+                                    <span className="px-2 py-0.5 rounded-md border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold shrink-0">
+                                      Runtime / Cut Mismatch
+                                    </span>
+                                  )}
+                                  {sub.sync_status === 'desynced' && (
+                                    <span className="px-2 py-0.5 rounded-md border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold shrink-0">
+                                      Speech Desync
+                                    </span>
+                                  )}
+                                  {sub.sync_status === 'invalid_timing' && (
+                                    <span className="px-2 py-0.5 rounded-md border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold shrink-0">
+                                      Invalid Timing
+                                    </span>
+                                  )}
+                                </div>
+                                {detailText && (
+                                  <p className="text-xs text-slate-400 mt-1 leading-relaxed break-words">
+                                    {detailText}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-end gap-1.5 shrink-0 self-end sm:self-center">
+                                {canRepairRow && (
+                                  <button
+                                    onClick={() => handleRepairSub(sub)}
+                                    disabled={actionLoadingFile === sub.filename}
+                                    className="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition-colors cursor-pointer disabled:opacity-50"
+                                    title={sub.sync_status === 'offset_detected' ? `Shift timestamps by ${sub.sync_offset > 0 ? '+' : ''}${sub.sync_offset}s` : 'Repair framerate drift'}
+                                  >
+                                    {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
+                                  </button>
+                                )}
+                                {sub.lang_code !== 'en' && (
+                                  <button
+                                    onClick={() => handleTranslateSub(sub)}
+                                    disabled={actionLoadingFile === sub.filename}
+                                    className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+                                    title="AI translate full track from English"
+                                  >
+                                    {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleDeleteSub(sub)}
+                                  disabled={actionLoadingFile === sub.filename}
+                                  className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                                  title="Delete broken subtitle file"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          );
+        })()}
 
       </div>
     </div>

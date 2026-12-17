@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../lib/api';
 import { motion } from 'framer-motion';
 import {
-  Play, Clock, CheckCircle2, AlertCircle, Activity, Loader2, Timer,
+  Play, Square, Clock, CheckCircle2, AlertCircle, Activity, Loader2, Timer,
   ListTodo, RefreshCw, MessageSquare, Trash2, Sparkles, ShieldCheck, Search, X, Filter
 } from 'lucide-react';
 import StickyBar from '../components/shared/StickyBar';
@@ -296,6 +296,24 @@ export default function SystemTasks() {
     }
   };
 
+  const handleStopTask = async (id) => {
+    setRunningTaskId(id);
+    try {
+      await api.post(`/tasks/${id}/stop`);
+      setRecentlyRan(prev => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      fetchTasks();
+    } catch (err) {
+      console.error('Failed to stop task', err);
+      customAlert(err.response?.data?.message || 'Failed to stop task', 'error');
+    } finally {
+      setRunningTaskId(null);
+    }
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
@@ -554,19 +572,35 @@ export default function SystemTasks() {
                               Error
                             </span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => handleRunTask(task.id)}
-                            disabled={task.disabled || running || runningTaskId === task.id}
-                            className="flex items-center gap-1.5 bg-[#101e31] hover:bg-[#162740] text-slate-100 hover:text-white border border-[#1c2d46] hover:border-cyan-500/40 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-                          >
-                            {runningTaskId === task.id ? (
-                              <Loader2 className="w-3 h-3 animate-spin text-cyan-400" />
-                            ) : (
-                              <Play className="w-3 h-3 text-cyan-400 fill-cyan-400/20" />
-                            )}
-                            Run
-                          </button>
+                          {task.status === 'running' ? (
+                            <button
+                              type="button"
+                              onClick={() => handleStopTask(task.id)}
+                              disabled={runningTaskId === task.id}
+                              className="flex items-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-rose-200 border border-rose-500/30 hover:border-rose-400/50 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                            >
+                              {runningTaskId === task.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin text-rose-400" />
+                              ) : (
+                                <Square className="w-3 h-3 text-rose-400 fill-rose-400/30" />
+                              )}
+                              Stop
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleRunTask(task.id)}
+                              disabled={task.disabled || running || runningTaskId === task.id}
+                              className="flex items-center gap-1.5 bg-[#101e31] hover:bg-[#162740] text-slate-100 hover:text-white border border-[#1c2d46] hover:border-cyan-500/40 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                            >
+                              {runningTaskId === task.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin text-cyan-400" />
+                              ) : (
+                                <Play className="w-3 h-3 text-cyan-400 fill-cyan-400/20" />
+                              )}
+                              Run
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

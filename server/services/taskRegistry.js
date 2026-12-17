@@ -15,7 +15,9 @@ const registerTask = (id, name, description, cronExpression, executeFn) => {
     lastRunDuration: null, // in milliseconds
     nextRun: getNextRun(cronExpression),
     lastMessage: '',
-    startedAt: null
+    startedAt: null,
+    abortController: null,
+    runToken: 0
   };
 };
 
@@ -61,10 +63,20 @@ const executeTask = async (id) => {
   const task = tasks[id];
   if (!task || task.status === 'running') return;
 
+  const controller = new AbortController();
+  const myToken = (task.runToken || 0) + 1;
+  task.runToken = myToken;
+  task.abortController = controller;
+
   try {
     updateTaskStatus(id, 'running', 'Task started');
-    const result = await task.executeFn();
-    
+    const result = await task.executeFn({
+      signal: controller.signal,
+      isCancelled: () => controller.signal.aborted
+    });
+
+    if (task.runToken !== myToken || controller.signal.aborted) return;
+
     if (result === 'skipped' || (result && typeof result === 'object' && result.skipped)) {
       const skipMsg = (result && typeof result === 'object' && typeof result.message === 'string')
         ? result.message
@@ -88,17 +100,44 @@ const executeTask = async (id) => {
       }
     }
   } catch (err) {
+    if (task.runToken !== myToken || controller.signal.aborted) return;
     updateTaskStatus(id, 'error', `Failed: ${err.message}`);
     eventBus.error(`Task failed: ${task.name} — ${err.message}`, {
       taskId: id,
       taskName: task.name,
       error: err.message
     });
+  } finally {
+    if (task.runToken === myToken) {
+      task.abortController = null;
+    }
   }
 };
 
+const stopTask = (id) => {
+  const task = tasks[id];
+  if (!task) return { stopped: false, notFound: true, message: 'Task not found' };
+  if (task.status !== 'running') {
+    return { stopped: false, message: 'Task is not running' };
+  }
+
+  task.runToken = (task.runToken || 0) + 1;
+  try {
+    task.abortController?.abort(new Error('Task stopped by user'));
+  } catch { /* ignore */ }
+  task.abortController = null;
+
+  updateTaskStatus(id, 'idle', 'Stopped by user');
+  eventBus.warn('Scheduled task stopped', {
+    taskId: id,
+    taskName: task.name
+  });
+
+  return { stopped: true, message: 'Task stopped' };
+};
+
 const getAllTasks = () => {
-  return Object.values(tasks);
+  return Object.values(tasks).map(({ abortController: _ac, runToken: _rt, ...rest }) => rest);
 };
 
 module.exports = {
@@ -106,5 +145,6 @@ module.exports = {
   updateTaskSchedule,
   updateTaskStatus,
   executeTask,
+  stopTask,
   getAllTasks
 };

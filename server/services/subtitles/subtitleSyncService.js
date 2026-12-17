@@ -895,7 +895,7 @@ const verifyAllSubtitlesForMedia = async (mediaType, mediaId, { force = false } 
 /**
  * Full Library Subtitle Sync Check (Background Task)
  */
-const runLibrarySubtitleSyncCheck = async ({ force = false } = {}) => {
+const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}) => {
   console.log(`[SubtitleSyncService] Starting Library Subtitle Sync Check (force: ${force})...`);
   try {
     await reclassifyForcedSubtitles();
@@ -913,6 +913,7 @@ const runLibrarySubtitleSyncCheck = async ({ force = false } = {}) => {
   `).all();
 
   await runWithConcurrency(movies, 2, async (movie) => {
+    if (signal?.aborted) return;
     try {
       if (!fs.existsSync(movie.file_path)) return;
       const res = await verifyAllSubtitlesForMedia('movie', movie.id, { force });
@@ -930,6 +931,10 @@ const runLibrarySubtitleSyncCheck = async ({ force = false } = {}) => {
     } catch { /* ignore */ }
   });
 
+  if (signal?.aborted) {
+    return { totalChecked, cachedCount, issuesFound, aborted: true };
+  }
+
   // 2. Check episodes with downloaded status and subtitles
   const episodes = db.prepare(`
     SELECT e.id, e.title, e.file_path, s.title as show_title, e.season_number, e.episode_number
@@ -939,6 +944,7 @@ const runLibrarySubtitleSyncCheck = async ({ force = false } = {}) => {
   `).all();
 
   await runWithConcurrency(episodes, 2, async (ep) => {
+    if (signal?.aborted) return;
     try {
       if (!fs.existsSync(ep.file_path)) return;
       const res = await verifyAllSubtitlesForMedia('episode', ep.id, { force });
@@ -1722,8 +1728,9 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
  */
 const init = () => {
   const cronExp = '15 4 * * *'; // Daily at 4:15 AM (after database backup)
-  const runSyncAndRepair = async () => {
-    const syncResult = await runLibrarySubtitleSyncCheck();
+  const runSyncAndRepair = async ({ signal } = {}) => {
+    const syncResult = await runLibrarySubtitleSyncCheck({ signal });
+    if (signal?.aborted) return { sync: syncResult, repair: null, aborted: true };
     const repairResult = await autoRepairSubtitles({ minConfidence: 0.70 });
     return { sync: syncResult, repair: repairResult };
   };

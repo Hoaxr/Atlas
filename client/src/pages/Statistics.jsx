@@ -5,8 +5,8 @@ import { formatSize } from '../lib/format';
 import {
   BarChart3, Film, Tv, HardDrive, Star,
   CheckCircle2, Hash, Zap, PlayCircle, Activity, Languages, Trash2, FolderOpen,
-  Music2, Disc, Mic2, FileAudio, ChevronRight, Loader2, Eye, Wrench,
-  BookOpen, User, FileText
+  Music2, Disc, Mic2, FileAudio, ChevronRight, Loader2, Wrench,
+  BookOpen, User, FileText, Search, X
 } from 'lucide-react';
 import LoadingState from '../components/shared/LoadingState';
 import EmptyState from '../components/shared/EmptyState';
@@ -62,6 +62,10 @@ export default function Statistics() {
   const [syncIssuesModal, setSyncIssuesModal] = useState(false);
   const [syncIssuesData, setSyncIssuesData] = useState(null);
   const [syncIssuesTotal, setSyncIssuesTotal] = useState(0);
+  const [syncIssuesFilteredTotal, setSyncIssuesFilteredTotal] = useState(0);
+  const [syncIssuesCounts, setSyncIssuesCounts] = useState(null);
+  const [syncStatusFilter, setSyncStatusFilter] = useState('all');
+  const [syncSearchQuery, setSyncSearchQuery] = useState('');
   const [syncIssuesLoading, setSyncIssuesLoading] = useState(false);
   const [autoRepairLoading, setAutoRepairLoading] = useState(false);
   const [actionLoadingFile, setActionLoadingFile] = useState(null);
@@ -76,7 +80,7 @@ export default function Statistics() {
       if (res.data?.status === 'success') {
         const { totalRepaired, offsetRepaired, driftRepaired, reclassified } = res.data.data || {};
         customAlert(`Auto-repair complete! Fixed ${totalRepaired || 0} subtitle track(s) (${offsetRepaired || 0} offsets, ${driftRepaired || 0} drifts, ${reclassified || 0} forced).`, 'success');
-        openSyncIssues();
+        fetchSyncIssues();
         fetchStats();
       }
     } catch (e) {
@@ -102,19 +106,50 @@ export default function Statistics() {
     }
   };
 
-  const openSyncIssues = async () => {
-    setSyncIssuesModal(true);
+  const fetchSyncIssues = async (status = syncStatusFilter, q = syncSearchQuery) => {
     setSyncIssuesLoading(true);
     try {
-      const res = await api.get('/library/subtitles/sync-issues');
+      const res = await api.get('/library/subtitles/sync-issues', {
+        params: { status, q: q.trim() || undefined }
+      });
       if (res.data.status === 'success') {
         setSyncIssuesData(res.data.data || []);
-        setSyncIssuesTotal(res.data.totalCount || res.data.data?.length || 0);
+        setSyncIssuesTotal(res.data.totalCount || 0);
+        setSyncIssuesFilteredTotal(res.data.filteredTotal ?? res.data.data?.length ?? 0);
+        setSyncIssuesCounts(res.data.countsByStatus || null);
       }
     } catch (e) {
       console.error('Failed to fetch subtitle sync issues', e);
     } finally {
       setSyncIssuesLoading(false);
+    }
+  };
+
+  const openSyncIssues = async () => {
+    setSyncIssuesModal(true);
+    setSyncStatusFilter('all');
+    setSyncSearchQuery('');
+    await fetchSyncIssues('all', '');
+  };
+
+  const handleRepairSub = async (sub) => {
+    setActionLoadingFile(sub.filename);
+    try {
+      const isOffset = sub.sync_status === 'offset_detected';
+      const endpoint = isOffset ? '/library/subtitles/repair/offset' : '/library/subtitles/repair/drift';
+      const payload = isOffset
+        ? { mediaType: sub.media_type, mediaId: sub.media_id, filename: sub.filename, offsetSeconds: sub.sync_offset }
+        : { mediaType: sub.media_type, mediaId: sub.media_id, filename: sub.filename, slope: sub.sync_drift };
+      const res = await api.post(endpoint, payload);
+      if (res.data?.status === 'success') {
+        customAlert(`Repaired "${sub.filename}"`, 'success');
+        await fetchSyncIssues();
+        fetchStats();
+      }
+    } catch (e) {
+      customAlert(e.response?.data?.message || 'Repair failed', 'error');
+    } finally {
+      setActionLoadingFile(null);
     }
   };
 
@@ -736,12 +771,12 @@ export default function Statistics() {
         )}
       </ModalShell>
 
-      <ModalShell open={syncIssuesModal} onClose={() => setSyncIssuesModal(false)} title="Subtitle Synchronization & Integrity" width="max-w-3xl">
-        {syncIssuesLoading ? (
+      <ModalShell open={syncIssuesModal} onClose={() => setSyncIssuesModal(false)} title="Subtitle Synchronization & Integrity" width="max-w-4xl">
+        {syncIssuesLoading && !syncIssuesData ? (
           <LoadingState className="py-12" />
         ) : !syncIssuesData ? (
           <div className="py-12 text-center text-slate-500">Failed to load sync data.</div>
-        ) : syncIssuesData.length === 0 ? (
+        ) : syncIssuesTotal === 0 ? (
           <div className="py-10 text-center space-y-3">
             <div className="inline-flex p-3 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               <CheckCircle2 className="w-6 h-6" />
@@ -759,36 +794,135 @@ export default function Statistics() {
               </button>
             </div>
           </div>
-        ) : (
-          <div className="space-y-4 text-sm">
+        ) : (() => {
+          const fixableCount = (syncIssuesCounts?.offset_detected || 0) + (syncIssuesCounts?.drift_detected || 0);
+          const mismatchCount = syncIssuesCounts?.duration_mismatch || 0;
+          const otherCount = (syncIssuesCounts?.desynced || 0) + (syncIssuesCounts?.invalid_timing || 0);
+          const filterTabs = [
+            { id: 'all', label: 'All', count: syncIssuesTotal },
+            { id: 'fixable', label: 'Fixable', count: fixableCount },
+            { id: 'duration_mismatch', label: 'Cut / Runtime', count: mismatchCount },
+            { id: 'desynced_or_invalid', label: 'Desync / Invalid', count: otherCount },
+          ];
+          return (
+          <div className="space-y-3.5 text-sm">
+            {/* Top summary & actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <p className="text-xs text-slate-400">
-                Found <span className="font-semibold text-amber-400">{syncIssuesTotal || syncIssuesData.length}</span> subtitle track{(syncIssuesTotal || syncIssuesData.length) > 1 ? 's' : ''} with anomalies
-                {syncIssuesTotal > syncIssuesData.length ? ` (showing top ${syncIssuesData.length})` : ''}:
+                Found <span className="font-semibold text-amber-400 tabular-nums">{syncIssuesTotal.toLocaleString()}</span> subtitle track{syncIssuesTotal === 1 ? '' : 's'} with anomalies
+                {syncIssuesFilteredTotal > syncIssuesData.length ? ` (showing ${syncIssuesData.length} of ${syncIssuesFilteredTotal.toLocaleString()})` : ''}
               </p>
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleAutoRepair}
-                  disabled={autoRepairLoading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 shadow-sm"
-                  title="Automatically repair all fixable offsets and framerate drifts across the library"
+                  disabled={autoRepairLoading || fixableCount === 0}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                  title="Automatically repair all high-confidence subtitle offsets and framerate drifts across the library"
                 >
                   {autoRepairLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
-                  Auto-Repair Fixable
+                  Auto-Repair Fixable{fixableCount > 0 ? ` (${fixableCount})` : ''}
                 </button>
                 <button
                   onClick={() => { setSyncIssuesModal(false); navigate('/stats/health'); }}
-                  className="text-xs text-cyan-400 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-cyan-300 hover:text-cyan-200 border border-white/10 hover:border-cyan-500/40 text-xs font-semibold transition-all cursor-pointer shadow-sm"
                 >
+                  <Activity className="w-3.5 h-3.5" />
                   Media Health &rarr;
                 </button>
               </div>
             </div>
+
+            {/* Filter pills + search */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {filterTabs.map((tab) => {
+                  const active = syncStatusFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setSyncStatusFilter(tab.id);
+                        fetchSyncIssues(tab.id, syncSearchQuery);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer tabular-nums whitespace-nowrap ${
+                        active
+                          ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+                          : 'bg-slate-900/70 text-slate-400 border-white/10 hover:text-slate-200 hover:border-white/20'
+                      }`}
+                    >
+                      {tab.label} <span className="opacity-75">({tab.count.toLocaleString()})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  fetchSyncIssues(syncStatusFilter, syncSearchQuery);
+                }}
+                className="relative md:w-48 shrink-0"
+              >
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={syncSearchQuery}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSyncSearchQuery(val);
+                    if (!val) fetchSyncIssues(syncStatusFilter, '');
+                  }}
+                  placeholder="Filter title or file..."
+                  className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-slate-900/80 border border-white/10 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/50"
+                />
+                {syncSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSyncSearchQuery('');
+                      fetchSyncIssues(syncStatusFilter, '');
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                    aria-label="Clear filter"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </form>
+            </div>
+
+            {/* Issue rows */}
             <div className="bg-slate-950/55 rounded-xl border border-white/10 overflow-hidden divide-y divide-white/5 max-h-[28rem] overflow-y-auto custom-scrollbar">
-              {syncIssuesData.map((sub) => (
+              {syncIssuesLoading ? (
+                <LoadingState className="py-10" />
+              ) : syncIssuesData.length === 0 ? (
+                <div className="py-10 text-center text-xs text-slate-500">
+                  No subtitle tracks match the current filter.
+                </div>
+              ) : syncIssuesData.map((sub) => {
+                const detailText = (() => {
+                  if (!sub.sync_details) return null;
+                  try {
+                    if (typeof sub.sync_details === 'string' && sub.sync_details.startsWith('{')) {
+                      const parsed = JSON.parse(sub.sync_details);
+                      return parsed.message || sub.sync_details;
+                    }
+                    if (typeof sub.sync_details === 'object' && sub.sync_details?.message) {
+                      return sub.sync_details.message;
+                    }
+                    return String(sub.sync_details);
+                  } catch {
+                    return String(sub.sync_details);
+                  }
+                })();
+                const canRepairRow =
+                  (sub.sync_status === 'offset_detected' && sub.sync_offset != null) ||
+                  (sub.sync_status === 'drift_detected' && sub.sync_drift != null);
+
+                return (
                 <div key={sub.id || sub.filename} className="px-4 py-3 hover:bg-white/[0.03] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 min-w-0">
                       <button
                         onClick={() => {
                           setSyncIssuesModal(false);
@@ -796,7 +930,7 @@ export default function Statistics() {
                             navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`);
                           }
                         }}
-                        className="text-sm font-semibold text-slate-100 hover:text-cyan-400 transition-colors text-left truncate min-w-0 cursor-pointer"
+                        className="text-sm font-semibold text-slate-100 hover:text-cyan-400 transition-colors text-left truncate max-w-full cursor-pointer"
                         title={sub.media_title || sub.title || sub.filename}
                       >
                         {sub.media_title || sub.title || sub.filename}
@@ -804,90 +938,75 @@ export default function Statistics() {
                       <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-white/10 uppercase font-bold text-[10px] shrink-0">
                         {sub.lang_code}
                       </span>
+                      {sub.sync_status === 'duration_mismatch' && (
+                        <span className="px-2 py-0.5 rounded-md border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold shrink-0">
+                          Runtime / Cut Mismatch
+                        </span>
+                      )}
+                      {sub.sync_status === 'drift_detected' && (
+                        <span className="px-2 py-0.5 rounded-md border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold shrink-0">
+                          Framerate Drift
+                        </span>
+                      )}
+                      {sub.sync_status === 'desynced' && (
+                        <span className="px-2 py-0.5 rounded-md border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold shrink-0">
+                          Audio Desync
+                        </span>
+                      )}
+                      {sub.sync_status === 'offset_detected' && (
+                        <span className="px-2 py-0.5 rounded-md border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold tabular-nums shrink-0">
+                          Offset: {sub.sync_offset > 0 ? `+${sub.sync_offset}s` : `${sub.sync_offset}s`}
+                        </span>
+                      )}
+                      {sub.sync_status === 'invalid_timing' && (
+                        <span className="px-2 py-0.5 rounded-md border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold shrink-0">
+                          Invalid Timing
+                        </span>
+                      )}
                     </div>
-                    {sub.sync_details && (
-                      <p className="text-xs text-slate-500 mt-1 truncate">
-                        {(() => {
-                          try {
-                            if (typeof sub.sync_details === 'string' && sub.sync_details.startsWith('{')) {
-                              const parsed = JSON.parse(sub.sync_details);
-                              return parsed.message || sub.sync_details;
-                            }
-                            if (typeof sub.sync_details === 'object' && sub.sync_details?.message) {
-                              return sub.sync_details.message;
-                            }
-                            return String(sub.sync_details);
-                          } catch {
-                            return String(sub.sync_details);
-                          }
-                        })()}
+                    {detailText && (
+                      <p className="text-xs text-slate-400 mt-1 leading-relaxed break-words">
+                        {detailText}
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    {sub.sync_status === 'duration_mismatch' && (
-                      <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
-                        Runtime / Cut Mismatch
-                      </span>
-                    )}
-                    {sub.sync_status === 'drift_detected' && (
-                      <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold">
-                        Framerate Drift
-                      </span>
-                    )}
-                    {sub.sync_status === 'desynced' && (
-                      <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
-                        Audio Desync
-                      </span>
-                    )}
-                    {sub.sync_status === 'offset_detected' && (
-                      <span className="px-2.5 py-1 rounded-lg border bg-amber-500/10 text-amber-400 border-amber-500/20 text-[11px] font-semibold tabular-nums">
-                        Offset: {sub.sync_offset > 0 ? `+${sub.sync_offset}s` : `${sub.sync_offset}s`}
-                      </span>
-                    )}
-                    {sub.sync_status === 'invalid_timing' && (
-                      <span className="px-2.5 py-1 rounded-lg border bg-rose-500/10 text-rose-400 border-rose-500/20 text-[11px] font-semibold">
-                        Invalid Timing
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1.5">
-                      {sub.lang_code !== 'en' && (
-                        <button
-                          onClick={() => handleTranslateSub(sub)}
-                          disabled={actionLoadingFile === sub.filename}
-                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
-                          title="AI translate full track from English"
-                        >
-                          {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
-                        </button>
-                      )}
+                  <div className="flex items-center justify-end gap-1.5 shrink-0 self-end sm:self-center">
+                    {canRepairRow && (
                       <button
-                        onClick={() => handleDeleteSub(sub)}
+                        onClick={() => handleRepairSub(sub)}
                         disabled={actionLoadingFile === sub.filename}
-                        className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors cursor-pointer disabled:opacity-50"
-                        title="Delete broken subtitle file"
+                        className="p-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 transition-colors cursor-pointer disabled:opacity-50"
+                        title={sub.sync_status === 'offset_detected' ? `Shift timestamps by ${sub.sync_offset > 0 ? '+' : ''}${sub.sync_offset}s` : 'Repair framerate drift'}
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
                       </button>
-                      {sub.show_or_movie_id && (
-                        <button
-                          onClick={() => {
-                            setSyncIssuesModal(false);
-                            navigate(sub.media_type === 'movie' ? `/movies/${sub.show_or_movie_id}` : `/shows/${sub.show_or_movie_id}`);
-                          }}
-                          className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-white/10 transition-colors cursor-pointer"
-                          title="View media item"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    )}
+                    {sub.lang_code !== 'en' && (
+                      <button
+                        onClick={() => handleTranslateSub(sub)}
+                        disabled={actionLoadingFile === sub.filename}
+                        className="p-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-cyan-400 border border-white/10 transition-colors cursor-pointer disabled:opacity-50"
+                        title="AI translate full track from English"
+                      >
+                        {actionLoadingFile === sub.filename ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Languages className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDeleteSub(sub)}
+                      disabled={actionLoadingFile === sub.filename}
+                      className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors cursor-pointer disabled:opacity-50"
+                      title="Delete broken subtitle file"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
-        )}
+          );
+        })()}
       </ModalShell>
     </>
   );

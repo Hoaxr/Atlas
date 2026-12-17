@@ -102,4 +102,20 @@ router.post('/:id/run', async (req, res) => {
   }
 });
 
+router.post('/:id/stop', (req, res) => {
+  try {
+    const taskId = req.params.id;
+    const result = taskRegistry.stopTask(taskId);
+    if (result.notFound) {
+      return res.status(404).json({ status: 'error', message: `Task "${taskId}" not found` });
+    }
+    if (!result.stopped) {
+      return res.status(400).json({ status: 'error', message: result.message || 'Task is not running' });
+    }
+    res.json({ status: 'success', message: 'Task stopped' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 module.exports = router;

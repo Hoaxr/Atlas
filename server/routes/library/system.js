@@ -105,7 +105,7 @@ router.get('/health', (req, res, next) => {
     try {
       subtitleIssues = db.prepare(`
         SELECT st.id, st.media_type, st.media_id, st.filename, st.lang_code, st.lang_name,
-               st.sync_status, st.sync_offset, st.sync_details,
+               st.sync_status, st.sync_offset, st.sync_drift, st.sync_details,
                CASE
                  WHEN st.media_type = 'movie' THEN m.title
                  WHEN st.media_type = 'episode' THEN s.title || ' - S' || printf('%02d', ep.season_number) || 'E' || printf('%02d', ep.episode_number)
@@ -121,13 +121,25 @@ router.get('/health', (req, res, next) => {
         WHERE st.sync_status IN ('desynced', 'offset_detected', 'drift_detected', 'duration_mismatch', 'invalid_timing')
           AND (st.is_forced IS NULL OR st.is_forced = 0)
           AND (st.sync_status != 'duration_mismatch' OR st.cue_count IS NULL OR st.cue_count >= 65 OR st.cue_count = 0)
-        ORDER BY st.updated_at DESC
-        LIMIT 50
+        ORDER BY
+          CASE st.sync_status
+            WHEN 'offset_detected' THEN 0
+            WHEN 'drift_detected' THEN 1
+            WHEN 'desynced' THEN 2
+            WHEN 'invalid_timing' THEN 3
+            ELSE 4
+          END,
+          st.updated_at DESC
+        LIMIT 100
       `).all().map(row => {
         let details = null;
-        try {
-          details = row.sync_details ? JSON.parse(row.sync_details) : null;
-        } catch { /* ignore */ }
+        if (row.sync_details) {
+          try {
+            details = row.sync_details.startsWith('{') ? JSON.parse(row.sync_details) : row.sync_details;
+          } catch {
+            details = row.sync_details;
+          }
+        }
         return {
           ...row,
           sync_details: details
