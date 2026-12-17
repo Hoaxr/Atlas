@@ -474,15 +474,19 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
     const enSubPath = path.join(parsedPath.dir, `${cleanBaseName}.en.srt`);
     const targetSubPath = path.join(parsedPath.dir, `${cleanBaseName}.${safeLangCode}.srt`);
 
-    if (!await fsp.access(enSubPath).then(() => true, () => false)) {
-      return res.status(400).json({ status: 'error', message: 'No English subtitle found to translate. Download English subs first.' });
-    }
-
     if (await fsp.access(targetSubPath).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
     }
 
-    const enSrtContent = await fsp.readFile(enSubPath, 'utf8');
+    let enSrtContent;
+    try {
+      enSrtContent = await fsp.readFile(enSubPath, 'utf8');
+    } catch (readErr) {
+      if (readErr?.code === 'ENOENT') {
+        return res.status(400).json({ status: 'error', message: 'No English subtitle found to translate. Download English subs first.' });
+      }
+      throw readErr;
+    }
     console.log('%s', safeLogValue(`[translate-subs] Translating episode ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`).replace(/\n|\r/g, ''));
     const translatedText = await translateSrt(enSrtContent, targetLang);
     if (!await writeFileIfAbsent(targetSubPath, translatedText)) {

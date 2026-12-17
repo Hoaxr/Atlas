@@ -1,10 +1,10 @@
 const cronParser = require('cron-parser');
 const eventBus = require('./eventBus');
 
-const tasks = {};
+const tasks = new Map();
 
 const registerTask = (id, name, description, cronExpression, executeFn) => {
-  tasks[id] = {
+  tasks.set(id, {
     id,
     name,
     description,
@@ -18,7 +18,7 @@ const registerTask = (id, name, description, cronExpression, executeFn) => {
     startedAt: null,
     abortController: null,
     runToken: 0
-  };
+  });
 };
 
 const getNextRun = (cronExpression) => {
@@ -33,34 +33,35 @@ const getNextRun = (cronExpression) => {
 };
 
 const updateTaskSchedule = (id, cronExpression) => {
-  if (tasks[id]) {
-    tasks[id].cronExpression = cronExpression;
-    tasks[id].nextRun = getNextRun(cronExpression);
+  const task = tasks.get(id);
+  if (task) {
+    task.cronExpression = cronExpression;
+    task.nextRun = getNextRun(cronExpression);
   }
 };
 
 const updateTaskStatus = (id, status, message = '') => {
-  if (tasks[id]) {
+  const task = tasks.get(id);
+  if (task) {
     const now = new Date();
-    tasks[id].status = status;
-    tasks[id].lastMessage = message;
+    task.status = status;
+    task.lastMessage = message;
     if (status === 'running') {
-      tasks[id].startedAt = now;
+      task.startedAt = now;
     }
     if (status === 'idle' || status === 'error') {
-      if (tasks[id].startedAt) {
-        tasks[id].lastRunDuration = now - tasks[id].startedAt;
-        tasks[id].startedAt = null;
+      if (task.startedAt) {
+        task.lastRunDuration = now - task.startedAt;
+        task.startedAt = null;
       }
-      tasks[id].lastRun = now;
-      tasks[id].nextRun = getNextRun(tasks[id].cronExpression);
-  
+      task.lastRun = now;
+      task.nextRun = getNextRun(task.cronExpression);
     }
   }
 };
 
 const executeTask = async (id) => {
-  const task = tasks[id];
+  const task = tasks.get(id);
   if (!task || task.status === 'running') return;
 
   const controller = new AbortController();
@@ -89,7 +90,7 @@ const executeTask = async (id) => {
       updateTaskStatus(id, 'idle', summary || 'Task completed successfully');
       // database_backup already emits "Database backup completed" which is handled by notifyOnBackup
       if (id !== 'database_backup') {
-        const durationMs = tasks[id]?.lastRunDuration;
+        const durationMs = tasks.get(id)?.lastRunDuration;
         const durationSec = durationMs ? (durationMs / 1000).toFixed(1) : null;
         eventBus.info('Scheduled task completed', {
           taskId: id,
@@ -115,7 +116,7 @@ const executeTask = async (id) => {
 };
 
 const stopTask = (id) => {
-  const task = tasks[id];
+  const task = tasks.get(id);
   if (!task) return { stopped: false, notFound: true, message: 'Task not found' };
   if (task.status !== 'running') {
     return { stopped: false, message: 'Task is not running' };
@@ -137,7 +138,7 @@ const stopTask = (id) => {
 };
 
 const getAllTasks = () => {
-  return Object.values(tasks).map(({ abortController: _ac, runToken: _rt, ...rest }) => rest);
+  return Array.from(tasks.values()).map(({ abortController: _ac, runToken: _rt, ...rest }) => rest);
 };
 
 module.exports = {

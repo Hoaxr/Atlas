@@ -46,7 +46,7 @@ export default function MediaHealth() {
       if (res.data?.status === 'success') {
         const { totalRepaired, offsetRepaired, driftRepaired, reclassified } = res.data.data || {};
         customAlert(`Auto-repair complete! Fixed ${totalRepaired || 0} subtitle track(s) (${offsetRepaired || 0} offsets, ${driftRepaired || 0} drifts, ${reclassified || 0} forced).`, 'success');
-        fetchHealth(true);
+        fetchHealth();
       }
     } catch (e) {
       customAlert(e.response?.data?.message || 'Auto-repair encountered an error', 'error');
@@ -66,7 +66,7 @@ export default function MediaHealth() {
       const res = await api.post(endpoint, payload);
       if (res.data?.status === 'success') {
         customAlert(`Repaired "${sub.filename}"`, 'success');
-        fetchHealth(true);
+        fetchHealth();
       }
     } catch (e) {
       customAlert(e.response?.data?.message || 'Repair failed', 'error');
