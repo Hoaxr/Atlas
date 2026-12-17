@@ -467,7 +467,7 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
     `).get(req.params.id);
     if (!episode) return res.status(404).json({ status: 'error', message: 'Episode not found' });
     if (!episode.file_path) return res.status(400).json({ status: 'error', message: 'Episode has no file path' });
-    if (!fs.existsSync(episode.file_path)) return res.status(400).json({ status: 'error', message: 'Episode file not found on disk' });
+    if (!await fsp.access(episode.file_path).then(() => true, () => false)) return res.status(400).json({ status: 'error', message: 'Episode file not found on disk' });
 
     const parsedPath = path.parse(episode.file_path);
     const cleanBaseName = parsedPath.name.replace(/\.+$/, '');
@@ -475,11 +475,11 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
     const enSubPath = path.join(parsedPath.dir, `${cleanBaseName}.en.srt`);
     const targetSubPath = path.join(parsedPath.dir, `${cleanBaseName}.${safeLangCode}.srt`);
 
-    if (!fs.existsSync(enSubPath)) {
+    if (!await fsp.access(enSubPath).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'No English subtitle found to translate. Download English subs first.' });
     }
 
-    if (fs.existsSync(targetSubPath)) {
+    if (await fsp.access(targetSubPath).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
     }
 
@@ -510,7 +510,7 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
     const episode = db.prepare('SELECT * FROM episodes WHERE id = ?').get(req.params.id);
     if (!episode) return res.status(404).json({ status: 'error', message: 'Episode not found' });
 
-    if (!episode.file_path || !fs.existsSync(episode.file_path)) {
+    if (!episode.file_path || !await fsp.access(episode.file_path).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'Episode file not found on disk' });
     }
 
@@ -618,7 +618,7 @@ router.delete('/episodes/:id/subs/:code', async (req, res, next) => {
   try {
     const episode = db.prepare('SELECT * FROM episodes WHERE id = ?').get(req.params.id);
     if (!episode) return res.status(404).json({ status: 'error', message: 'Episode not found' });
-    if (!episode.file_path || !fs.existsSync(episode.file_path)) {
+    if (!episode.file_path || !await fsp.access(episode.file_path).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'Episode file not found on disk' });
     }
 

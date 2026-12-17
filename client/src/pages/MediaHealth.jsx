@@ -129,12 +129,12 @@ export default function MediaHealth() {
   const movieCounts = {
     missing: (movies.missing || []).length,
     cutoffUnmet: (movies.cutoffUnmet || []).length,
-    cutoffMet: (movies.cutoffMet || []).length
+    cutoffMet: movies.cutoffMetCount ?? (movies.cutoffMet || []).length
   };
   const epCounts = {
     missing: (episodes.missing || []).length,
     cutoffUnmet: (episodes.cutoffUnmet || []).length,
-    cutoffMet: (episodes.cutoffMet || []).length
+    cutoffMet: episodes.cutoffMetCount ?? (episodes.cutoffMet || []).length
   };
 
   const totalMovies = movieCounts.cutoffMet + movieCounts.cutoffUnmet + movieCounts.missing;

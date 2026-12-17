@@ -35,9 +35,19 @@ router.get('/health', (req, res, next) => {
     const missingMovies = [];
     const cutoffUnmetMovies = [];
     const cutoffMetMovies = [];
+    const parsedQualitiesCache = new Map();
+    const parseQualitiesCached = (raw) => {
+      if (!raw) return [];
+      let cached = parsedQualitiesCache.get(raw);
+      if (!cached) {
+        try { cached = JSON.parse(raw); } catch { cached = []; }
+        parsedQualitiesCache.set(raw, cached);
+      }
+      return cached;
+    };
 
     for (const m of movies) {
-      const item = { id: m.id, title: m.title, status: m.status, scene_name: m.scene_name, file_path: m.file_path, cutoff: m.cutoff, currentQuality: null };
+      const item = { id: m.id, title: m.title, status: m.status, cutoff: m.cutoff, currentQuality: null };
       if (!m.file_path || m.status !== 'downloaded') {
         missingMovies.push(item);
         continue;
@@ -52,8 +62,7 @@ router.get('/health', (req, res, next) => {
       }
       item.currentQuality = currentQuality;
 
-      let qualities = [];
-      try { qualities = JSON.parse(m.qualities); } catch { /* ignore parse error */ }
+      const qualities = parseQualitiesCached(m.qualities);
 
       if (isCutoffMet(currentQuality, m.cutoff, qualities)) {
         cutoffMetMovies.push(item);
@@ -76,7 +85,7 @@ router.get('/health', (req, res, next) => {
     const cutoffMetEps = [];
 
     for (const e of eps) {
-      const item = { id: e.id, show_id: e.show_id, title: e.title, status: e.status, scene_name: e.scene_name, file_path: e.file_path, cutoff: e.cutoff, currentQuality: null };
+      const item = { id: e.id, show_id: e.show_id, title: e.title, status: e.status, cutoff: e.cutoff, currentQuality: null };
       if (!e.file_path || e.status !== 'downloaded') {
         missingEps.push(item);
         continue;
@@ -91,8 +100,7 @@ router.get('/health', (req, res, next) => {
       }
       item.currentQuality = currentQuality;
 
-      let qualities = [];
-      try { qualities = JSON.parse(e.qualities); } catch { /* ignore parse error */ }
+      const qualities = parseQualitiesCached(e.qualities);
 
       if (isCutoffMet(currentQuality, e.cutoff, qualities)) {
         cutoffMetEps.push(item);
@@ -152,8 +160,18 @@ router.get('/health', (req, res, next) => {
     res.json({
       status: 'success',
       data: {
-        movies: { missing: missingMovies, cutoffMet: cutoffMetMovies, cutoffUnmet: cutoffUnmetMovies },
-        episodes: { missing: missingEps, cutoffMet: cutoffMetEps, cutoffUnmet: cutoffUnmetEps },
+        movies: {
+          missing: missingMovies,
+          cutoffUnmet: cutoffUnmetMovies,
+          cutoffMet: cutoffMetMovies.slice(0, 100),
+          cutoffMetCount: cutoffMetMovies.length
+        },
+        episodes: {
+          missing: missingEps,
+          cutoffUnmet: cutoffUnmetEps,
+          cutoffMet: cutoffMetEps.slice(0, 100),
+          cutoffMetCount: cutoffMetEps.length
+        },
         subtitles: { issues: subtitleIssues }
       }
     });

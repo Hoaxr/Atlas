@@ -169,7 +169,12 @@ const getMovies = (limit = 0, offset = 0, sort = 'added_desc', filters = {}) => 
     'size_asc': 'm.file_size ASC, m.added_at DESC',
   };
   let sql = `
-    SELECT m.*, qp.name as quality_profile_name
+    SELECT m.id, m.tmdb_id, m.title, m.year, m.poster_path,
+           m.release_date, m.runtime, m.rating, m.genres, m.status, m.monitored, m.watched,
+           m.watched_at, m.watch_progress, m.resolution, m.codec, m.audio, m.file_size,
+           m.subtitles, m.quality_profile_id, m.added_at, m.last_searched_at,
+           m.folder_path, m.file_path, m.scene_name, m.ignore_cleanup,
+           qp.name as quality_profile_name
     FROM movies m
     LEFT JOIN quality_profiles qp ON m.quality_profile_id = qp.id
   `;

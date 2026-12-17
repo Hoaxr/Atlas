@@ -545,7 +545,7 @@ router.post('/:id/translate-subs', async (req, res, _next) => {
     const movie = db.prepare('SELECT * FROM movies WHERE id = ?').get(req.params.id);
     if (!movie) return res.status(404).json({ status: 'error', message: 'Movie not found' });
     if (!movie.file_path) return res.status(400).json({ status: 'error', message: 'Movie has no file path' });
-    if (!fs.existsSync(movie.file_path)) return res.status(400).json({ status: 'error', message: 'Movie file not found on disk' });
+    if (!await fsp.access(movie.file_path).then(() => true, () => false)) return res.status(400).json({ status: 'error', message: 'Movie file not found on disk' });
 
     const parsedPath = path.parse(movie.file_path);
     const cleanBaseName = parsedPath.name.replace(/\.+$/, '');
@@ -553,11 +553,11 @@ router.post('/:id/translate-subs', async (req, res, _next) => {
     const enSubPath = path.join(parsedPath.dir, `${cleanBaseName}.en.srt`);
     const targetSubPath = path.join(parsedPath.dir, `${cleanBaseName}.${safeLangCode}.srt`);
 
-    if (!fs.existsSync(enSubPath)) {
+    if (!await fsp.access(enSubPath).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'No English subtitle found to translate. Download English subs first.' });
     }
 
-    if (fs.existsSync(targetSubPath)) {
+    if (await fsp.access(targetSubPath).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
     }
 
@@ -588,7 +588,7 @@ router.post('/:id/download-subs', async (req, res, _next) => {
     const movie = db.prepare('SELECT * FROM movies WHERE id = ?').get(req.params.id);
     if (!movie) return res.status(404).json({ status: 'error', message: 'Movie not found' });
 
-    if (!movie.file_path || !fs.existsSync(movie.file_path)) {
+    if (!movie.file_path || !await fsp.access(movie.file_path).then(() => true, () => false)) {
       return res.status(400).json({ status: 'error', message: 'Movie file not found on disk' });
     }
 
