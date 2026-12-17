@@ -68,6 +68,7 @@ export default function ShowDetails() {
 
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [selectedEpisode, setSelectedEpisode] = useState(null);
+  const [backdropLoadedSrc, setBackdropLoadedSrc] = useState(null);
   const [seasonSearchModal, setSeasonSearchModal] = useState({ open: false, season: null });
   const [isTrailerOpen, setIsTrailerOpen] = useState(false);
 
@@ -259,31 +260,38 @@ export default function ShowDetails() {
   return (
     <div className="relative min-h-screen pb-12">
       {/* Backdrop */}
-      {tmdbDetails?.backdrop_path ? (
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.2 }}
-          className="fixed inset-0 z-0"
-        >
-          <img
-            src={backdropUrl('shows', show.tmdb_id, tmdbDetails.backdrop_path, 'original')}
-            alt=""
-            onError={(e) => {
-              const target = e.currentTarget;
-              if (tmdbDetails.backdrop_path && !target.dataset.fallback) {
-                target.dataset.fallback = 'true';
-                target.src = tmdbDetails.backdrop_path.startsWith('http')
-                  ? tmdbDetails.backdrop_path
-                  : `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
-              } else {
-                target.style.display = 'none';
-              }
-            }}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/70 to-slate-950/95" />
-          <DeleteMediaModal
+      {(() => {
+        const backdropSrc = (show?.tmdb_id || tmdbDetails?.backdrop_path)
+          ? backdropUrl('shows', show.tmdb_id, tmdbDetails?.backdrop_path, 'original')
+          : null;
+        const isBackdropLoaded = Boolean(backdropSrc) && backdropLoadedSrc === backdropSrc;
+        return (
+          <div className="fixed inset-0 z-0 bg-slate-950 pointer-events-none">
+            {backdropSrc && (
+              <img
+                src={backdropSrc}
+                alt=""
+                onLoad={() => setBackdropLoadedSrc(backdropSrc)}
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (tmdbDetails?.backdrop_path && !target.dataset.fallback) {
+                    target.dataset.fallback = 'true';
+                    target.src = tmdbDetails.backdrop_path.startsWith('http')
+                      ? tmdbDetails.backdrop_path
+                      : `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
+                  } else {
+                    target.style.display = 'none';
+                  }
+                }}
+                className={`w-full h-full object-cover transition-opacity duration-500 ${isBackdropLoaded ? 'opacity-100' : 'opacity-0'}`}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-slate-950/90 via-slate-950/70 to-slate-950/95" />
+          </div>
+        );
+      })()}
+
+      <DeleteMediaModal
         open={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         onConfirm={handleDeleteShow}
@@ -294,10 +302,6 @@ export default function ShowDetails() {
         confirmLabel="Delete Show"
         deleting={deleting}
       />
-    </motion.div>
-      ) : (
-        <div className="fixed inset-0 z-0 bg-slate-950" />
-      )}
 
       <motion.div 
         initial={{ opacity: 0, y: 20 }} 

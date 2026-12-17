@@ -68,6 +68,7 @@ export default function MovieDetails() {
   const fetchRequestIdRef = useRef(0);
   const [autoSearching, setAutoSearching] = useState(false);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
+  const [backdropLoadedSrc, setBackdropLoadedSrc] = useState(null);
 
   // Use cached library data for sibling navigation — avoids a full re-fetch on every detail page visit.
   // Falls back to a lightweight fetch (no badge/subtitle computation) only when cache is cold.
@@ -315,34 +316,36 @@ export default function MovieDetails() {
   return (
     <div className="relative min-h-screen pb-12">
       {/* Backdrop */}
-      {tmdbDetails?.backdrop_path ? (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1.2 }}
-          className="fixed inset-0 z-0"
-        >
-          <img
-            src={backdropUrl('movies', movie.tmdb_id, tmdbDetails.backdrop_path, 'original')}
-            alt=""
-            onError={(e) => {
-              const target = e.currentTarget;
-              if (tmdbDetails.backdrop_path && !target.dataset.fallback) {
-                target.dataset.fallback = 'true';
-                target.src = tmdbDetails.backdrop_path.startsWith('http')
-                  ? tmdbDetails.backdrop_path
-                  : `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
-              } else {
-                target.style.display = 'none';
-              }
-            }}
-            className="w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-slate-950/75 to-slate-950/98" />
-        </motion.div>
-      ) : (
-        <div className="fixed inset-0 z-0 bg-slate-950" />
-      )}
+      {(() => {
+        const backdropSrc = (movie?.tmdb_id || tmdbDetails?.backdrop_path)
+          ? backdropUrl('movies', movie.tmdb_id, tmdbDetails?.backdrop_path, 'original')
+          : null;
+        const isBackdropLoaded = Boolean(backdropSrc) && backdropLoadedSrc === backdropSrc;
+        return (
+          <div className="fixed inset-0 z-0 bg-slate-950 pointer-events-none">
+            {backdropSrc && (
+              <img
+                src={backdropSrc}
+                alt=""
+                onLoad={() => setBackdropLoadedSrc(backdropSrc)}
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (tmdbDetails?.backdrop_path && !target.dataset.fallback) {
+                    target.dataset.fallback = 'true';
+                    target.src = tmdbDetails.backdrop_path.startsWith('http')
+                      ? tmdbDetails.backdrop_path
+                      : `https://image.tmdb.org/t/p/original${tmdbDetails.backdrop_path}`;
+                  } else {
+                    target.style.display = 'none';
+                  }
+                }}
+                className={`w-full h-full object-cover transition-opacity duration-500 ${isBackdropLoaded ? 'opacity-100' : 'opacity-0'}`}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-b from-slate-950/85 via-slate-950/75 to-slate-950/98" />
+          </div>
+        );
+      })()}
 
       <motion.div
         initial={{ opacity: 0, y: 20 }}
