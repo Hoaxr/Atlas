@@ -51,9 +51,6 @@ export default function Dashboard() {
     return !(cached && cached.length > 0);
   });
   const [error, setError] = useState(null);
-  const [isReordering, setIsReordering] = useState(false);
-  const reorderTimerRef = useRef(null);
-  const initialRender = useRef(true);
 
   const [scrollElement, setScrollElement] = useState(() => (typeof document !== 'undefined' ? document.querySelector('main') : null));
   useEffect(() => {
@@ -133,22 +130,7 @@ export default function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [alphaFilter, setAlphaFilter] = useState(null);
 
-  const REORDER_FLASH_MS = 150;
-
-  useEffect(() => {
-    return () => {
-      if (reorderTimerRef.current) clearTimeout(reorderTimerRef.current);
-    };
-  }, []);
-
-  const triggerReorderFlash = () => {
-    setIsReordering(true);
-    if (reorderTimerRef.current) clearTimeout(reorderTimerRef.current);
-    reorderTimerRef.current = setTimeout(() => setIsReordering(false), REORDER_FLASH_MS);
-  };
-
   const handleSortClick = (field) => {
-    triggerReorderFlash();
     const defaultDesc = ['rating', 'size', 'year', 'season_count', 'missing_episodes'].includes(field);
     if (sort.startsWith(field)) {
       setSort(sort === `${field}_asc` ? `${field}_desc` : `${field}_asc`);
@@ -277,16 +259,9 @@ export default function Dashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode]);
 
-  // Reset pagination when filters/sort change and flash the reorder indicator
+  // Reset pagination when filters/sort change
   useEffect(() => {
     setPage(1);
-    if (initialRender.current) {
-      initialRender.current = false;
-    } else if (!loading) {
-      triggerReorderFlash();
-    }
-    // Only flash when user changes filters/sort while loaded
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sort, statusFilter, watchedFilter, genreFilter, qualityFilter, resolutionFilter, codecFilter, yearFilter, tmdbStatusFilter, alphaFilter]);
 
   const initialViewModeRef = useRef(viewMode);
@@ -1133,8 +1108,6 @@ export default function Dashboard() {
           <div
             className="relative z-20"
             style={{
-              opacity: isReordering ? 0.5 : 1,
-              transition: 'opacity 0.2s ease',
               '--poster-size': `${posterSize}px`,
             }}
           >
@@ -1426,7 +1399,6 @@ export default function Dashboard() {
                             alt={item.title}
                             width="500"
                             height="750"
-                            loading="lazy"
                             decoding="async"
                             onError={(e) => {
                               const target = e.currentTarget;
