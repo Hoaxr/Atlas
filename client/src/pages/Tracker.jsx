@@ -281,7 +281,7 @@ const Tracker = () => {
   const scrollContainer = (dir) => {
     if (scrollRef.current) {
       const cardWidth = scrollRef.current.firstElementChild?.offsetWidth || 200;
-      const gap = window.innerWidth < 640 ? 12 : 20;
+      const gap = window.innerWidth < 640 ? 12 : 16;
       const amount = cardWidth + gap;
       scrollRef.current.scrollBy({ left: dir === 'left' ? -amount : amount, behavior: 'smooth' });
     }
@@ -290,7 +290,7 @@ const Tracker = () => {
   const scrollContainerWeek = (dir) => {
     if (weekScrollRef.current) {
       const cardWidth = weekScrollRef.current.firstElementChild?.offsetWidth || 200;
-      const gap = window.innerWidth < 640 ? 12 : 20;
+      const gap = window.innerWidth < 640 ? 12 : 16;
       const amount = cardWidth + gap;
       weekScrollRef.current.scrollBy({ left: dir === 'left' ? -amount : amount, behavior: 'smooth' });
     }
@@ -790,7 +790,7 @@ const Tracker = () => {
             </div>
           </div>
 
-          <div ref={scrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1 pt-1 snap-x">
+          <div ref={scrollRef} className="tracker-carousel flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1 pt-1 snap-x snap-mandatory">
             {upNextEpisodes.map(ep => (
               <AnimatedUpNextCard 
                 key={ep._type === 'episode' ? `up-ep-${ep.episode_id}` : `up-movie-${ep.id}`}
@@ -825,7 +825,7 @@ const Tracker = () => {
             </div>
           </div>
 
-          <div ref={weekScrollRef} className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1 pt-1 snap-x">
+          <div ref={weekScrollRef} className="tracker-carousel flex gap-3 sm:gap-4 overflow-x-auto scrollbar-none pb-1 pt-1 snap-x snap-mandatory">
             {thisWeekCombined.map(item => (
               <ThisWeekCard
                 key={item._type === 'episode' ? `wk-ep-${item.episode_id}` : `wk-movie-${item.id}`}

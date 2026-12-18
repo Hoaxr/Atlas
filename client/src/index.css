@@ -331,3 +331,33 @@ select:-webkit-autofill {
   transition: background-color 9999s ease-in-out 0s;
 }
 
+
+/* Tracker carousels: size cards from the container width so a whole number of
+   cards always fits (1 on mobile, more on desktop) with no clipped card. */
+.tracker-carousel {
+  container-type: inline-size;
+}
+
+.tracker-carousel > * {
+  width: 100%;
+}
+
+@container (min-width: 640px) {
+  .tracker-carousel > * { width: calc((100% - 1rem) / 2); }
+}
+
+@container (min-width: 1000px) {
+  .tracker-carousel > * { width: calc((100% - 2rem) / 3); }
+}
+
+@container (min-width: 1360px) {
+  .tracker-carousel > * { width: calc((100% - 3rem) / 4); }
+}
+
+@container (min-width: 1720px) {
+  .tracker-carousel > * { width: calc((100% - 4rem) / 5); }
+}
+
+@container (min-width: 2080px) {
+  .tracker-carousel > * { width: calc((100% - 5rem) / 6); }
+}
