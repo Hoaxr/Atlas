@@ -30,6 +30,7 @@ const libraryRoutes = require('./routes/library/index');
 const tasksRoutes = require('./routes/tasks');
 const clientsRoutes = require('./routes/clients');
 const authRoutes = require('./routes/auth');
+const trailerRoutes = require('./routes/trailer');
 const releaseProfilesRoutes = require('./routes/releaseProfiles');
 const usersRoutes = require('./routes/users');
 const requestsRoutes = require('./routes/requests');
@@ -564,6 +565,7 @@ app.use('/api', (req, res, next) => {
   if (
     req.path.startsWith('/auth') ||
     req.path.startsWith('/images') ||
+    (req.method === 'GET' && req.path.startsWith('/trailer/embed/')) ||
     (req.method === 'GET' && req.path.startsWith('/watcher/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/music/artists/') && req.path.endsWith('/image')) ||
     (req.method === 'GET' && req.path.startsWith('/library/music/albums/') && req.path.endsWith('/cover')) ||
@@ -637,6 +639,7 @@ app.use('/api/users', usersRoutes); // internally protected
 app.use('/api/webhooks', webhooksRoutes);
 app.use('/api/requests', requestsRoutes); // internally protected
 app.use('/api/watcher', watcherAdminWrapper, watcherRoutes);
+app.use('/api/trailer', trailerRoutes);
 
 // ── Image cache — served without auth (public static-like endpoint) ──────────
 // GET /api/images/:type/:tmdbId/poster
