@@ -19,6 +19,29 @@ import { useStickyBar } from '../lib/useStickyBar';
 
 const tmdbCardCache = new Map();
 
+const useCarouselNav = (ref, contentKey) => {
+  const [nav, setNav] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      const left = el.scrollLeft > 1;
+      const right = el.scrollLeft < max - 1;
+      setNav((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener('scroll', update);
+      observer.disconnect();
+    };
+  }, [ref, contentKey]);
+  return nav;
+};
+
 const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory }) => {
   const navigate = useNavigate();
   const isMovie = item.type === 'movie';
@@ -243,6 +266,8 @@ const Tracker = () => {
   const scrollRef = useRef(null);
   const weekScrollRef = useRef(null);
   const settingsRef = useRef(null);
+  const upNextNav = useCarouselNav(scrollRef, `${upNextEpisodes.length}:${loading}:${Boolean(error)}`);
+  const weekNav = useCarouselNav(weekScrollRef, `${thisWeekEpisodes.length}:${loading}:${Boolean(error)}`);
 
   useEffect(() => {
     api.get('/settings')
@@ -781,10 +806,10 @@ const Tracker = () => {
               <p className="text-xs sm:text-sm text-slate-400 mt-1 hidden sm:block">Pick up right where you left off across your library</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => scrollContainer('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainer('left')} disabled={!upNextNav.left} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer disabled:text-slate-600 disabled:cursor-not-allowed disabled:hover:bg-slate-900/80 disabled:hover:text-slate-600 disabled:hover:border-slate-800">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <button onClick={() => scrollContainer('right')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainer('right')} disabled={!upNextNav.right} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer disabled:text-slate-600 disabled:cursor-not-allowed disabled:hover:bg-slate-900/80 disabled:hover:text-slate-600 disabled:hover:border-slate-800">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
@@ -816,10 +841,10 @@ const Tracker = () => {
               <p className="text-xs sm:text-sm text-slate-400 mt-1 hidden sm:block">Upcoming releases in the next 30 days</p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button onClick={() => scrollContainerWeek('left')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainerWeek('left')} disabled={!weekNav.left} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer disabled:text-slate-600 disabled:cursor-not-allowed disabled:hover:bg-slate-900/80 disabled:hover:text-slate-600 disabled:hover:border-slate-800">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <button onClick={() => scrollContainerWeek('right')} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer">
+              <button onClick={() => scrollContainerWeek('right')} disabled={!weekNav.right} className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition-all cursor-pointer disabled:text-slate-600 disabled:cursor-not-allowed disabled:hover:bg-slate-900/80 disabled:hover:text-slate-600 disabled:hover:border-slate-800">
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>

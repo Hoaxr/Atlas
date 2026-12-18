@@ -6,6 +6,16 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
   const firstIdRef = useRef(null);
   const pageStepRef = useRef(0);
   const [cardWidth, setCardWidth] = useState(null);
+  const [nav, setNav] = useState({ left: false, right: false });
+
+  const updateNav = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft < max - 1;
+    setNav((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  };
 
   // Auto-scroll to start when new items are prepended
   useEffect(() => {
@@ -36,7 +46,11 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
     };
 
     measure();
-    const observer = new ResizeObserver(measure);
+    updateNav();
+    const observer = new ResizeObserver(() => {
+      measure();
+      updateNav();
+    });
     observer.observe(el);
     window.addEventListener('resize', measure);
     return () => {
@@ -44,6 +58,10 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
       window.removeEventListener('resize', measure);
     };
   }, [posterSize, items]);
+
+  useEffect(() => {
+    updateNav();
+  }, [cardWidth]);
 
   const scroll = (direction) => {
     if (scrollContainerRef.current) {
@@ -82,14 +100,16 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
         <div className="flex items-center gap-2">
            <button
              onClick={() => scroll('left')}
-             className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#101e31] hover:bg-[#16273f] text-slate-100 hover:text-white transition-colors border border-[#1c2d46] hover:border-slate-600 shadow-sm cursor-pointer"
+             disabled={!nav.left}
+             className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#101e31] hover:bg-[#16273f] text-slate-100 hover:text-white transition-colors border border-[#1c2d46] hover:border-slate-600 shadow-sm cursor-pointer disabled:text-slate-600 disabled:cursor-not-allowed disabled:hover:bg-[#101e31] disabled:hover:text-slate-600 disabled:hover:border-[#1c2d46]"
              aria-label="Scroll left"
            >
              <ChevronLeft className="w-4 h-4" />
            </button>
            <button
              onClick={() => scroll('right')}
-             className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#101e31] hover:bg-[#16273f] text-slate-100 hover:text-white transition-colors border border-[#1c2d46] hover:border-slate-600 shadow-sm cursor-pointer"
+             disabled={!nav.right}
+             className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#101e31] hover:bg-[#16273f] text-slate-100 hover:text-white transition-colors border border-[#1c2d46] hover:border-slate-600 shadow-sm cursor-pointer disabled:text-slate-600 disabled:cursor-not-allowed disabled:hover:bg-[#101e31] disabled:hover:text-slate-600 disabled:hover:border-[#1c2d46]"
              aria-label="Scroll right"
            >
              <ChevronRight className="w-4 h-4" />
@@ -99,6 +119,7 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
       
       <div
         ref={scrollContainerRef}
+        onScroll={updateNav}
         style={{
           '--poster-size': `${posterSize}px`,
           ...(cardWidth ? { '--media-row-card-width': `${cardWidth}px` } : {}),
