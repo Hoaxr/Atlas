@@ -157,6 +157,47 @@ const isRootLibraryPath = (folderPath) => {
 };
 
 /**
+ * Finds existing movie folders under the given library roots whose name matches
+ * the movie title and (when known) year, ignoring punctuation and formatting
+ * differences (e.g. "Title - Subtitle (Year)" vs "Title Subtitle (Year)").
+ * Scans each root and one level below (e.g. /library/Movies/<folder>).
+ * @param {string[]} roots — library root paths to search
+ * @param {string} title — movie title
+ * @param {number|string|null} year — release year
+ * @returns {Promise<string[]>} matching directory paths
+ */
+const findMatchingMovieFolders = async (roots, title, year = null) => {
+  const normalize = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const titleNorm = normalize(title);
+  if (!titleNorm) return [];
+  const yearStr = year ? String(year) : '';
+  const matches = new Set();
+
+  const scanLevel = async (basePath) => {
+    let entries;
+    try { entries = await fsp.readdir(basePath, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const nameNorm = normalize(entry.name);
+      if (nameNorm.includes(titleNorm) && (!yearStr || entry.name.includes(yearStr))) {
+        matches.add(path.join(basePath, entry.name));
+      }
+    }
+  };
+
+  for (const root of roots || []) {
+    if (!root) continue;
+    await scanLevel(root);
+    let topLevel = [];
+    try { topLevel = await fsp.readdir(root, { withFileTypes: true }); } catch { /* ignore */ }
+    for (const sub of topLevel) {
+      if (sub.isDirectory()) await scanLevel(path.join(root, sub.name));
+    }
+  }
+  return [...matches];
+};
+
+/**
  * Recursively finds the largest video file inside `dirPath`.
  * If `dirPath` is itself a video file, it is returned directly.
  * @param {string} dirPath — absolute path to a file or directory
@@ -291,6 +332,7 @@ module.exports = {
   deleteFolderRecursive,
   isRootLibraryPath,
   isPathContainedInLibrary,
+  findMatchingMovieFolders,
   findLargestVideoFile,
   safelyDeleteMovieFiles
 };

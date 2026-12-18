@@ -489,7 +489,11 @@ router.post('/episodes/:id/translate-subs', async (req, res, _next) => {
     }
     console.log('%s', safeLogValue(`[translate-subs] Translating episode ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`).replace(/\n|\r/g, ''));
     const translatedText = await translateSrt(enSrtContent, targetLang);
-    if (!await writeFileIfAbsent(targetSubPath, translatedText)) {
+    const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: episode.file_path, content: translatedText, format: 'srt', langCode: safeLangCode, mediaType: 'episode', mediaId: episode.id });
+    if (!syncCheck.ok) {
+      return res.status(422).json({ status: 'error', message: `Translated subtitle is out of sync: ${syncCheck.reason}` });
+    }
+    if (!await writeFileIfAbsent(targetSubPath, syncCheck.content)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
     }
     await syncEpisodeSubtitles(episode.id, episode.file_path);
@@ -531,9 +535,13 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
       if (!validation.valid) {
         return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
-      subtitleService.writeFileAtomic(finalPath, cleanContent);
-      subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: provider || 'SubDL', content: cleanContent, cueCount: validation.cueCount });
+      const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: episode.file_path, content: cleanContent, format: validation.format, langCode: safeLangCode, mediaType: 'episode', mediaId: episode.id });
+      if (!syncCheck.ok) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is out of sync: ${syncCheck.reason}` });
+      }
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, syncCheck.format || validation.format);
+      subtitleService.writeFileAtomic(finalPath, syncCheck.content);
+      subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: syncCheck.format || validation.format, trackType: 'downloaded', provider: provider || 'SubDL', content: syncCheck.content, cueCount: syncCheck.cueCount || validation.cueCount });
       await syncEpisodeSubtitles(episode.id, episode.file_path);
       subtitleService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
       return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle` });
@@ -560,9 +568,13 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
         if (!validation.valid) {
           return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
         }
-        const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
-        subtitleService.writeFileAtomic(finalPath, cleanContent);
-        subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'OpenSubtitles', content: cleanContent, cueCount: validation.cueCount });
+        const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: episode.file_path, content: cleanContent, format: validation.format, langCode: safeLangCode, mediaType: 'episode', mediaId: episode.id });
+        if (!syncCheck.ok) {
+          return res.status(422).json({ status: 'error', message: `Downloaded subtitle is out of sync: ${syncCheck.reason}` });
+        }
+        const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, syncCheck.format || validation.format);
+        subtitleService.writeFileAtomic(finalPath, syncCheck.content);
+        subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: syncCheck.format || validation.format, trackType: 'downloaded', provider: 'OpenSubtitles', content: syncCheck.content, cueCount: syncCheck.cueCount || validation.cueCount });
         await syncEpisodeSubtitles(episode.id, episode.file_path);
         subtitleService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
         return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle` });
@@ -590,9 +602,13 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
       if (!validation.valid) {
         return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
-      subtitleService.writeFileAtomic(finalPath, cleanContent);
-      subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'SubSource', content: cleanContent, cueCount: validation.cueCount });
+      const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: episode.file_path, content: cleanContent, format: validation.format, langCode: safeLangCode, mediaType: 'episode', mediaId: episode.id });
+      if (!syncCheck.ok) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is out of sync: ${syncCheck.reason}` });
+      }
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, syncCheck.format || validation.format);
+      subtitleService.writeFileAtomic(finalPath, syncCheck.content);
+      subtitleService.recordSubtitleTrack({ mediaType: 'episode', mediaId: episode.id, filePath: finalPath, langCode: safeLangCode, format: syncCheck.format || validation.format, trackType: 'downloaded', provider: 'SubSource', content: syncCheck.content, cueCount: syncCheck.cueCount || validation.cueCount });
       await syncEpisodeSubtitles(episode.id, episode.file_path);
       subtitleService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
       return res.json({ status: 'success', message: `Downloaded "${langCode}" subtitle` });

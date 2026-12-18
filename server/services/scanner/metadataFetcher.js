@@ -7,7 +7,7 @@ const { getMediaMetadata, parseAudioFromFileName } = require('../../utils/videoU
 const { parseResolution, parseCodec } = require('../../utils/mediaParsing');
 const { getSetting, isWatchedSyncEnabled } = require('../../utils/settings');
 const { parseMediaTitle, scanSubtitleLangs } = require('./fileScanner');
-const { isVideoFile } = require('../../utils/fileUtils');
+const { isVideoFile, isRootLibraryPath } = require('../../utils/fileUtils');
 const { normalizeLanguageCode } = require('../../utils/languages');
 
 // Helper to detect SQLite constraint errors across driver implementations (node:sqlite errcode 19, ERR_SQLITE_ERROR, etc.)
@@ -524,8 +524,10 @@ const processScannedFiles = async (allFiles, scanProgress, mode, nextStage) => {
             }
 
             if (shouldUpdateFilePath) {
-              db.prepare('UPDATE movies SET file_path = ?, status = ?, rating = ?, file_size = ?, quality_profile_id = COALESCE(quality_profile_id, ?) WHERE tmdb_id = ?')
-                .run(fullPath, 'downloaded', movieRating, fileSize, defaultProfileId, matchedMovie.id);
+              const resolvedFolder = path.dirname(fullPath);
+              const folderPath = isRootLibraryPath(resolvedFolder) ? null : resolvedFolder;
+              db.prepare('UPDATE movies SET file_path = ?, folder_path = COALESCE(?, folder_path), status = ?, rating = ?, file_size = ?, quality_profile_id = COALESCE(quality_profile_id, ?) WHERE tmdb_id = ?')
+                .run(fullPath, folderPath, 'downloaded', movieRating, fileSize, defaultProfileId, matchedMovie.id);
             } else {
               db.prepare('UPDATE movies SET status = ?, rating = ?, quality_profile_id = COALESCE(quality_profile_id, ?) WHERE tmdb_id = ?')
                 .run('downloaded', movieRating, defaultProfileId, matchedMovie.id);
@@ -560,8 +562,10 @@ const processScannedFiles = async (allFiles, scanProgress, mode, nextStage) => {
               if (!isConstraintError(insertErr)) throw insertErr;
               const dupRow = db.prepare('SELECT id FROM movies WHERE tmdb_id = ?').get(matchedMovie.id);
               if (!dupRow) throw insertErr;
-              db.prepare('UPDATE movies SET file_path = ?, status = ?, rating = ?, file_size = ?, quality_profile_id = COALESCE(quality_profile_id, ?) WHERE tmdb_id = ?')
-                .run(fullPath, 'downloaded', movieRating, fileSize, defaultProfileId, matchedMovie.id);
+              const resolvedFolder = path.dirname(fullPath);
+              const folderPath = isRootLibraryPath(resolvedFolder) ? null : resolvedFolder;
+              db.prepare('UPDATE movies SET file_path = ?, folder_path = COALESCE(?, folder_path), status = ?, rating = ?, file_size = ?, quality_profile_id = COALESCE(quality_profile_id, ?) WHERE tmdb_id = ?')
+                .run(fullPath, folderPath, 'downloaded', movieRating, fileSize, defaultProfileId, matchedMovie.id);
             }
             scanProgress.addedMoviesCount++;
             if (matchedMovie.poster_path) await imageService.ensurePoster('movies', matchedMovie.id, matchedMovie.poster_path).catch(err => console.error(`[Scanner] Poster fetch failed for movie ${matchedMovie.id}:`, err.message));

@@ -12,7 +12,7 @@ const { translateWithProvider } = require('../aiTranslationWorker');
 const { LANG_TO_CODE } = require('../../utils/constants');
 const { normalizeLanguageCode, LANGUAGE_NAMES, parseSubtitleMetadata } = require('../../utils/languages');
 const { SUBTITLE_EXTENSIONS } = require('../../utils/fileUtils');
-const { decodeSubtitleBuffer, validateSubtitleContent, detectSubtitleFormat } = require('./parser');
+const { decodeSubtitleBuffer, validateSubtitleContent, detectSubtitleFormat, parseSubtitles, serializeSubtitles } = require('./parser');
 const { syncMovieSubtitles, syncEpisodeSubtitles, autoHealMissingSubtitles } = require('./sync');
 const subtitleSyncService = require('./subtitleSyncService');
 
@@ -205,7 +205,130 @@ const subFilePath = (dir, base, langCode, format = 'srt') => {
   return path.join(dir, `${cleanBase}.${sanitized}.${ext}`);
 };
 
-const tryDownloadFromProviders = async (providersList, decodeOptions = {}) => {
+const MIN_SYNC_REPAIR_CONFIDENCE = 0.85;
+const MAX_OFFSET_REPAIR_SECONDS = 300;
+const MAX_DRIFT_SLOPE = 0.15;
+
+const normalizeSubtitleFormat = (format) => {
+  const f = String(format || 'srt').toLowerCase();
+  return ['srt', 'vtt', 'ass', 'ssa', 'ttml', 'sub'].includes(f) ? f : 'srt';
+};
+
+const shiftSubtitleContent = (content, offsetSeconds) => {
+  const { cues, format, header } = parseSubtitles(content);
+  if (!cues || cues.length === 0) return null;
+  const shiftMs = Math.round(offsetSeconds * 1000);
+  const shifted = cues.map((c) => {
+    const startMs = Math.max(0, c.startMs - shiftMs);
+    const endMs = Math.max(startMs + 100, c.endMs - shiftMs);
+    return { ...c, startMs, endMs };
+  });
+  return { content: serializeSubtitles(shifted, format, header), cueCount: shifted.length };
+};
+
+const stretchSubtitleContent = (content, slope, interceptSeconds = 0) => {
+  const { cues, format, header } = parseSubtitles(content);
+  if (!cues || cues.length === 0) return null;
+  const scale = 1 - slope;
+  const interceptMs = Math.round((interceptSeconds || 0) * 1000);
+  const adjusted = cues.map((c) => {
+    const startMs = Math.max(0, Math.round(c.startMs * scale - interceptMs));
+    const endMs = Math.max(startMs + 100, Math.round(c.endMs * scale - interceptMs));
+    return { ...c, startMs, endMs };
+  });
+  return { content: serializeSubtitles(adjusted, format, header), cueCount: adjusted.length };
+};
+
+/**
+ * Verifies a candidate subtitle's timing against its video before it is added
+ * to the library. High-confidence constant offsets and framerate drift are
+ * repaired automatically and re-verified; anything still out of sync is rejected.
+ *
+ * @returns {Promise<{ok: boolean, content: string, format: string, cueCount?: number, verification?: object|null, repaired?: object, reason?: string}>}
+ */
+const validateSubtitleSync = async ({
+  videoPath,
+  content,
+  format = 'srt',
+  langCode = 'en',
+  mediaType = 'movie',
+  mediaId = null,
+  allowRepair = true
+}) => {
+  if (!videoPath || !fs.existsSync(videoPath) || !content) {
+    return { ok: true, content, format, verification: null, skipped: true };
+  }
+
+  const dir = path.dirname(videoPath);
+  const base = path.parse(videoPath).name.replace(/\.+$/, '');
+  const ext = normalizeSubtitleFormat(format);
+  const tmpPath = path.join(dir, `.${base}.${sanitizeLangCode(langCode)}.sync-check.${ext}.tmp`);
+
+  try {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    const verification = await subtitleSyncService.verifySingleSubtitleSync({
+      filePath: videoPath,
+      subPath: tmpPath,
+      mediaType,
+      mediaId
+    });
+
+    if (verification?.synced) {
+      return { ok: true, content, format, verification };
+    }
+
+    const status = verification?.status;
+    const confidence = Number(verification?.confidence) || 0;
+
+    if (allowRepair && confidence >= MIN_SYNC_REPAIR_CONFIDENCE) {
+      let repaired = null;
+      let kind = null;
+
+      if (status === 'offset_detected' && Number.isFinite(verification.offsetSeconds) && Math.abs(verification.offsetSeconds) <= MAX_OFFSET_REPAIR_SECONDS) {
+        repaired = shiftSubtitleContent(content, verification.offsetSeconds);
+        kind = 'offset';
+      } else if (status === 'drift_detected' && Number.isFinite(verification.slope) && Math.abs(verification.slope) <= MAX_DRIFT_SLOPE) {
+        repaired = stretchSubtitleContent(content, verification.slope, verification.intercept || 0);
+        kind = 'drift';
+      }
+
+      if (repaired) {
+        fs.writeFileSync(tmpPath, repaired.content, 'utf8');
+        const recheck = await subtitleSyncService.verifySingleSubtitleSync({
+          filePath: videoPath,
+          subPath: tmpPath,
+          mediaType,
+          mediaId
+        });
+        if (recheck?.synced) {
+          return {
+            ok: true,
+            content: repaired.content,
+            format,
+            cueCount: repaired.cueCount,
+            verification: recheck,
+            repaired: { kind, originalStatus: status, originalMessage: verification.message }
+          };
+        }
+      }
+    }
+
+    return {
+      ok: false,
+      content,
+      format,
+      verification,
+      reason: verification?.message || `Subtitle is out of sync (${status || 'unknown'})`
+    };
+  } catch (err) {
+    console.warn('%s', safeLogValue(`[SubtitleService] Sync validation could not run: ${err.message}`).replace(/\n|\r/g, ''));
+    return { ok: true, content, format, verification: null, skipped: true };
+  } finally {
+    try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
+  }
+};
+
+const tryDownloadFromProviders = async (providersList, decodeOptions = {}, syncOptions = null) => {
   for (const { name, fn } of providersList) {
     try {
       const rawBuf = await fn();
@@ -216,11 +339,28 @@ const tryDownloadFromProviders = async (providersList, decodeOptions = {}) => {
         console.warn(`[SubtitleService] Rejected invalid subtitle from ${name}: ${validation.errors.join('; ')}`);
         continue;
       }
+      const format = validation.format || detectSubtitleFormat(cleanContent);
+      let content = cleanContent;
+      let cueCount = validation.cueCount;
+
+      if (syncOptions) {
+        const syncCheck = await validateSubtitleSync({ ...syncOptions, content, format });
+        if (!syncCheck.ok) {
+          console.warn('%s', safeLogValue(`[SubtitleService] Rejected out-of-sync subtitle from ${name} (${syncOptions.langCode}): ${syncCheck.reason}`).replace(/\n|\r/g, ''));
+          continue;
+        }
+        if (syncCheck.repaired) {
+          console.warn('%s', safeLogValue(`[SubtitleService] Auto-repaired ${syncCheck.repaired.kind} sync issue on ${name} subtitle (${syncOptions.langCode}): ${syncCheck.repaired.originalMessage}`).replace(/\n|\r/g, ''));
+          content = syncCheck.content;
+          cueCount = syncCheck.cueCount || cueCount;
+        }
+      }
+
       return {
-        content: cleanContent,
+        content,
         provider: name,
-        format: validation.format || detectSubtitleFormat(cleanContent),
-        cueCount: validation.cueCount
+        format,
+        cueCount
       };
     } catch (e) {
       console.log(`[SubtitleService] ${name} failed: ${e.message}`);
@@ -232,21 +372,27 @@ const tryDownloadFromProviders = async (providersList, decodeOptions = {}) => {
 const tryDownloadNativeMovie = async (movie, langCode) => {
   const keys = getProviderKeys();
   const normLang = sanitizeLangCode(langCode);
+  const syncOptions = movie?.file_path
+    ? { videoPath: movie.file_path, langCode: normLang, mediaType: 'movie', mediaId: movie.id }
+    : null;
   const providers = [];
   if (keys.osApiKey) providers.push({ name: 'OpenSubtitles', fn: () => openSubtitles.downloadForMovie(keys.osApiKey, movie, normLang) });
   if (keys.subdlApiKey) providers.push({ name: 'SubDL', fn: () => subdl.downloadForMovie(keys.subdlApiKey, movie, normLang) });
   if (keys.subsourceApiKey) providers.push({ name: 'SubSource', fn: () => subsource.downloadForMovie(keys.subsourceApiKey, movie, normLang) });
-  return tryDownloadFromProviders(providers);
+  return tryDownloadFromProviders(providers, {}, syncOptions);
 };
 
 const tryDownloadNativeEpisode = async (show, episode, langCode) => {
   const keys = getProviderKeys();
   const normLang = sanitizeLangCode(langCode);
+  const syncOptions = episode?.file_path
+    ? { videoPath: episode.file_path, langCode: normLang, mediaType: 'episode', mediaId: episode.id }
+    : null;
   const providers = [];
   if (keys.osApiKey) providers.push({ name: 'OpenSubtitles', fn: () => openSubtitles.downloadForEpisode(keys.osApiKey, show, episode, normLang) });
   if (keys.subdlApiKey) providers.push({ name: 'SubDL', fn: () => subdl.downloadForEpisode(keys.subdlApiKey, show, episode, normLang) });
   if (keys.subsourceApiKey) providers.push({ name: 'SubSource', fn: () => subsource.downloadForEpisode(keys.subsourceApiKey, show, episode, normLang) });
-  return tryDownloadFromProviders(providers, { season: episode.season_number, episode: episode.episode_number });
+  return tryDownloadFromProviders(providers, { season: episode.season_number, episode: episode.episode_number }, syncOptions);
 };
 
 const downloadSubtitlesForMovie = async (movie, langCode, options = {}) => {
@@ -320,8 +466,20 @@ const downloadSubtitlesForMovie = async (movie, langCode, options = {}) => {
 
             try {
               const translated = await translateWithProvider(downloaded.content, lang);
+              const syncCheck = await validateSubtitleSync({
+                videoPath: movie.file_path,
+                content: translated,
+                format: 'srt',
+                langCode: tCode,
+                mediaType: 'movie',
+                mediaId: movie.id
+              });
+              if (!syncCheck.ok) {
+                console.warn('%s', safeLogValue(`[SubtitleService] Rejected out-of-sync translation to ${lang} for ${movie.title}: ${syncCheck.reason}`).replace(/\n|\r/g, ''));
+                continue;
+              }
               const targetSubPath = subFilePath(parsedPath.dir, parsedPath.name, tCode, 'srt');
-              writeFileAtomic(targetSubPath, translated);
+              writeFileAtomic(targetSubPath, syncCheck.content);
               recordSubtitleTrack({
                 mediaType: 'movie',
                 mediaId: movie.id,
@@ -330,8 +488,8 @@ const downloadSubtitlesForMovie = async (movie, langCode, options = {}) => {
                 format: 'srt',
                 trackType: 'translated',
                 sourceLang: 'English',
-                content: translated,
-                cueCount: downloaded.cueCount
+                content: syncCheck.content,
+                cueCount: syncCheck.cueCount || downloaded.cueCount
               });
               eventBus.success(`Subtitle translated: ${movie.title} (${lang})`, { title: movie.title, language: lang });
             } catch (translateErr) {
@@ -421,8 +579,20 @@ const downloadSubtitlesForEpisode = async (episode, show, langCode, options = {}
 
             try {
               const translated = await translateWithProvider(downloaded.content, lang);
+              const syncCheck = await validateSubtitleSync({
+                videoPath: episode.file_path,
+                content: translated,
+                format: 'srt',
+                langCode: tCode,
+                mediaType: 'episode',
+                mediaId: episode.id
+              });
+              if (!syncCheck.ok) {
+                console.warn('%s', safeLogValue(`[SubtitleService] Rejected out-of-sync translation to ${lang} for ${label}: ${syncCheck.reason}`).replace(/\n|\r/g, ''));
+                continue;
+              }
               const targetSubPath = subFilePath(parsedPath.dir, parsedPath.name, tCode, 'srt');
-              writeFileAtomic(targetSubPath, translated);
+              writeFileAtomic(targetSubPath, syncCheck.content);
               recordSubtitleTrack({
                 mediaType: 'episode',
                 mediaId: episode.id,
@@ -431,8 +601,8 @@ const downloadSubtitlesForEpisode = async (episode, show, langCode, options = {}
                 format: 'srt',
                 trackType: 'translated',
                 sourceLang: 'English',
-                content: translated,
-                cueCount: downloaded.cueCount
+                content: syncCheck.content,
+                cueCount: syncCheck.cueCount || downloaded.cueCount
               });
               eventBus.success(`Subtitle translated: ${label} (${lang})`, { title: label, language: lang });
             } catch (translateErr) {
@@ -616,8 +786,20 @@ const autoTranslateExisting = async () => {
     }
     try {
       const translated = await translateWithProvider(enSrtContent, lang);
+      const syncCheck = await validateSubtitleSync({
+        videoPath: movie.file_path,
+        content: translated,
+        format: 'srt',
+        langCode: tCode,
+        mediaType: 'movie',
+        mediaId: movie.id
+      });
+      if (!syncCheck.ok) {
+        console.warn('%s', safeLogValue(`[SubtitleService] Rejected out-of-sync translation to ${lang} for ${movie.title}: ${syncCheck.reason}`).replace(/\n|\r/g, ''));
+        return;
+      }
       const targetSubPath = subFilePath(fileBase.dir, fileBase.name, tCode, 'srt');
-      writeFileAtomic(targetSubPath, translated);
+      writeFileAtomic(targetSubPath, syncCheck.content);
       recordSubtitleTrack({
         mediaType: 'movie',
         mediaId: movie.id,
@@ -626,7 +808,8 @@ const autoTranslateExisting = async () => {
         format: 'srt',
         trackType: 'translated',
         sourceLang: 'English',
-        content: translated
+        content: syncCheck.content,
+        cueCount: syncCheck.cueCount
       });
       eventBus.success('Subtitle translated', { title: movie.title, language: lang });
     } catch (e) { console.error(`[SubtitleService] Auto-translate failed for ${movie.title}:`, e.message); }
@@ -661,8 +844,20 @@ const autoTranslateExisting = async () => {
     }
     try {
       const translated = await translateWithProvider(enSrtContent, lang);
+      const syncCheck = await validateSubtitleSync({
+        videoPath: ep.file_path,
+        content: translated,
+        format: 'srt',
+        langCode: tCode,
+        mediaType: 'episode',
+        mediaId: ep.id
+      });
+      if (!syncCheck.ok) {
+        console.warn('%s', safeLogValue(`[SubtitleService] Rejected out-of-sync translation to ${lang} for ${label}: ${syncCheck.reason}`).replace(/\n|\r/g, ''));
+        return;
+      }
       const targetSubPath = subFilePath(fileBase.dir, fileBase.name, tCode, 'srt');
-      writeFileAtomic(targetSubPath, translated);
+      writeFileAtomic(targetSubPath, syncCheck.content);
       recordSubtitleTrack({
         mediaType: 'episode',
         mediaId: ep.id,
@@ -671,7 +866,8 @@ const autoTranslateExisting = async () => {
         format: 'srt',
         trackType: 'translated',
         sourceLang: 'English',
-        content: translated
+        content: syncCheck.content,
+        cueCount: syncCheck.cueCount
       });
       eventBus.success('Subtitle translated', { title: label, language: lang });
     } catch (e) { console.error(`[SubtitleService] Auto-translate failed for ${label}:`, e.message); }
@@ -826,6 +1022,7 @@ module.exports = {
   searchSubtitlesForEpisode,
   upgradeTranslatedToNative,
   recordSubtitleTrack,
+  validateSubtitleSync,
   writeFileAtomic,
   langFileExists,
   subFilePath,

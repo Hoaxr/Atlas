@@ -8,7 +8,7 @@ const { getNamingConfig, sanitizeTitle, formatSeriesFolder } = require('./mediaM
 const { isWatchedSyncEnabled } = require('../utils/settings');
 const eventBus = require('./eventBus');
 const imageService = require('./imageService');
-const { findLargestVideoFile } = require('../utils/fileUtils');
+const { findLargestVideoFile, findMatchingMovieFolders } = require('../utils/fileUtils');
 const { parseResolution, parseCodec } = require('../utils/mediaParsing');
 const { parseAudioFromFileName } = require('../utils/videoUtils');
 const { scanSubtitleLangs } = require('./scanner/fileScanner');
@@ -98,6 +98,16 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
         const unformatted = path.join(libraryRoot, `${movieDetails.title} (${year})`);
         if (fs.existsSync(unformatted)) {
           targetFolder = unformatted;
+        } else {
+          // Existing downloads may use different punctuation than the current
+          // naming settings (e.g. "Title - Subtitle (Year)" vs "Title Subtitle (Year)").
+          const searchRoots = paths.filter(p => p.type === 'movies').map(p => p.path);
+          if (searchRoots.length === 0) searchRoots.push(libraryRoot);
+          const candidates = await findMatchingMovieFolders(searchRoots, movieDetails.title, year);
+          const existingFolder = candidates.find((candidate) => candidate !== destFolder && fs.existsSync(candidate));
+          if (existingFolder) {
+            targetFolder = existingFolder;
+          }
         }
       }
 

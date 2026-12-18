@@ -16,7 +16,7 @@ const { decodeSubtitleBuffer } = require('../../services/subtitles/parser');
 const { getMediaMetadata, parseAudioFromFileName } = require('../../utils/videoUtils');
 const { parseResolution, isCutoffMet } = require('../../utils/mediaParsing');
 const { extractLang, translateSrt, writeFileIfAbsent, LANG_CODE } = require('./helpers');
-const { findLargestVideoFile, safelyDeleteMovieFiles } = require('../../utils/fileUtils');
+const { findLargestVideoFile, findMatchingMovieFolders, isRootLibraryPath, safelyDeleteMovieFiles } = require('../../utils/fileUtils');
 const { scanSubtitleLangs } = require('../../services/scanner/fileScanner');
 const requireAdmin = require('../../middleware/requireAdmin');
 const imageService = require('../../services/imageService');
@@ -222,43 +222,29 @@ const refreshMovieData = async (id) => {
     scanPaths.add(movie.folder_path);
   }
 
-  // Fallback: when DB has no path info, search all configured library paths
-  // for a folder whose name contains the movie title (and year).
-  if (scanPaths.size === 0) {
-    const libraryPaths = db.prepare('SELECT path FROM library_paths').all();
-    const normalize = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const titleNorm = normalize(movie.title);
-    const yearStr   = movie.year ? String(movie.year) : '';
-
-    for (const lp of libraryPaths) {
-      // Scan up to two levels deep (e.g. /library/<title> or /library/Movies/<title>)
-      const scanLevel = async (basePath) => {
-        let entries;
-        try { entries = await fsp.readdir(basePath, { withFileTypes: true }); } catch { return; }
-        for (const entry of entries) {
-          if (!entry.isDirectory()) continue;
-          const nameNorm = normalize(entry.name);
-          if (nameNorm.includes(titleNorm) && (!yearStr || entry.name.includes(yearStr))) {
-            scanPaths.add(path.join(basePath, entry.name));
-          }
-        }
-      };
-
-      await scanLevel(lp.path);
-      // Also one level deeper
-      let topLevel = [];
-      try { topLevel = await fsp.readdir(lp.path, { withFileTypes: true }); } catch { /* ignore */ }
-      for (const sub of topLevel) {
-        if (sub.isDirectory()) await scanLevel(path.join(lp.path, sub.name));
-      }
-    }
-  }
-
   let bestFile = null;
-  for (const dirPath of scanPaths) {
+  const scannedPaths = new Set();
+  const scanDir = async (dirPath) => {
+    if (!dirPath || scannedPaths.has(dirPath)) return;
+    scannedPaths.add(dirPath);
     dirCache.delete(dirPath);
     const result = await findLargestVideoFile(dirPath);
     if (result && (!bestFile || result.size > bestFile.size)) bestFile = result;
+  };
+
+  for (const dirPath of scanPaths) {
+    await scanDir(dirPath);
+  }
+
+  // Fallback: when no video was found at the stored path (missing folder or
+  // stale path from different naming), search all configured library paths for
+  // a folder whose name contains the movie title (and year).
+  if (!bestFile) {
+    const libraryPaths = db.prepare('SELECT path FROM library_paths').all().map((p) => p.path);
+    const matchingFolders = await findMatchingMovieFolders(libraryPaths, movie.title, movie.year);
+    for (const folder of matchingFolders) {
+      await scanDir(folder);
+    }
   }
 
   if (bestFile) {
@@ -299,8 +285,10 @@ const refreshMovieData = async (id) => {
       }
     }
 
-    db.prepare('UPDATE movies SET file_path = ?, file_size = ?, scene_name = ?, status = ?, resolution = ?, codec = ?, audio = ? WHERE id = ?')
-      .run(bestFile.path, bestFile.size, resName, 'downloaded', resolution, codec, audio, movie.id);
+    const resolvedFolder = bestFile.dir || (bestFile.path ? path.dirname(bestFile.path) : null);
+    const folderPath = resolvedFolder && !isRootLibraryPath(resolvedFolder) ? resolvedFolder : (movie.folder_path || null);
+    db.prepare('UPDATE movies SET file_path = ?, folder_path = ?, file_size = ?, scene_name = ?, status = ?, resolution = ?, codec = ?, audio = ? WHERE id = ?')
+      .run(bestFile.path, folderPath, bestFile.size, resName, 'downloaded', resolution, codec, audio, movie.id);
   } else if (scanPaths.size > 0) {
     // Paths were found but contained no video — genuinely missing
     db.prepare(`UPDATE movies SET status = CASE WHEN status = 'downloaded' THEN 'missing' ELSE status END, file_path = NULL, file_size = 0, scene_name = NULL WHERE id = ?`).run(movie.id);
@@ -329,6 +317,7 @@ const refreshMovieData = async (id) => {
   } catch (e) { console.error('TMDB refresh failed for movie:', e.message); }
 
   await syncMovieSubtitles(id);
+  subtitleService.verifyAllSubtitlesForMedia('movie', id).catch(() => {});
   try {
     const freshMovie = db.prepare('SELECT * FROM movies WHERE id = ?').get(id);
     if (freshMovie) await simklService.syncMovieWatchedStatus(freshMovie);
@@ -567,7 +556,11 @@ router.post('/:id/translate-subs', async (req, res, _next) => {
     }
     console.log('%s', safeLogValue(`[translate-subs] Translating movie ${req.params.id} — ${enSrtContent.length} chars, ${enSrtContent.split(/\n\n/).length} blocks, lang=${targetLang}`).replace(/\n|\r/g, ''));
     const translatedText = await translateSrt(enSrtContent, targetLang);
-    if (!await writeFileIfAbsent(targetSubPath, translatedText)) {
+    const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: movie.file_path, content: translatedText, format: 'srt', langCode: safeLangCode, mediaType: 'movie', mediaId: movie.id });
+    if (!syncCheck.ok) {
+      return res.status(422).json({ status: 'error', message: `Translated subtitle is out of sync: ${syncCheck.reason}` });
+    }
+    if (!await writeFileIfAbsent(targetSubPath, syncCheck.content)) {
       return res.status(400).json({ status: 'error', message: 'Translated subtitle already exists.' });
     }
     clearDirCache(parsedPath.dir);
@@ -620,9 +613,13 @@ router.post('/:id/download-subs', async (req, res, _next) => {
         if (!validation.valid) {
           return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
         }
-        const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
-        subtitleService.writeFileAtomic(finalPath, cleanContent);
-        subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'OpenSubtitles', content: cleanContent, cueCount: validation.cueCount });
+        const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: movie.file_path, content: cleanContent, format: validation.format, langCode: safeLangCode, mediaType: 'movie', mediaId: movie.id });
+        if (!syncCheck.ok) {
+          return res.status(422).json({ status: 'error', message: `Downloaded subtitle is out of sync: ${syncCheck.reason}` });
+        }
+        const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, syncCheck.format || validation.format);
+        subtitleService.writeFileAtomic(finalPath, syncCheck.content);
+        subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: syncCheck.format || validation.format, trackType: 'downloaded', provider: 'OpenSubtitles', content: syncCheck.content, cueCount: syncCheck.cueCount || validation.cueCount });
         clearDirCache(parsedPath.dir);
         await syncMovieSubtitles(movie.id, movie.file_path);
         subtitleService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
@@ -651,9 +648,13 @@ router.post('/:id/download-subs', async (req, res, _next) => {
       if (!validation.valid) {
         return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
-      subtitleService.writeFileAtomic(finalPath, cleanContent);
-      subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: 'SubSource', content: cleanContent, cueCount: validation.cueCount });
+      const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: movie.file_path, content: cleanContent, format: validation.format, langCode: safeLangCode, mediaType: 'movie', mediaId: movie.id });
+      if (!syncCheck.ok) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is out of sync: ${syncCheck.reason}` });
+      }
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, syncCheck.format || validation.format);
+      subtitleService.writeFileAtomic(finalPath, syncCheck.content);
+      subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: syncCheck.format || validation.format, trackType: 'downloaded', provider: 'SubSource', content: syncCheck.content, cueCount: syncCheck.cueCount || validation.cueCount });
       clearDirCache(parsedPath.dir);
       await syncMovieSubtitles(movie.id, movie.file_path);
       subtitleService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
@@ -670,9 +671,13 @@ router.post('/:id/download-subs', async (req, res, _next) => {
       if (!validation.valid) {
         return res.status(422).json({ status: 'error', message: `Downloaded subtitle is invalid: ${validation.errors.join('; ')}` });
       }
-      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, validation.format);
-      subtitleService.writeFileAtomic(finalPath, cleanContent);
-      subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: validation.format, trackType: 'downloaded', provider: provider || 'SubDL', content: cleanContent, cueCount: validation.cueCount });
+      const syncCheck = await subtitleService.validateSubtitleSync({ videoPath: movie.file_path, content: cleanContent, format: validation.format, langCode: safeLangCode, mediaType: 'movie', mediaId: movie.id });
+      if (!syncCheck.ok) {
+        return res.status(422).json({ status: 'error', message: `Downloaded subtitle is out of sync: ${syncCheck.reason}` });
+      }
+      const finalPath = subtitleService.subFilePath(parsedPath.dir, cleanBaseName, safeLangCode, syncCheck.format || validation.format);
+      subtitleService.writeFileAtomic(finalPath, syncCheck.content);
+      subtitleService.recordSubtitleTrack({ mediaType: 'movie', mediaId: movie.id, filePath: finalPath, langCode: safeLangCode, format: syncCheck.format || validation.format, trackType: 'downloaded', provider: provider || 'SubDL', content: syncCheck.content, cueCount: syncCheck.cueCount || validation.cueCount });
       clearDirCache(parsedPath.dir);
       await syncMovieSubtitles(movie.id, movie.file_path);
       subtitleService.verifyAllSubtitlesForMedia('movie', movie.id).catch(() => {});
