@@ -67,13 +67,12 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
   try {
     const paths = db.prepare('SELECT path, type FROM library_paths').all();
     const configuredRoots = paths.map((p) => path.resolve(p.path));
-    const isWithin = (candidate, root) => {
-      const resolvedRoot = path.resolve(root);
-      const resolved = path.resolve(candidate);
-      return resolved === resolvedRoot || resolved.startsWith(resolvedRoot + path.sep);
+    const isWithinConfiguredLibrary = (candidate) => {
+      const resolvedCandidate = path.resolve(candidate);
+      return configuredRoots.some(
+        (root) => resolvedCandidate === root || resolvedCandidate.startsWith(root + path.sep)
+      );
     };
-    const isWithinConfiguredLibrary = (candidate) =>
-      configuredRoots.some((root) => isWithin(candidate, root));
 
     let libraryRoot = rootFolderPath;
     if (!libraryRoot) {
@@ -83,9 +82,10 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
           || paths[0].path;
       }
     }
-    
-    if (libraryRoot && isWithinConfiguredLibrary(libraryRoot)) {
-      const resolvedLibraryRoot = path.resolve(libraryRoot);
+
+    const resolvedLibraryRoot = libraryRoot ? path.resolve(libraryRoot) : null;
+
+    if (resolvedLibraryRoot && isWithinConfiguredLibrary(resolvedLibraryRoot)) {
       const isDedicatedPath = paths.some(p => p.type === 'movies' && path.resolve(p.path) === resolvedLibraryRoot) 
         || resolvedLibraryRoot.toLowerCase().includes('movie');
       const config = getNamingConfig();
@@ -100,37 +100,39 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
         folderName = sanitizeTitle(folderName, config);
       }
 
-      const safeFolderName = path.basename(folderName).replace(/\.+$/, '') || 'movie';
+      let safeFolderName = path.basename(folderName);
+      while (safeFolderName.endsWith('.')) {
+        safeFolderName = safeFolderName.slice(0, -1);
+      }
+      if (!safeFolderName) safeFolderName = 'movie';
+
       const destFolder = isDedicatedPath 
         ? path.resolve(resolvedLibraryRoot, safeFolderName) 
         : path.resolve(resolvedLibraryRoot, 'Movies', safeFolderName);
-      
-      const destResolved = path.resolve(destFolder);
-      let targetFolder = destResolved === resolvedLibraryRoot || destResolved.startsWith(resolvedLibraryRoot + path.sep)
-        ? destResolved
-        : null;
-      if (targetFolder && !fs.existsSync(targetFolder)) {
-        const safeTitle = sanitizeTitle(movieDetails.title, config);
-        const unformatted = path.resolve(resolvedLibraryRoot, `${safeTitle} (${year})`);
-        if ((unformatted === resolvedLibraryRoot || unformatted.startsWith(resolvedLibraryRoot + path.sep)) && fs.existsSync(unformatted)) {
-          targetFolder = unformatted;
-        } else {
-          // Existing downloads may use different punctuation than the current
-          // naming settings (e.g. "Title - Subtitle (Year)" vs "Title Subtitle (Year)").
-          const searchRoots = paths.filter(p => p.type === 'movies').map(p => path.resolve(p.path));
-          const candidates = searchRoots.length > 0
-            ? await findMatchingMovieFolders(searchRoots, movieDetails.title, year)
-            : [];
-          const existingFolder = candidates.find((candidate) => {
-            if (candidate === destFolder) return false;
-            const resolvedCandidate = path.resolve(candidate);
-            return isWithin(resolvedCandidate, resolvedLibraryRoot)
-              && searchRoots.some((root) => isWithin(resolvedCandidate, root))
-              && fs.existsSync(resolvedCandidate);
-          });
-          if (existingFolder) {
-            targetFolder = path.resolve(existingFolder);
-          }
+
+      const safeTitle = sanitizeTitle(movieDetails.title, config);
+      const unformattedFolder = path.resolve(resolvedLibraryRoot, `${safeTitle} (${year})`);
+
+      let targetFolder = null;
+      for (const candidate of [destFolder, unformattedFolder]) {
+        if (!isWithinConfiguredLibrary(candidate)) continue;
+        if (!fs.existsSync(candidate)) continue;
+        targetFolder = candidate;
+        break;
+      }
+
+      if (!targetFolder) {
+        // Existing downloads may use different punctuation than the current
+        // naming settings (e.g. "Title - Subtitle (Year)" vs "Title Subtitle (Year)").
+        const searchRoots = paths.filter(p => p.type === 'movies').map(p => path.resolve(p.path));
+        const candidates = searchRoots.length > 0
+          ? await findMatchingMovieFolders(searchRoots, movieDetails.title, year)
+          : [];
+        for (const candidate of candidates) {
+          if (!isWithinConfiguredLibrary(candidate)) continue;
+          if (!fs.existsSync(candidate)) continue;
+          targetFolder = path.resolve(candidate);
+          break;
         }
       }
 
@@ -140,32 +142,38 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
         db.prepare('UPDATE movies SET folder_path = ? WHERE id = ?').run(targetFolder, result.lastInsertRowid);
 
         // If the movie directory already exists on disk and contains a video file, immediately link it
-        const resolvedTarget = path.resolve(targetFolder);
-        if ((resolvedTarget === resolvedLibraryRoot || resolvedTarget.startsWith(resolvedLibraryRoot + path.sep)) && fs.existsSync(resolvedTarget)) {
-          try {
-            const videoMatch = await findLargestVideoFile(resolvedTarget);
-            if (videoMatch && videoMatch.path && isWithinConfiguredLibrary(videoMatch.path)) {
-              const resolution = parseResolution(videoMatch.name);
-              const codec = parseCodec(videoMatch.name);
-              const audio = parseAudioFromFileName(videoMatch.name);
-              const subLangs = await scanSubtitleLangs(videoMatch.path).catch(() => []);
-              db.prepare(`
-                UPDATE movies 
-                SET file_path = ?, status = 'downloaded', file_size = ?, resolution = ?, codec = ?, audio = ?, subtitles = ?
-                WHERE id = ?
-              `).run(
-                videoMatch.path,
-                videoMatch.size,
-                resolution !== 'Unknown' ? resolution : null,
-                codec,
-                audio,
-                JSON.stringify(subLangs),
-                result.lastInsertRowid
-              );
-            }
-          } catch {
-            console.error('[LibraryService] Failed to probe existing video file.');
+        const probeExistingMovieFolder = async (folderPath) => {
+          if (!isWithinConfiguredLibrary(folderPath)) return null;
+          if (!fs.existsSync(folderPath)) return null;
+          const videoMatch = await findLargestVideoFile(folderPath);
+          if (!videoMatch || !videoMatch.path) return null;
+          if (!isWithinConfiguredLibrary(videoMatch.path)) return null;
+          return videoMatch;
+        };
+
+        try {
+          const videoMatch = await probeExistingMovieFolder(targetFolder);
+          if (videoMatch) {
+            const resolution = parseResolution(videoMatch.name);
+            const codec = parseCodec(videoMatch.name);
+            const audio = parseAudioFromFileName(videoMatch.name);
+            const subLangs = await scanSubtitleLangs(videoMatch.path).catch(() => []);
+            db.prepare(`
+              UPDATE movies 
+              SET file_path = ?, status = 'downloaded', file_size = ?, resolution = ?, codec = ?, audio = ?, subtitles = ?
+              WHERE id = ?
+            `).run(
+              videoMatch.path,
+              videoMatch.size,
+              resolution !== 'Unknown' ? resolution : null,
+              codec,
+              audio,
+              JSON.stringify(subLangs),
+              result.lastInsertRowid
+            );
           }
+        } catch {
+          console.error('[LibraryService] Failed to probe existing video file.');
         }
       }
     }
