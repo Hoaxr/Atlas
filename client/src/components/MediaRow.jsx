@@ -1,9 +1,11 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { ChevronRight, ChevronLeft, RefreshCw } from 'lucide-react';
 
-export default function MediaRow({ title, items, badgeText, isTrending = false, renderMediaCard, onRefresh, isRefreshing = false }) {
+export default function MediaRow({ title, items, badgeText, isTrending = false, renderMediaCard, onRefresh, isRefreshing = false, posterSize = 180 }) {
   const scrollContainerRef = useRef(null);
   const firstIdRef = useRef(null);
+  const pageStepRef = useRef(0);
+  const [cardWidth, setCardWidth] = useState(null);
 
   // Auto-scroll to start when new items are prepended
   useEffect(() => {
@@ -13,17 +15,47 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
     firstIdRef.current = items && items.length > 0 ? items[0].id : null;
   }, [items]);
 
+  // Size cards so a whole number of them always fills the row: no partially
+  // clipped card on the right edge, and page scrolling advances exactly one row.
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const style = window.getComputedStyle(el);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const gap = parseFloat(style.columnGap) || 0;
+      const available = Math.max(0, el.clientWidth - padX);
+      if (available <= 0) return;
+      const count = Math.max(1, Math.floor((available + gap) / (posterSize + gap)));
+      const width = (available - gap * (count - 1)) / count;
+      if (width > 0) {
+        setCardWidth(width);
+        pageStepRef.current = count * (width + gap);
+      }
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [posterSize, items]);
+
   const scroll = (direction) => {
     if (scrollContainerRef.current) {
-      const scrollAmount = window.innerWidth > 768 ? 800 : 300;
+      const scrollAmount = pageStepRef.current || (window.innerWidth > 768 ? 800 : 300);
       scrollContainerRef.current.scrollBy({ left: direction === 'right' ? scrollAmount : -scrollAmount, behavior: 'smooth' });
     }
   };
 
   if (!items || items.length === 0) return null;
   return (
-    <div className="mb-10 group/row relative">
-      <div className="flex justify-between items-center mb-4">
+    <div className="mb-6 group/row relative">
+      <div className="flex justify-between items-center mb-2">
         <h2 className="text-xl font-bold text-slate-100 flex items-center space-x-3">
           <span className="w-1.5 h-5 bg-sky-400 rounded-full shrink-0" />
           <span className="text-slate-100 font-bold font-display tracking-tight text-xl">
@@ -65,7 +97,14 @@ export default function MediaRow({ title, items, badgeText, isTrending = false, 
         </div>
       </div>
       
-      <div ref={scrollContainerRef} className="flex overflow-x-auto gap-2 sm:gap-4 snap-x snap-mandatory pt-3 pb-5 -mt-3 px-3 sm:px-4 -mx-3 sm:-mx-4 scroll-pl-3 sm:scroll-pl-4 hide-scrollbar">
+      <div
+        ref={scrollContainerRef}
+        style={{
+          '--poster-size': `${posterSize}px`,
+          ...(cardWidth ? { '--media-row-card-width': `${cardWidth}px` } : {}),
+        }}
+        className="media-row-track flex overflow-x-auto gap-2 sm:gap-4 snap-x snap-mandatory pt-3 pb-3 -mt-3 px-3 sm:px-4 -mx-3 sm:-mx-4 scroll-pl-3 sm:scroll-pl-4 hide-scrollbar"
+      >
         {items.map(item => renderMediaCard(item, isTrending, false))}
       </div>
     </div>

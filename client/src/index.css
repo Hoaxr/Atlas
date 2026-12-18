@@ -361,3 +361,12 @@ select:-webkit-autofill {
 @container (min-width: 2080px) {
   .tracker-carousel > * { width: calc((100% - 5rem) / 6); }
 }
+
+/* Media rows (Discover, user portal): card width is measured in JS so a whole
+   number of cards fills the row, overriding any fixed card width. */
+.media-row-track > * {
+  flex: 0 0 var(--media-row-card-width, var(--poster-size, 180px)) !important;
+  width: var(--media-row-card-width, var(--poster-size, 180px)) !important;
+  min-width: 0 !important;
+  max-width: none !important;
+}

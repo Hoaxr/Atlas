@@ -1043,9 +1043,9 @@ export default function Discover() {
 
       {isDiscovering && !error && (
         <div className="mt-2 relative min-h-[calc(100vh-200px)]">
-          <div className="space-y-8">
-            {visibleRows.recent && <MediaRow title="Recently Added" items={recentResults} badgeText="From your library" renderMediaCard={renderMediaCard} />}
-            {visibleRows.trending && <MediaRow title="Trending Right Now" items={trendingResults} badgeText="Powered by TMDB" isTrending={true} renderMediaCard={renderMediaCard} />}
+          <div className="space-y-4">
+            {visibleRows.recent && <MediaRow title="Recently Added" items={recentResults} badgeText="From your library" posterSize={posterSize} renderMediaCard={renderMediaCard} />}
+            {visibleRows.trending && <MediaRow title="Trending Right Now" items={trendingResults} badgeText="Powered by TMDB" isTrending={true} posterSize={posterSize} renderMediaCard={renderMediaCard} />}
             {visibleRows.upcoming && (
               <MediaRow
                 title={mode === 'movies' ? "In Cinemas & Upcoming" : "Upcoming Shows"}
@@ -1059,6 +1059,7 @@ export default function Discover() {
                   return !isItemDownloaded;
                 })}
                 badgeText="Powered by TMDB"
+                posterSize={posterSize}
                 renderMediaCard={(item, isTrending, isGrid) => renderMediaCard(item, isTrending, isGrid, true)}
               />
             )}
@@ -1067,6 +1068,7 @@ export default function Discover() {
                 title="Recommended For You"
                 items={recommendedResults}
                 badgeText="Powered by TMDB"
+                posterSize={posterSize}
                 renderMediaCard={renderMediaCard}
                 onRefresh={handleRefreshRecommended}
                 isRefreshing={refreshingRecommended}
