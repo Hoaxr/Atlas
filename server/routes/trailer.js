@@ -20,11 +20,15 @@ router.get('/embed/:videoId', (req, res) => {
   const protocol = forwardedProto || req.protocol || 'http';
   const host = req.get('host');
   const origin = host ? `${protocol}://${host}` : '';
-  const embedSrc = `https://www.youtube.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0${origin ? `&origin=${encodeURIComponent(origin)}` : ''}`;
+  const embedSrc = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0${origin ? `&origin=${encodeURIComponent(origin)}` : ''}`;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-src https://www.youtube.com; style-src 'unsafe-inline'; frame-ancestors *");
+  // No frame-ancestors restriction: the Capacitor app embeds this page from
+  // capacitor://localhost (iOS), and CSP's `*` wildcard only matches network
+  // schemes (http/https), which would block framing on iOS. X-Frame-Options is
+  // removed below for the same reason.
+  res.setHeader('Content-Security-Policy', "default-src 'none'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; style-src 'unsafe-inline'");
   res.removeHeader('X-Frame-Options');
   res.setHeader('Cache-Control', 'private, max-age=300');
 
@@ -40,7 +44,7 @@ iframe{display:block;width:100%;height:100%;border:0}
 </style>
 </head>
 <body>
-<iframe src="${embedSrc}" title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+<iframe src="${embedSrc}" title="YouTube video player" allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 </body>
 </html>`);
 });

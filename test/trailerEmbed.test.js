@@ -22,10 +22,12 @@ test('Trailer embed wrapper route', async (t) => {
     assert.match(res.headers.get('content-type') || '', /text\/html/);
     assert.strictEqual(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     assert.strictEqual(res.headers.get('x-frame-options'), null);
-    assert.match(res.headers.get('content-security-policy') || '', /frame-ancestors \*/);
+    const csp = res.headers.get('content-security-policy') || '';
+    assert.match(csp, /frame-src https:\/\/www\.youtube\.com/);
+    assert.doesNotMatch(csp, /frame-ancestors/);
 
     const html = await res.text();
-    assert.match(html, /https:\/\/www\.youtube\.com\/embed\/dQw4w9WgXcQ\?autoplay=1/);
+    assert.match(html, /https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?autoplay=1/);
     assert.match(html, /playsinline=1/);
   });
 });
