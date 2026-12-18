@@ -252,26 +252,27 @@ const validateSubtitleSync = async ({
   format = 'srt',
   langCode = 'en',
   mediaType = 'movie',
-  mediaId = null,
+  mediaId: _mediaId = null,
   allowRepair = true
 }) => {
   if (!videoPath || !fs.existsSync(videoPath) || !content) {
     return { ok: true, content, format, verification: null, skipped: true };
   }
 
-  const dir = path.dirname(videoPath);
   const base = path.parse(videoPath).name.replace(/\.+$/, '');
-  const ext = normalizeSubtitleFormat(format);
-  const tmpPath = path.join(dir, `.${base}.${sanitizeLangCode(langCode)}.sync-check.${ext}.tmp`);
+  const safeLang = sanitizeLangCode(langCode);
+  const subFilename = `${base}.${safeLang}.${normalizeSubtitleFormat(format)}`;
+
+  const verifyContent = (candidate) => subtitleSyncService.verifySubtitleContentSync({
+    filePath: videoPath,
+    rawContent: candidate,
+    subFilename,
+    mediaType,
+    excludeLang: safeLang
+  });
 
   try {
-    fs.writeFileSync(tmpPath, content, 'utf8');
-    const verification = await subtitleSyncService.verifySingleSubtitleSync({
-      filePath: videoPath,
-      subPath: tmpPath,
-      mediaType,
-      mediaId
-    });
+    const verification = await verifyContent(content);
 
     if (verification?.synced) {
       return { ok: true, content, format, verification };
@@ -293,13 +294,7 @@ const validateSubtitleSync = async ({
       }
 
       if (repaired) {
-        fs.writeFileSync(tmpPath, repaired.content, 'utf8');
-        const recheck = await subtitleSyncService.verifySingleSubtitleSync({
-          filePath: videoPath,
-          subPath: tmpPath,
-          mediaType,
-          mediaId
-        });
+        const recheck = await verifyContent(repaired.content);
         if (recheck?.synced) {
           return {
             ok: true,
@@ -323,8 +318,6 @@ const validateSubtitleSync = async ({
   } catch (err) {
     console.warn('%s', safeLogValue(`[SubtitleService] Sync validation could not run: ${err.message}`).replace(/\n|\r/g, ''));
     return { ok: true, content, format, verification: null, skipped: true };
-  } finally {
-    try { fs.unlinkSync(tmpPath); } catch { /* ignore */ }
   }
 };
 

@@ -173,25 +173,43 @@ const findMatchingMovieFolders = async (roots, title, year = null) => {
   const yearStr = year ? String(year) : '';
   const matches = new Set();
 
+  const db = require('../config/database');
+  const configuredRoots = db.prepare('SELECT path FROM library_paths').all()
+    .map((p) => path.resolve(p.path));
+  const isAllowedPath = (candidate) => {
+    const resolved = path.resolve(candidate);
+    return configuredRoots.some((lp) => resolved === lp || resolved.startsWith(lp + path.sep));
+  };
+
   const scanLevel = async (basePath) => {
+    const resolvedBase = path.resolve(basePath);
+    if (!isAllowedPath(resolvedBase)) return;
     let entries;
-    try { entries = await fsp.readdir(basePath, { withFileTypes: true }); } catch { return; }
+    try { entries = await fsp.readdir(resolvedBase, { withFileTypes: true }); } catch { return; }
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       const nameNorm = normalize(entry.name);
-      if (nameNorm.includes(titleNorm) && (!yearStr || entry.name.includes(yearStr))) {
-        matches.add(path.join(basePath, entry.name));
+      if (!nameNorm.includes(titleNorm) || (yearStr && !entry.name.includes(yearStr))) continue;
+      const child = path.resolve(resolvedBase, path.basename(entry.name));
+      if (child.startsWith(resolvedBase + path.sep) && isAllowedPath(child)) {
+        matches.add(child);
       }
     }
   };
 
   for (const root of roots || []) {
     if (!root) continue;
-    await scanLevel(root);
+    const resolvedRoot = path.resolve(root);
+    if (!isAllowedPath(resolvedRoot)) continue;
+    await scanLevel(resolvedRoot);
     let topLevel = [];
-    try { topLevel = await fsp.readdir(root, { withFileTypes: true }); } catch { /* ignore */ }
+    try { topLevel = await fsp.readdir(resolvedRoot, { withFileTypes: true }); } catch { /* ignore */ }
     for (const sub of topLevel) {
-      if (sub.isDirectory()) await scanLevel(path.join(root, sub.name));
+      if (!sub.isDirectory()) continue;
+      const child = path.resolve(resolvedRoot, path.basename(sub.name));
+      if (child.startsWith(resolvedRoot + path.sep) && isAllowedPath(child)) {
+        await scanLevel(child);
+      }
     }
   }
   return [...matches];

@@ -1040,7 +1040,7 @@ router.post('/shows', async (req, res, next) => {
               eventBus.warn('Auto-search: no results found', { title: show.title, type: 'show' });
             }
           } catch (e) {
-            console.error(`[AutoSearch] Failed for show ${result.title}:`, e.message);
+            console.error('%s', safeLogValue(`[AutoSearch] Failed for show ${result.title}: ${e.message}`).replace(/\n|\r/g, ''));
             eventBus.error('Auto-search failed', { title: result.title, type: 'show', error: e.message });
           }
         })();

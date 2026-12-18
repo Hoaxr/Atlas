@@ -113,7 +113,7 @@ const isSpeechCandidateCue = (cue) => {
  * Intelligent Reference Subtitle Selection
  * Ranks all available sibling subtitle tracks to find the most trustworthy reference.
  */
-const findOptimalReferenceTrack = async (subDir, currentFilename, videoDurationMs) => {
+const findOptimalReferenceTrack = async (subDir, currentFilename, videoDurationMs, excludeLang = null) => {
   try {
     const dirFiles = await fsp.readdir(subDir);
     const candidates = dirFiles.filter(f => {
@@ -131,6 +131,7 @@ const findOptimalReferenceTrack = async (subDir, currentFilename, videoDurationM
     for (const candFile of candidates) {
       const candPath = path.join(subDir, candFile);
       const meta = parseSubtitleMetadata(candFile);
+      if (excludeLang && meta.langCode === excludeLang) continue;
 
       let cues;
       try {
@@ -469,23 +470,12 @@ const computeSubtitleQualityScore = (arg1, arg2 = {}) => {
  * @param {number} [params.mediaId] - Media database ID
  * @returns {Promise<object>} Sync verification result
  */
-const verifySingleSubtitleSync = async ({ filePath, subPath, mediaType, mediaId: _mediaId }) => {
+const verifySubtitleContentSync = async ({ filePath, rawContent, subFilename, mediaType, excludeLang = null }) => {
   if (!fs.existsSync(filePath)) {
     return { status: 'error', synced: false, confidence: 0, qualityScore: 0, message: 'Video file missing on disk' };
   }
-  if (!fs.existsSync(subPath)) {
-    return { status: 'error', synced: false, confidence: 0, qualityScore: 0, message: 'Subtitle file missing on disk' };
-  }
-
-  let rawContent;
-  try {
-    rawContent = await readSubtitleFile(subPath);
-  } catch (err) {
-    return { status: 'corrupt', synced: false, confidence: 0, qualityScore: 0, message: `Cannot read subtitle: ${err.message}` };
-  }
 
   const { cues, format } = parseSubtitles(rawContent);
-  const subFilename = path.basename(subPath);
   const meta = parseSubtitleMetadata(subFilename);
 
   if (!cues || cues.length === 0) {
@@ -574,8 +564,8 @@ const verifySingleSubtitleSync = async ({ filePath, subPath, mediaType, mediaId:
   // -------------------------------------------------------------
   // TIER 2: Intelligent Cross-Track Reference Alignment
   // -------------------------------------------------------------
-  const subDir = path.dirname(subPath);
-  const refTrack = await findOptimalReferenceTrack(subDir, subFilename, durationMs);
+  const subDir = path.dirname(filePath);
+  const refTrack = await findOptimalReferenceTrack(subDir, subFilename, durationMs, excludeLang);
 
   if (refTrack) {
     const alignResult = performCrossTrackAlignment(cues, refTrack.cues, durationMs);
@@ -735,6 +725,29 @@ const verifySingleSubtitleSync = async ({ filePath, subPath, mediaType, mediaId:
     method: 'fallback_inconclusive',
     message: 'Timing analysis was inconclusive (no reference track available for comparison)'
   };
+};
+
+const verifySingleSubtitleSync = async ({ filePath, subPath, mediaType, mediaId: _mediaId }) => {
+  if (!fs.existsSync(filePath)) {
+    return { status: 'error', synced: false, confidence: 0, qualityScore: 0, message: 'Video file missing on disk' };
+  }
+  if (!fs.existsSync(subPath)) {
+    return { status: 'error', synced: false, confidence: 0, qualityScore: 0, message: 'Subtitle file missing on disk' };
+  }
+
+  let rawContent;
+  try {
+    rawContent = await readSubtitleFile(subPath);
+  } catch (err) {
+    return { status: 'corrupt', synced: false, confidence: 0, qualityScore: 0, message: `Cannot read subtitle: ${err.message}` };
+  }
+
+  return verifySubtitleContentSync({
+    filePath,
+    rawContent,
+    subFilename: path.basename(subPath),
+    mediaType
+  });
 };
 
 /**
@@ -1759,6 +1772,7 @@ const init = () => {
 module.exports = {
   init,
   verifySingleSubtitleSync,
+  verifySubtitleContentSync,
   verifyAllSubtitlesForMedia,
   runLibrarySubtitleSyncCheck,
   autoRepairSubtitles,
