@@ -68,6 +68,9 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
     e.stopPropagation();
     if (isEpisode && item.show_id) {
       navigate(`/shows/${item.show_id}`);
+    } else if (isEpisode && tmdbId) {
+      // Simkl-only shows aren't in the local library — take the user to Discover
+      navigate(`/discover?mode=shows&q=${encodeURIComponent(item.show_title || '')}`);
     } else if (!isEpisode && item.id) {
       navigate(`/movies/${item.id}`);
     } else if (tmdbId) {
@@ -221,7 +224,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
               onClick={handleDismiss}
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
-              className="p-1 rounded-full bg-slate-900/80 hover:bg-rose-500 text-slate-300 hover:text-white border border-white/15 backdrop-blur-md transition-all duration-200 shadow-md opacity-80 sm:opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+              className="p-1 rounded-full bg-slate-900/80 hover:bg-rose-500 text-slate-300 hover:text-white border border-white/15 backdrop-blur-md transition-all duration-200 shadow-md opacity-90 hover:opacity-100 focus:opacity-100 cursor-pointer"
               title="Remove from Continue Watching"
               aria-label="Remove from Continue Watching"
             >

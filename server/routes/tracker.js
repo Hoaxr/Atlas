@@ -17,6 +17,295 @@ const STATS_CACHE_TTL = 60_000; // 60 seconds
 
 const invalidateStatsCache = () => { _statsCache = null; _statsCacheTimestamp = 0; };
 
+const invalidateSimklWatchingCache = () => {
+  try {
+    require('../services/simklService').invalidateWatchingShowsCache();
+  } catch {
+    // ignore
+  }
+};
+
+const parseEpisodeCode = (value) => {
+  const m = String(value || '').toUpperCase().match(/S(\d{1,2})E(\d{1,4})/);
+  return m ? { season: parseInt(m[1], 10), episode: parseInt(m[2], 10) } : null;
+};
+
+const _simklSeasonCache = new Map();
+const SIMKL_SEASON_CACHE_TTL = 30 * 60_000;
+
+const getSeasonEpisodesCached = async (tmdbId, seasonNumber) => {
+  const key = `${tmdbId}:${seasonNumber}`;
+  const cached = _simklSeasonCache.get(key);
+  if (cached && Date.now() - cached.timestamp < SIMKL_SEASON_CACHE_TTL) return cached.episodes;
+  const season = await tmdbService.getSeasonById(tmdbId, seasonNumber);
+  const episodes = Array.isArray(season?.episodes) ? season.episodes : [];
+  if (episodes.length > 0) {
+    _simklSeasonCache.set(key, { episodes, timestamp: Date.now() });
+  }
+  return episodes;
+};
+
+const getLocalWatchedEpisodeMap = () => {
+  const rows = db.prepare(`
+    SELECT DISTINCT tmdb_id, season_number, episode_number
+    FROM watch_history
+    WHERE type = 'episode' AND season_number IS NOT NULL AND episode_number IS NOT NULL
+  `).all();
+  const map = new Map();
+  for (const row of rows) {
+    const key = String(row.tmdb_id);
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key).add(`${row.season_number}:${row.episode_number}`);
+  }
+  return map;
+};
+
+const getDismissedEpisodeKeys = () => {
+  const rows = db.prepare('SELECT tmdb_id, season_number, episode_number FROM tracker_dismissed_episodes').all();
+  return new Set(rows.map((r) => `${r.tmdb_id}:${r.season_number}:${r.episode_number}`));
+};
+
+const dismissSimklEpisode = (tmdbId, seasonNumber, episodeNumber) => {
+  db.prepare(`
+    INSERT INTO tracker_dismissed_episodes (tmdb_id, season_number, episode_number, dismissed_at)
+    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(tmdb_id, season_number, episode_number) DO UPDATE SET dismissed_at = CURRENT_TIMESTAMP
+  `).run(tmdbId, seasonNumber, episodeNumber);
+};
+
+const undismissEpisode = (tmdbId, seasonNumber, episodeNumber) => {
+  db.prepare('DELETE FROM tracker_dismissed_episodes WHERE tmdb_id = ? AND season_number = ? AND episode_number = ?')
+    .run(tmdbId, seasonNumber, episodeNumber);
+};
+
+const getSimklWatchedCount = (item, localWatched) =>
+  Math.max(item.watchedEpisodesCount || 0, localWatched ? localWatched.size : 0);
+
+const getSimklWatchedSet = (item, localWatched) => {
+  const watchedSet = new Set(localWatched || []);
+  for (const season of item.seasons || []) {
+    for (const ep of season.episodes || []) {
+      watchedSet.add(`${season.number}:${ep.number}`);
+    }
+  }
+  return watchedSet;
+};
+
+const resolveSimklNextStart = (item, watchedSet) => {
+  const next = parseEpisodeCode(item.nextToWatch);
+  if (next) return next;
+  const last = parseEpisodeCode(item.lastWatched);
+  if (last) return { season: last.season, episode: last.episode + 1 };
+  let maxSeason = 1;
+  let maxEpisode = 0;
+  for (const key of watchedSet) {
+    const [s, e] = key.split(':').map(Number);
+    if (s > maxSeason || (s === maxSeason && e > maxEpisode)) {
+      maxSeason = s;
+      maxEpisode = e;
+    }
+  }
+  return { season: maxSeason, episode: maxEpisode + 1 };
+};
+
+const getShowSeasonEntries = (show) =>
+  (show.seasons || [])
+    .filter((s) => s.season_number > 0)
+    .sort((a, b) => a.season_number - b.season_number);
+
+const getSimklWatchingCandidates = async (localEpisodes, localWatchedByTmdb, predicate) => {
+  let simklService;
+  try {
+    simklService = require('../services/simklService');
+  } catch {
+    return [];
+  }
+  const watching = await simklService.getWatchingShows();
+  if (!watching.length) return [];
+  const represented = new Set(localEpisodes.map((ep) => String(ep.tmdb_id)));
+  return watching.filter((item) => {
+    const tmdbId = String(item.tmdbId || '');
+    if (!item.tmdbId || represented.has(tmdbId)) return false;
+    const localWatched = localWatchedByTmdb.get(tmdbId);
+    const watchedCount = getSimklWatchedCount(item, localWatched);
+    if (watchedCount <= 0) return false;
+    return predicate(item, watchedCount);
+  });
+};
+
+// Build Up Next cards for shows in Simkl's "watching" list that the local
+// library-based query does not already cover (e.g. shows not added to Atlas).
+const buildSimklUpNextEpisodes = async (localEpisodes) => {
+  const localWatchedByTmdb = getLocalWatchedEpisodeMap();
+  const dismissedKeys = getDismissedEpisodeKeys();
+  const today = new Date().toLocaleDateString('en-CA');
+  const candidates = await getSimklWatchingCandidates(localEpisodes, localWatchedByTmdb, (item, watchedCount) => {
+    if ((item.totalEpisodesCount || 0) <= 0) return true;
+    const airedTotal = Math.max(0, item.totalEpisodesCount - (item.notAiredEpisodesCount || 0));
+    return watchedCount < airedTotal || Boolean(parseEpisodeCode(item.nextToWatch));
+  });
+
+  const items = [];
+  await runWithConcurrency(candidates, 4, async (item) => {
+    try {
+      const tmdbId = Number(item.tmdbId);
+      const show = await tmdbService.getShowById(tmdbId);
+      if (!show) return;
+
+      const seasonEntries = getShowSeasonEntries(show);
+      if (seasonEntries.length === 0) return;
+
+      const watchedSet = getSimklWatchedSet(item, localWatchedByTmdb.get(String(item.tmdbId)));
+      const start = resolveSimklNextStart(item, watchedSet);
+
+      // Require an exact season match so mismatched Simkl/TMDB numbering
+      // (e.g. a season Simkl has but TMDB lists as empty) doesn't resolve to a
+      // different season's episode.
+      const startIdx = seasonEntries.findIndex((s) => s.season_number === start.season);
+      if (startIdx === -1) return;
+
+      let foundEpisode = null;
+      let foundSeasonNumber = null;
+      let foundSeasonEpisodes = [];
+      for (let i = startIdx; i < seasonEntries.length && !foundEpisode; i++) {
+        const seasonNumber = seasonEntries[i].season_number;
+        const episodes = await getSeasonEpisodesCached(tmdbId, seasonNumber);
+        if (!episodes.length) {
+          if (i === startIdx) return;
+          continue;
+        }
+        const sorted = [...episodes].sort((a, b) => a.episode_number - b.episode_number);
+        for (const ep of sorted) {
+          if (seasonNumber === start.season && ep.episode_number < start.episode) continue;
+          if (!ep.air_date || ep.air_date > today) continue;
+          if (watchedSet.has(`${seasonNumber}:${ep.episode_number}`)) continue;
+          foundEpisode = ep;
+          foundSeasonNumber = seasonNumber;
+          foundSeasonEpisodes = sorted;
+          break;
+        }
+      }
+      if (!foundEpisode) return;
+      if (dismissedKeys.has(`${tmdbId}:${foundSeasonNumber}:${foundEpisode.episode_number}`)) return;
+
+      const watchedCount = watchedSet.size;
+      const hasTotal = (item.totalEpisodesCount || 0) > 0;
+      const airedTotal = hasTotal ? Math.max(0, item.totalEpisodesCount - (item.notAiredEpisodesCount || 0)) : null;
+      const totalEpisodes = airedTotal !== null ? Math.max(airedTotal, watchedCount + 1) : watchedCount + 1;
+      const episodesLeft = Math.max(1, totalEpisodes - watchedCount);
+      const runtime = foundEpisode.runtime || item.runtime || show.episode_run_time?.[0] || EPISODE_AVG;
+      const maxEpisodeNumber = foundSeasonEpisodes.length > 0
+        ? Math.max(...foundSeasonEpisodes.map((e) => e.episode_number))
+        : foundEpisode.episode_number;
+      const isFinale = foundEpisode.episode_number === maxEpisodeNumber;
+      const maxSeasonNumber = Math.max(...seasonEntries.map((s) => s.season_number));
+      const isSeriesFinale = isFinale
+        && foundSeasonNumber === maxSeasonNumber
+        && ['Ended', 'Canceled'].includes(show.status);
+
+      items.push({
+        episode_id: `simkl-${item.tmdbId}-s${foundSeasonNumber}e${foundEpisode.episode_number}`,
+        show_id: null,
+        season_number: foundSeasonNumber,
+        episode_number: foundEpisode.episode_number,
+        episode_title: foundEpisode.name || '',
+        runtime,
+        watch_progress: 0,
+        tmdb_id: tmdbId,
+        show_title: show.name || item.title,
+        poster_path: show.poster_path || null,
+        backdrop_path: show.backdrop_path || show.poster_path || null,
+        episodes_left: episodesLeft,
+        total_time_left: episodesLeft * runtime,
+        watched_episodes: watchedCount,
+        total_episodes: totalEpisodes,
+        is_finale: isFinale ? 1 : 0,
+        is_premiere: foundSeasonNumber === 1 && foundEpisode.episode_number === 1 && watchedCount === 0 ? 1 : 0,
+        is_series_finale: isSeriesFinale ? 1 : 0,
+        tmdb_status: show.status || '',
+        simkl_only: true
+      });
+    } catch (err) {
+      console.error(`[Tracker] Failed building Simkl up-next item for TMDB ${item.tmdbId}:`, err.message);
+    }
+  });
+
+  return items;
+};
+
+// Build upcoming-episode cards (Next Up / this week) for Simkl watching shows
+// that the local library query doesn't already include.
+const buildSimklThisWeekEpisodes = async (localEpisodes, fromStr, toStr) => {
+  const localWatchedByTmdb = getLocalWatchedEpisodeMap();
+  const candidates = await getSimklWatchingCandidates(localEpisodes, localWatchedByTmdb, (item, watchedCount) => {
+    if ((item.totalEpisodesCount || 0) <= 0) return true;
+    return watchedCount < item.totalEpisodesCount;
+  });
+
+  const items = [];
+  await runWithConcurrency(candidates, 4, async (item) => {
+    try {
+      const tmdbId = Number(item.tmdbId);
+      const show = await tmdbService.getShowById(tmdbId);
+      if (!show) return;
+
+      const seasonEntries = getShowSeasonEntries(show);
+      if (seasonEntries.length === 0) return;
+
+      const watchedSet = getSimklWatchedSet(item, localWatchedByTmdb.get(String(item.tmdbId)));
+      const start = resolveSimklNextStart(item, watchedSet);
+      const startIdx = seasonEntries.findIndex((s) => s.season_number === start.season);
+      if (startIdx === -1) return;
+
+      const network = show.networks?.[0]?.name || null;
+      const originCountry = Array.isArray(show.origin_country)
+        ? show.origin_country.join(',')
+        : (show.origin_country || null);
+
+      let done = false;
+      for (let i = startIdx; i < seasonEntries.length && !done; i++) {
+        const seasonNumber = seasonEntries[i].season_number;
+        const episodes = await getSeasonEpisodesCached(tmdbId, seasonNumber);
+        if (!episodes.length) {
+          if (i === startIdx) return;
+          continue;
+        }
+        const sorted = [...episodes].sort((a, b) => a.episode_number - b.episode_number);
+        for (const ep of sorted) {
+          if (seasonNumber === start.season && ep.episode_number < start.episode) continue;
+          if (!ep.air_date) continue;
+          if (ep.air_date > toStr) {
+            done = true;
+            break;
+          }
+          if (ep.air_date < fromStr) continue;
+          if (watchedSet.has(`${seasonNumber}:${ep.episode_number}`)) continue;
+          items.push({
+            episode_id: `simkl-${item.tmdbId}-s${seasonNumber}e${ep.episode_number}`,
+            show_id: null,
+            season_number: seasonNumber,
+            episode_number: ep.episode_number,
+            episode_title: ep.name || '',
+            runtime: ep.runtime || item.runtime || show.episode_run_time?.[0] || EPISODE_AVG,
+            air_date: ep.air_date,
+            tmdb_id: tmdbId,
+            show_title: show.name || item.title,
+            poster_path: show.poster_path || null,
+            backdrop_path: show.backdrop_path || show.poster_path || null,
+            network,
+            origin_country: originCountry,
+            simkl_only: true
+          });
+        }
+      }
+    } catch (err) {
+      console.error(`[Tracker] Failed building Simkl next-up episode for TMDB ${item.tmdbId}:`, err.message);
+    }
+  });
+
+  return items;
+};
+
 const fetchNowWatching = async () => {
   try {
     const activeSessions = await watcherService.getAllSessions();
@@ -668,7 +957,21 @@ router.get('/up-next', async (req, res) => {
       ep.backdrop_path = (await resolveBackdrop(ep.tmdb_id, 'episode')) || ep.poster_path || null;
     });
 
-    res.json({ success: true, movies, episodes });
+    let simklEpisodes = [];
+    try {
+      simklEpisodes = await buildSimklUpNextEpisodes(episodes);
+    } catch (simklErr) {
+      console.error('[Tracker] Failed loading Simkl up-next items:', simklErr.message);
+    }
+    await runWithConcurrency(simklEpisodes, 5, async (ep) => {
+      if (!ep.backdrop_path) ep.backdrop_path = (await resolveBackdrop(ep.tmdb_id, 'episode')) || ep.poster_path || null;
+    });
+
+    const combinedEpisodes = [...episodes, ...simklEpisodes]
+      .sort((a, b) => String(a.show_title || '').localeCompare(String(b.show_title || ''), undefined, { sensitivity: 'base' }))
+      .slice(0, 20);
+
+    res.json({ success: true, movies, episodes: combinedEpisodes });
   } catch (error) {
     console.error('[Tracker] /up-next error:', error);
     res.status(500).json({ error: 'Failed to fetch up-next' });
@@ -691,11 +994,13 @@ router.post('/dismiss', async (req, res) => {
     } else {
       const sNum = season !== undefined ? parseInt(season, 10) : null;
       const eNum = episode !== undefined ? parseInt(episode, 10) : null;
+      let localEpisode = null;
 
       if (id) {
         db.prepare('UPDATE episodes SET watch_progress = 0 WHERE id = ?').run(id);
         const ep = db.prepare('SELECT show_id FROM episodes WHERE id = ?').get(id);
         if (ep) {
+          localEpisode = ep;
           const watchedCount = db.prepare('SELECT COUNT(*) as count FROM episodes WHERE show_id = ? AND watched = 1').get(ep.show_id);
           if (!watchedCount || watchedCount.count === 0) {
             db.prepare('UPDATE episodes SET watch_progress = 0 WHERE show_id = ?').run(ep.show_id);
@@ -706,12 +1011,20 @@ router.post('/dismiss', async (req, res) => {
         if (show) {
           if (sNum !== null && eNum !== null) {
             db.prepare('UPDATE episodes SET watch_progress = 0 WHERE show_id = ? AND season_number = ? AND episode_number = ?').run(show.id, sNum, eNum);
+            const ep = db.prepare('SELECT show_id FROM episodes WHERE show_id = ? AND season_number = ? AND episode_number = ?').get(show.id, sNum, eNum);
+            if (ep) localEpisode = ep;
           }
           const watchedCount = db.prepare('SELECT COUNT(*) as count FROM episodes WHERE show_id = ? AND watched = 1').get(show.id);
           if (!watchedCount || watchedCount.count === 0) {
             db.prepare('UPDATE episodes SET watch_progress = 0 WHERE show_id = ?').run(show.id);
           }
         }
+      }
+
+      // Simkl-only cards (or cards where the next-up source is Simkl) have no
+      // local episode row to reset — persist a dismissal so the card stays hidden.
+      if (!localEpisode && tmdbId && sNum !== null && eNum !== null) {
+        dismissSimklEpisode(Number(tmdbId), sNum, eNum);
       }
     }
 
@@ -771,6 +1084,7 @@ router.delete('/history/:id', (req, res) => {
       db.prepare('DELETE FROM watch_history WHERE id = ?').run(id);
     })();
     invalidateStatsCache();
+    invalidateSimklWatchingCache();
     res.json({ success: true });
   } catch (error) {
     console.error('[Tracker] DELETE /history/:id error:', error);
@@ -853,6 +1167,9 @@ router.post('/mark-watched', async (req, res) => {
         } else {
           db.prepare('INSERT INTO watch_history (tmdb_id, type, season_number, episode_number, watched_at, runtime, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)').run(tmdbId, 'episode', sNum, eNum, watchedAt, epRuntime, userId);
         }
+        if (Number.isFinite(sNum) && Number.isFinite(eNum)) {
+          undismissEpisode(Number(tmdbId), sNum, eNum);
+        }
         if (username) {
           try {
             const showTitle = show?.title || `Show ${tmdbId}`;
@@ -878,6 +1195,7 @@ router.post('/mark-watched', async (req, res) => {
     }
 
     invalidateStatsCache();
+    invalidateSimklWatchingCache();
     res.json({ success: true });
   } catch (error) {
     console.error('[Tracker] /mark-watched error:', error);
@@ -898,6 +1216,9 @@ router.post('/mark-unwatched', async (req, res) => {
       const sNum = parseInt(season, 10);
       const eNum = parseInt(episode, 10);
       db.prepare('DELETE FROM watch_history WHERE tmdb_id = ? AND type = ? AND season_number = ? AND episode_number = ?').run(tmdbId, 'episode', sNum, eNum);
+      if (Number.isFinite(sNum) && Number.isFinite(eNum)) {
+        undismissEpisode(Number(tmdbId), sNum, eNum);
+      }
       const show = db.prepare('SELECT id FROM shows WHERE tmdb_id = ?').get(tmdbId);
       if (show) {
         db.prepare('UPDATE episodes SET watched = 0, watched_at = NULL, watch_progress = 0 WHERE show_id = ? AND season_number = ? AND episode_number = ?').run(show.id, sNum, eNum);
@@ -918,6 +1239,7 @@ router.post('/mark-unwatched', async (req, res) => {
     }
 
     invalidateStatsCache();
+    invalidateSimklWatchingCache();
     res.json({ success: true });
   } catch (error) {
     console.error('[Tracker] /mark-unwatched error:', error);
@@ -1052,11 +1374,21 @@ router.get('/this-week', async (req, res) => {
       ep.backdrop_path = (await resolveBackdrop(ep.tmdb_id, 'episode')) || ep.poster_path || null;
     });
 
+    let simklEpisodes = [];
+    try {
+      simklEpisodes = await buildSimklThisWeekEpisodes(episodes, fromStr, toStr);
+    } catch (simklErr) {
+      console.error('[Tracker] Failed loading Simkl next-up episodes:', simklErr.message);
+    }
+    await runWithConcurrency(simklEpisodes, 5, async (ep) => {
+      if (!ep.backdrop_path) ep.backdrop_path = (await resolveBackdrop(ep.tmdb_id, 'episode')) || ep.poster_path || null;
+    });
+
     res.json({
       success: true,
       weekRange: { from: fromStr, to: toStr },
       movies: movies.map(m => ({ ...m, ...getDayLabel(m.release_date) })),
-      episodes: episodes
+      episodes: [...episodes, ...simklEpisodes]
         .map(ep => ({ ...ep, air_date: localizeAirDate(ep.air_date, ep.network, ep.origin_country) }))
         .filter(ep => ep.air_date >= fromStr && ep.air_date <= toStr)
         .map(ep => ({ ...ep, ...getDayLabel(ep.air_date) }))

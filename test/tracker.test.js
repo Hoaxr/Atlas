@@ -681,6 +681,223 @@ test('Tracker & Continue Watching System', async (t) => {
     assert.strictEqual(movieExact.media_id, testMovieId);
     assert.strictEqual(movieExact.url, `/api/images/movies/${testMovieTmdbId}/poster`);
   });
+
+  await t.test('Adding a show applies Simkl watched progress once episodes are synced', async () => {
+    const libraryService = require('../server/services/libraryService');
+    const tmdbService = require('../server/services/tmdbService');
+    const tvmazeService = require('../server/services/tvmazeService');
+    const simklService = require('../server/services/simklService');
+    const eventBus = require('../server/services/eventBus');
+
+    const tmdbId = 9988777;
+
+    const origGetShowById = tmdbService.getShowById;
+    const origGetShowSeasons = tmdbService.getShowSeasons;
+    const origGetSeasonEpisodes = tmdbService.getSeasonEpisodes;
+    const origSyncShowEpisodes = tvmazeService.syncShowEpisodes;
+    const origSyncShowWatchedStatus = simklService.syncShowWatchedStatus;
+    const origSuccess = eventBus.success;
+
+    let syncCalledWith = null;
+    let episodesAtSyncTime = 0;
+
+    try {
+      db.prepare('DELETE FROM episodes WHERE show_id IN (SELECT id FROM shows WHERE tmdb_id = ?)').run(tmdbId);
+      db.prepare('DELETE FROM shows WHERE tmdb_id = ?').run(tmdbId);
+
+      tmdbService.getShowById = async () => ({
+        id: tmdbId,
+        name: 'Simkl Add Test Show',
+        first_air_date: '2025-01-01',
+        poster_path: null,
+        overview: 'Test',
+        vote_average: 7,
+        genres: [],
+        episode_run_time: [30],
+        networks: [{ name: 'Videoland' }],
+        origin_country: ['NL'],
+        status: 'Returning Series'
+      });
+      tmdbService.getShowSeasons = async () => [{ season_number: 1, episode_count: 2 }];
+      tmdbService.getSeasonEpisodes = async () => [
+        { season_number: 1, episode_number: 1, name: 'Ep 1', overview: '', air_date: '2025-01-01', runtime: 30 },
+        { season_number: 1, episode_number: 2, name: 'Ep 2', overview: '', air_date: '2025-01-08', runtime: 30 }
+      ];
+      tvmazeService.syncShowEpisodes = async () => {};
+      eventBus.success = () => {};
+      simklService.syncShowWatchedStatus = async (show) => {
+        syncCalledWith = show;
+        episodesAtSyncTime = db.prepare('SELECT COUNT(*) as count FROM episodes WHERE show_id = ?').get(show.id).count;
+        db.prepare('UPDATE episodes SET watched = 1, watched_at = ? WHERE show_id = ? AND season_number = 1 AND episode_number = 1')
+          .run('2025-02-01T00:00:00Z', show.id);
+        return true;
+      };
+
+      const added = await libraryService.addShow(tmdbId);
+
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const row = db.prepare('SELECT episodes_syncing FROM shows WHERE id = ?').get(added.id);
+        if (row && row.episodes_syncing === 0) break;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+
+      assert.ok(syncCalledWith, 'Simkl watched sync must run when adding a show');
+      assert.strictEqual(Number(syncCalledWith.tmdb_id), tmdbId);
+      assert.strictEqual(episodesAtSyncTime, 2, 'Episodes must be inserted before the Simkl sync runs');
+
+      const syncing = db.prepare('SELECT episodes_syncing FROM shows WHERE id = ?').get(added.id);
+      assert.strictEqual(syncing.episodes_syncing, 0, 'Sync completion flag must still clear');
+
+      const watched = db.prepare('SELECT episode_number, watched FROM episodes WHERE show_id = ? ORDER BY episode_number').all(added.id);
+      assert.strictEqual(watched[0].watched, 1, 'Simkl-synced watched state must be preserved after add');
+      assert.strictEqual(watched[1].watched, 0);
+    } finally {
+      tmdbService.getShowById = origGetShowById;
+      tmdbService.getShowSeasons = origGetShowSeasons;
+      tmdbService.getSeasonEpisodes = origGetSeasonEpisodes;
+      tvmazeService.syncShowEpisodes = origSyncShowEpisodes;
+      simklService.syncShowWatchedStatus = origSyncShowWatchedStatus;
+      eventBus.success = origSuccess;
+      db.prepare('DELETE FROM episodes WHERE show_id IN (SELECT id FROM shows WHERE tmdb_id = ?)').run(tmdbId);
+      db.prepare('DELETE FROM shows WHERE tmdb_id = ?').run(tmdbId);
+    }
+  });
+
+  await t.test('/tracker/up-next includes Simkl-only watching shows with their next aired episode', async () => {
+    const trackerRouter = require('../server/routes/tracker');
+    const simklService = require('../server/services/simklService');
+    const tmdbService = require('../server/services/tmdbService');
+    const upNextHandler = trackerRouter.stack.find(s => s.route?.path === '/up-next')?.route?.stack[0]?.handle;
+    const thisWeekHandler = trackerRouter.stack.find(s => s.route?.path === '/this-week')?.route?.stack[0]?.handle;
+    assert.ok(upNextHandler, 'up-next handler must exist');
+    assert.ok(thisWeekHandler, 'this-week handler must exist');
+
+    const simklOnlyTmdbId = 9988776;
+
+    const origGetWatchingShows = simklService.getWatchingShows;
+    const origGetShowById = tmdbService.getShowById;
+    const origGetSeasonById = tmdbService.getSeasonById;
+    const origGetMovieById = tmdbService.getMovieById;
+
+    const formatLocalDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const upcomingDate = new Date();
+    upcomingDate.setDate(upcomingDate.getDate() + 5);
+    const upcomingAirDate = formatLocalDate(upcomingDate);
+
+    const seasonOne = Array.from({ length: 6 }, (_, i) => ({
+      episode_number: i + 1,
+      name: `Episode ${i + 1}`,
+      air_date: '2024-09-01',
+      runtime: 28
+    }));
+    const seasonTwo = [
+      { episode_number: 1, name: 'Season Two Premiere', air_date: '2024-12-13', runtime: 30 },
+      { episode_number: 2, name: 'Future Episode', air_date: upcomingAirDate, runtime: 30 },
+      { episode_number: 3, name: 'Far Future Episode', air_date: '2099-01-01', runtime: 30 }
+    ];
+
+    const callRoute = (handler, extra = {}) => new Promise((resolve, reject) => {
+      const res = { status() { return this; }, json: resolve };
+      Promise.resolve(handler({ query: {}, params: {}, ...extra }, res)).catch(reject);
+    });
+
+    try {
+      db.prepare('DELETE FROM tracker_dismissed_episodes WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+      db.prepare('DELETE FROM watch_history WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+      db.prepare('DELETE FROM episodes WHERE show_id IN (SELECT id FROM shows WHERE tmdb_id = ?)').run(simklOnlyTmdbId);
+      db.prepare('DELETE FROM shows WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+
+      simklService.getWatchingShows = async () => [{
+        tmdbId: String(simklOnlyTmdbId),
+        simklId: 123456,
+        title: 'Simkl Only Show',
+        status: 'watching',
+        lastWatched: 'S01E06',
+        nextToWatch: 'S02E01',
+        watchedEpisodesCount: 6,
+        totalEpisodesCount: 8,
+        notAiredEpisodesCount: 1,
+        runtime: 28,
+        seasons: [{ number: 1, episodes: seasonOne.map(e => ({ number: e.episode_number })) }]
+      }];
+      tmdbService.getShowById = async (id) => {
+        if (Number(id) !== simklOnlyTmdbId) {
+          return { name: `Other ${id}`, backdrop_path: null, poster_path: null, seasons: [] };
+        }
+        return {
+          name: 'Simkl Only Show',
+          status: 'Returning Series',
+          poster_path: '/poster.jpg',
+          backdrop_path: '/backdrop.jpg',
+          origin_country: ['NL'],
+          networks: [{ name: 'Videoland' }],
+          seasons: [
+            { season_number: 1, episode_count: 6 },
+            { season_number: 2, episode_count: 3 }
+          ]
+        };
+      };
+      tmdbService.getSeasonById = async (id, seasonNumber) => {
+        if (Number(id) !== simklOnlyTmdbId) return { episodes: [] };
+        return { episodes: seasonNumber === 1 ? seasonOne : seasonNumber === 2 ? seasonTwo : [] };
+      };
+      tmdbService.getMovieById = async () => ({ backdrop_path: null });
+
+      const first = await callRoute(upNextHandler);
+      const card = (first.episodes || []).find(ep => Number(ep.tmdb_id) === simklOnlyTmdbId);
+      assert.ok(card, 'Simkl-only show must appear in Up Next');
+      assert.strictEqual(card.season_number, 2);
+      assert.strictEqual(card.episode_number, 1);
+      assert.strictEqual(card.episode_title, 'Season Two Premiere');
+      assert.strictEqual(card.simkl_only, true);
+      assert.strictEqual(card.show_id, null);
+      assert.strictEqual(card.episode_id, `simkl-${simklOnlyTmdbId}-s2e1`);
+      assert.strictEqual(card.watched_episodes, 6);
+      assert.strictEqual(card.total_episodes, 7);
+      assert.strictEqual(card.episodes_left, 1);
+      assert.strictEqual(card.backdrop_path, '/backdrop.jpg');
+
+      // Dismissing a Simkl-only card hides it until it's watched
+      const dismissHandler = trackerRouter.stack.find(s => s.route?.path === '/dismiss')?.route?.stack[0]?.handle;
+      assert.ok(dismissHandler, 'dismiss handler must exist');
+      await callRoute(dismissHandler, {
+        body: { id: card.episode_id, tmdbId: simklOnlyTmdbId, type: 'episode', season: 2, episode: 1 }
+      });
+      const dismissed = await callRoute(upNextHandler);
+      assert.strictEqual(
+        (dismissed.episodes || []).find(ep => Number(ep.tmdb_id) === simklOnlyTmdbId),
+        undefined,
+        'Dismissed Simkl-only card must be hidden from Up Next'
+      );
+      db.prepare('DELETE FROM tracker_dismissed_episodes WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+
+      // The upcoming episode within the next 30 days appears under Next Up (this-week)
+      const week = await callRoute(thisWeekHandler);
+      const upcoming = (week.episodes || []).find(ep => Number(ep.tmdb_id) === simklOnlyTmdbId);
+      assert.ok(upcoming, 'Simkl-only upcoming episode must appear in Next Up');
+      assert.strictEqual(upcoming.season_number, 2);
+      assert.strictEqual(upcoming.episode_number, 2);
+      assert.strictEqual(upcoming.air_date, upcomingAirDate);
+      assert.strictEqual(upcoming.simkl_only, true);
+
+      // Once the episode is marked watched locally (Simkl push still pending),
+      // the card must advance/skip instead of reappearing.
+      db.prepare("INSERT INTO watch_history (tmdb_id, type, season_number, episode_number, watched_at) VALUES (?, 'episode', 2, 1, '2026-01-01T00:00:00Z')").run(simklOnlyTmdbId);
+      const second = await callRoute(upNextHandler);
+      const afterWatched = (second.episodes || []).find(ep => Number(ep.tmdb_id) === simklOnlyTmdbId);
+      assert.strictEqual(afterWatched, undefined, 'Aired episodes are exhausted once S02E01 is watched locally');
+    } finally {
+      simklService.getWatchingShows = origGetWatchingShows;
+      tmdbService.getShowById = origGetShowById;
+      tmdbService.getSeasonById = origGetSeasonById;
+      tmdbService.getMovieById = origGetMovieById;
+      db.prepare('DELETE FROM watch_history WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+      db.prepare('DELETE FROM tracker_dismissed_episodes WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+      db.prepare('DELETE FROM episodes WHERE show_id IN (SELECT id FROM shows WHERE tmdb_id = ?)').run(simklOnlyTmdbId);
+      db.prepare('DELETE FROM shows WHERE tmdb_id = ?').run(simklOnlyTmdbId);
+    }
+  });
 });
 
 

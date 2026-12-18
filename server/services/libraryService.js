@@ -349,6 +349,16 @@ const addShow = async (tmdbId, rootFolderPath = null, monitorLevel = 'all', moni
         console.warn('[TVMaze] Show add sync skipped:', err.message);
       });
 
+      // Apply Simkl watched progress once episodes exist so the newly added
+      // show reflects watched seasons/episodes immediately.
+      try {
+        const simklService = require('./simklService');
+        const freshShow = db.prepare('SELECT * FROM shows WHERE id = ?').get(internalShowId);
+        if (freshShow) await simklService.syncShowWatchedStatus(freshShow);
+      } catch (err) {
+        console.warn('[SimklSync] Show add watched sync skipped:', err.message);
+      }
+
       // Clear the syncing flag and broadcast completion so UI can refresh episode list
       db.prepare("UPDATE shows SET episodes_syncing = 0 WHERE id = ?").run(internalShowId);
       eventBus.success('Episodes synced', { showId: internalShowId, type: 'show', title: showDetails.name });

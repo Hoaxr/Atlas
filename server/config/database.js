@@ -2040,6 +2040,21 @@ const MIGRATIONS = [
         db.exec('ALTER TABLE books ADD COLUMN finished INTEGER DEFAULT 0;');
       }
     }
+  },
+  {
+    id: 70,
+    name: 'create_tracker_dismissed_episodes',
+    run: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS tracker_dismissed_episodes (
+          tmdb_id INTEGER NOT NULL,
+          season_number INTEGER NOT NULL,
+          episode_number INTEGER NOT NULL,
+          dismissed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (tmdb_id, season_number, episode_number)
+        );
+      `);
+    }
   }
 ];
 

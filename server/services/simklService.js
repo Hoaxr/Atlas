@@ -301,11 +301,12 @@ const syncWatchedShows = async () => {
         }
 
         // Queue library shows without episode-level detail for the deep pass —
-        // Simkl is the leading source of watched state, so we fetch per-show
-        // progress (watched_episodes_count / last_watched) for those separately.
+        // Simkl's all-items response already carries watched_episodes_count and
+        // last_watched (SxxEyy); there is no working per-show sync endpoint.
         if (show && !(item.seasons || []).some(se => (se.episodes || []).length)) {
-          const simklId = item.show?.ids?.simkl || item.ids?.simkl;
-          if (simklId) showsNeedingDetail.push({ simklId, tmdbId, showId: show.id });
+          if (Number(item.watched_episodes_count) > 0) {
+            showsNeedingDetail.push({ item, tmdbId, showId: show.id });
+          }
         }
         
         if (show) localCount++;
@@ -317,14 +318,13 @@ const syncWatchedShows = async () => {
 
     // ── Deep pass: sequential backfill from per-show progress ──
     // Simkl's all-items response often lacks episode lists. For library shows
-    // without one, fetch /sync/all-items/shows/{simklId} and mark episodes
-    // watched sequentially up to `last_watched` (SxxEyy) using the local
-    // episode ordering — Simkl is treated as the leading source of truth.
+    // without one, mark episodes watched sequentially up to `last_watched`
+    // (SxxEyy) using the local episode ordering — Simkl is treated as the
+    // leading source of truth.
     let deepSynced = 0;
     for (const entry of showsNeedingDetail) {
       try {
-        const r = await simklApi.get(`/sync/all-items/shows/${entry.simklId}`);
-        const info = r.data?.shows?.[0];
+        const info = entry.item;
         if (!info) continue;
         const watchedCount = Number(info.watched_episodes_count) || 0;
         const lastWatched = String(info.last_watched || '').toUpperCase();
@@ -352,9 +352,8 @@ const syncWatchedShows = async () => {
 
         deepSynced++;
         console.log(`[SimklSync] Deep-synced "${info.show?.title || entry.tmdbId}": marked ${toMark.length} episodes up to ${lastWatched}`);
-        await new Promise(res => setTimeout(res, 300)); // throttle API usage
       } catch (err) {
-        console.error(`[SimklSync] Deep sync failed for simklId ${entry.simklId}:`, err.message);
+        console.error(`[SimklSync] Deep sync failed for TMDB ${entry.tmdbId}:`, err.message);
       }
     }
     if (showsNeedingDetail.length > 0) {
@@ -402,6 +401,7 @@ const pushToSimklOnWatched = async (tmdbId, type, watched, seasonNumber, episode
     }
 
     await simklApi.post(endpoint, payload);
+    invalidateWatchingShowsCache();
     if (!watched) {
       if (type === 'movie' || (type === 'show' && seasonNumber == null)) {
         db.prepare('DELETE FROM watched_tmdb WHERE tmdb_id = ? AND type = ?').run(tmdbId, type);
@@ -595,7 +595,72 @@ const syncWatched = async () => {
   const animeCount = await syncWatchedAnime();
   const summary = `Synced ${movieCount} movies, ${showCount} shows, ${animeCount} anime from Simkl.`;
   console.log(`[SimklSync] ${summary}`);
+  invalidateWatchingShowsCache();
   return summary;
+};
+
+let _watchingShowsCache = null;
+let _watchingShowsCacheTime = 0;
+const WATCHING_SHOWS_CACHE_TTL = 300_000; // 5 minutes
+
+function invalidateWatchingShowsCache() {
+  _watchingShowsCache = null;
+  _watchingShowsCacheTime = 0;
+}
+
+const normalizeWatchingItem = (item) => {
+  const tmdbId = item.show?.ids?.tmdb || item.ids?.tmdb || null;
+  return {
+    tmdbId: tmdbId ? String(tmdbId) : null,
+    simklId: item.show?.ids?.simkl || item.ids?.simkl || null,
+    title: item.show?.title || item.title || '',
+    status: item.status || null,
+    lastWatched: item.last_watched || null,
+    nextToWatch: item.next_to_watch || null,
+    watchedEpisodesCount: Number(item.watched_episodes_count) || 0,
+    totalEpisodesCount: Number(item.total_episodes_count) || 0,
+    notAiredEpisodesCount: Number(item.not_aired_episodes_count) || 0,
+    runtime: item.show?.runtime || null,
+    poster: item.show?.poster || null,
+    seasons: Array.isArray(item.seasons) ? item.seasons : []
+  };
+};
+
+/**
+ * Load Simkl shows/anime currently in the "watching" list, including episode
+ * watched state, for the tracker's Up Next feed.
+ */
+const getWatchingShows = async (force = false) => {
+  if (!getSimklClientId() || !getSimklAccessToken()) return [];
+  if (!force && _watchingShowsCache && Date.now() - _watchingShowsCacheTime < WATCHING_SHOWS_CACHE_TTL) {
+    return _watchingShowsCache;
+  }
+  try {
+    const [showsRes, animeRes] = await Promise.all([
+      simklApi.get('/sync/all-items/shows/watching?extended=full&episode_watched_at=yes&include_all_episodes=yes'),
+      simklApi.get('/sync/all-items/anime/watching?extended=full&episode_watched_at=yes&include_all_episodes=yes').catch(() => ({ data: {} }))
+    ]);
+    const items = [
+      ...(showsRes.data?.shows || []),
+      ...(animeRes.data?.anime || [])
+    ];
+    const byTmdb = new Map();
+    for (const raw of items) {
+      const item = normalizeWatchingItem(raw);
+      if (!item.tmdbId || item.status !== 'watching') continue;
+      if (!byTmdb.has(item.tmdbId)) byTmdb.set(item.tmdbId, item);
+    }
+    _watchingShowsCache = [...byTmdb.values()];
+    _watchingShowsCacheTime = Date.now();
+    return _watchingShowsCache;
+  } catch (error) {
+    if (error.response?.status === 401) {
+      console.log('[SimklSync] Cannot load watching shows — OAuth token required.');
+    } else {
+      console.error('[SimklSync] Failed to load watching shows:', error.message);
+    }
+    return _watchingShowsCache || [];
+  }
 };
 
 /**
@@ -654,7 +719,6 @@ const syncShowWatchedStatus = async (show) => {
   try {
     const targetTmdb = String(show.tmdb_id);
     let match = null;
-    let listType = 'shows';
 
     const showsRes = await simklApi.get('/sync/all-items/shows?extended=full&episode_watched_at=yes&include_all_episodes=yes');
     const showsList = showsRes.data?.shows || [];
@@ -664,7 +728,6 @@ const syncShowWatchedStatus = async (show) => {
       const animeRes = await simklApi.get('/sync/all-items/anime?extended=full&episode_watched_at=yes&include_all_episodes=yes');
       const animeList = animeRes.data?.anime || [];
       match = animeList.find((item) => String(item.ids?.tmdb || item.show?.ids?.tmdb || '') === targetTmdb);
-      if (match) listType = 'anime';
     }
 
     if (!match) return false;
@@ -714,41 +777,36 @@ const syncShowWatchedStatus = async (show) => {
       }
     })();
 
-    // Deep pass: if Simkl didn't include episode lists, check per-show last_watched (SxxEyy)
+    // Deep pass: if Simkl didn't include episode lists, use the match's own
+    // last_watched (SxxEyy) to backfill sequentially against local episodes.
     if (!(match.seasons || []).some((se) => (se.episodes || []).length)) {
-      const simklId = match.show?.ids?.simkl || match.ids?.simkl;
-      if (simklId) {
-        try {
-          const r = await simklApi.get(`/sync/all-items/${listType}/${simklId}`);
-          const info = r.data?.[listType]?.[0];
-          if (info) {
-            const watchedCount = Number(info.watched_episodes_count) || 0;
-            const lastWatched = String(info.last_watched || '').toUpperCase();
-            const m = lastWatched.match(/S(\d{1,2})E(\d{1,4})/);
-            if (watchedCount > 0 && m) {
-              const lastSeason = parseInt(m[1], 10);
-              const lastEpisode = parseInt(m[2], 10);
-              const watchedAt = info.last_watched_at || new Date().toISOString();
-              const eps = db.prepare("SELECT id, season_number, episode_number, runtime, watched FROM episodes WHERE show_id = ? AND (file_path IS NOT NULL OR (air_date IS NOT NULL AND air_date <= date('now','localtime'))) ORDER BY season_number ASC, episode_number ASC").all(show.id);
-              const cutoff = eps.findIndex((e) => e.season_number === lastSeason && e.episode_number === lastEpisode);
-              if (cutoff !== -1) {
-                const toMark = eps.slice(0, cutoff + 1).filter((e) => !e.watched);
-                if (toMark.length > 0) {
-                  const insertDeepHistory = db.prepare('INSERT OR IGNORE INTO watch_history (tmdb_id, type, season_number, episode_number, watched_at, runtime) VALUES (?, \'episode\', ?, ?, ?, ?)');
-                  db.transaction(() => {
-                    for (const ep of toMark) {
-                      db.prepare('UPDATE episodes SET watched = 1, watched_at = COALESCE(watched_at, ?), watch_progress = 0 WHERE id = ?').run(watchedAt, ep.id);
-                      insertDeepHistory.run(show.tmdb_id, ep.season_number, ep.episode_number, watchedAt, ep.runtime);
-                    }
-                  })();
-                  syncedAny = true;
+      try {
+        const info = match;
+        const watchedCount = Number(info.watched_episodes_count) || 0;
+        const lastWatched = String(info.last_watched || '').toUpperCase();
+        const m = lastWatched.match(/S(\d{1,2})E(\d{1,4})/);
+        if (watchedCount > 0 && m) {
+          const lastSeason = parseInt(m[1], 10);
+          const lastEpisode = parseInt(m[2], 10);
+          const watchedAt = info.last_watched_at || new Date().toISOString();
+          const eps = db.prepare("SELECT id, season_number, episode_number, runtime, watched FROM episodes WHERE show_id = ? AND (file_path IS NOT NULL OR (air_date IS NOT NULL AND air_date <= date('now','localtime'))) ORDER BY season_number ASC, episode_number ASC").all(show.id);
+          const cutoff = eps.findIndex((e) => e.season_number === lastSeason && e.episode_number === lastEpisode);
+          if (cutoff !== -1) {
+            const toMark = eps.slice(0, cutoff + 1).filter((e) => !e.watched);
+            if (toMark.length > 0) {
+              const insertDeepHistory = db.prepare('INSERT OR IGNORE INTO watch_history (tmdb_id, type, season_number, episode_number, watched_at, runtime) VALUES (?, \'episode\', ?, ?, ?, ?)');
+              db.transaction(() => {
+                for (const ep of toMark) {
+                  db.prepare('UPDATE episodes SET watched = 1, watched_at = COALESCE(watched_at, ?), watch_progress = 0 WHERE id = ?').run(watchedAt, ep.id);
+                  insertDeepHistory.run(show.tmdb_id, ep.season_number, ep.episode_number, watchedAt, ep.runtime);
                 }
-              }
+              })();
+              syncedAny = true;
             }
           }
-        } catch (deepErr) {
-          console.error(`[SimklSync] Deep show refresh check failed for simklId ${simklId}:`, deepErr.message);
         }
+      } catch (deepErr) {
+        console.error(`[SimklSync] Deep show refresh check failed for TMDB ${show.tmdb_id}:`, deepErr.message);
       }
     }
 
@@ -879,6 +937,8 @@ module.exports = {
   syncWatchedMovies,
   syncWatchedShows,
   syncWatchedAnime,
+  getWatchingShows,
+  invalidateWatchingShowsCache,
   pushWatchedToSimkl,
   pushDryRun,
   pushToSimklOnWatched,

@@ -66,6 +66,9 @@ export function ThisWeekCard({ item, type }) {
   const handleClick = () => {
     if (isEpisode && item.show_id) {
       navigate(`/shows/${item.show_id}`);
+    } else if (isEpisode && item.tmdb_id) {
+      // Simkl-only shows aren't in the local library — take the user to Discover
+      navigate(`/discover?mode=shows&q=${encodeURIComponent(item.show_title || '')}`);
     } else if (!isEpisode && item.id) {
       navigate(`/movies/${item.id}`);
     } else if (item.tmdb_id) {

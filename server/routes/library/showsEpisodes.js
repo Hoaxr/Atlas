@@ -984,6 +984,7 @@ router.post('/shows', async (req, res, next) => {
             const episodes = db.prepare(`
               SELECT * FROM episodes 
               WHERE show_id = ? AND (status IN ('monitored', 'missing')) AND monitored = 1 
+                AND watched = 0
                 AND (air_date IS NULL OR date(air_date) <= ${getAiredCutoffSql()})
             `).all(result.id);
             eventBus.info('Auto-search started', { title: show.title, type: 'show', episodes: episodes.length });
@@ -1005,7 +1006,7 @@ router.post('/shows', async (req, res, next) => {
                   if (seasonPacks && seasonPacks.length > 0) {
                     const bestPack = seasonPacks[0];
                     await downloadClientService.addTorrent(bestPack.link, 'tv');
-                    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing')")
+                    db.prepare("UPDATE episodes SET status = 'downloading', scene_name = COALESCE(NULLIF(?, ''), scene_name) WHERE show_id = ? AND season_number = ? AND status IN ('monitored', 'missing') AND watched = 0")
                       .run(bestPack.title || null, show.id, ep.season_number);
                     sentCount++;
                   }
