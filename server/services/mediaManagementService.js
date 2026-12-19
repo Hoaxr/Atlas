@@ -17,7 +17,117 @@ const { getMediaMetadata, parseAudioFromFileName } = require('../utils/videoUtil
 const subtitleService = require('./subtitles');
 const subtitleSyncService = require('./subtitles/subtitleSyncService');
 const { syncMovieSubtitles, syncEpisodeSubtitles, invalidateStats } = require('./subtitles/sync');
+const { validateSubtitleLanguage } = require('./subtitles/languageCheck');
+const { parseSubtitleMetadata, LANGUAGE_NAMES } = require('../utils/languages');
 
+
+const regenerateCompanionSubtitleFromEnglish = async ({ enContent, langCode, destSubPath, videoPath, mediaType, mediaId, title }) => {
+  try {
+    const { translateWithProvider } = require('./aiTranslationWorker');
+    const targetLang = LANGUAGE_NAMES[langCode] || langCode;
+    const translated = await translateWithProvider(enContent, targetLang);
+    const syncCheck = await subtitleService.validateSubtitleSync({
+      videoPath,
+      content: translated,
+      format: 'srt',
+      langCode,
+      mediaType,
+      mediaId
+    });
+    if (!syncCheck.ok) {
+      console.warn('%s', safeLogValue(`[MediaManagement] Auto-translated ${langCode} subtitle for "${title}" failed validation: ${syncCheck.reason || 'sync issue'}`).replace(/\n|\r/g, ''));
+      return;
+    }
+    subtitleService.writeFileAtomic(destSubPath, syncCheck.content);
+    subtitleService.recordSubtitleTrack({
+      mediaType,
+      mediaId,
+      filePath: destSubPath,
+      langCode,
+      format: 'srt',
+      trackType: 'translated',
+      sourceLang: 'English',
+      content: syncCheck.content
+    });
+    try {
+      if (mediaType === 'movie') await syncMovieSubtitles(mediaId, videoPath);
+      else await syncEpisodeSubtitles(mediaId, videoPath);
+    } catch { /* ignore */ }
+    console.log('%s', safeLogValue(`[MediaManagement] Replaced invalid companion ${langCode} subtitle with translation: ${destSubPath}`).replace(/\n|\r/g, ''));
+  } catch (err) {
+    console.warn('%s', safeLogValue(`[MediaManagement] Failed to regenerate ${langCode} subtitle for "${title}": ${err.message}`).replace(/\n|\r/g, ''));
+  }
+};
+
+/**
+ * Imports a companion subtitle file only when its content matches the language
+ * in its filename. Wrong-language / partially translated files are rejected and
+ * replaced by translating the English companion when available.
+ */
+const importCompanionSubtitle = async ({
+  srcSubPath,
+  srcFilename,
+  destSubPath,
+  videoPath,
+  mediaType,
+  mediaId,
+  title,
+  sourceDir,
+  sourceEntries
+}) => {
+  let content = null;
+  try {
+    content = await fs.promises.readFile(srcSubPath, 'utf8');
+  } catch { /* unreadable — let the link step fail naturally */ }
+
+  const meta = parseSubtitleMetadata(srcFilename);
+  const langCode = meta.langCode;
+
+  if (content && langCode && langCode !== 'und') {
+    const langCheck = validateSubtitleLanguage(content, langCode);
+    if (!langCheck.ok) {
+      console.warn('%s', safeLogValue(`[MediaManagement] Rejected companion subtitle ${srcFilename} for "${title}": ${langCheck.reason}`).replace(/\n|\r/g, ''));
+      if (langCode !== 'en') {
+        const enEntry = (sourceEntries || []).find((entry) => {
+          if (!isSubtitleFile(entry)) return false;
+          const enMeta = parseSubtitleMetadata(entry);
+          return enMeta.langCode === 'en' && !enMeta.isForced;
+        });
+        if (enEntry) {
+          try {
+            const enContent = await fs.promises.readFile(path.join(sourceDir, enEntry), 'utf8');
+            // Run translation in the background so the import is not blocked.
+            setImmediate(() => {
+              regenerateCompanionSubtitleFromEnglish({
+                enContent,
+                langCode,
+                destSubPath,
+                videoPath,
+                mediaType,
+                mediaId,
+                title
+              });
+            });
+          } catch (err) {
+            console.warn('%s', safeLogValue(`[MediaManagement] Could not read English companion for "${title}": ${err.message}`).replace(/\n|\r/g, ''));
+          }
+        }
+      }
+      return false;
+    }
+  }
+
+  try {
+    await fs.promises.link(srcSubPath, destSubPath).catch(async () => {
+      await fs.promises.copyFile(srcSubPath, destSubPath);
+    });
+    console.log('%s', safeLogValue(`[MediaManagement] Imported companion subtitle: ${destSubPath}`).replace(/\n|\r/g, ''));
+    return true;
+  } catch (subErr) {
+    console.warn('%s', safeLogValue(`[MediaManagement] Could not import companion subtitle ${srcFilename}: ${subErr.message}`).replace(/\n|\r/g, ''));
+    return false;
+  }
+};
 
 const getNamingConfig = () => {
   return {
@@ -972,14 +1082,17 @@ const importMovie = async (torrent, movie) => {
             // Avoid creating duplicate files if this language sub is already present
             if (fs.existsSync(destSubPath)) continue;
             const srcSubPath = path.join(videoDir, entry);
-            try {
-              await fs.promises.link(srcSubPath, destSubPath).catch(async () => {
-                await fs.promises.copyFile(srcSubPath, destSubPath);
-              });
-              console.log('%s', safeLogValue(`[MediaManagement] Imported companion subtitle: ${destSubPath}`).replace(/\n|\r/g, ''));
-            } catch (subErr) {
-              console.warn('%s', safeLogValue(`[MediaManagement] Could not import companion subtitle ${entry}: ${subErr.message}`).replace(/\n|\r/g, ''));
-            }
+            await importCompanionSubtitle({
+              srcSubPath,
+              srcFilename: entry,
+              destSubPath,
+              videoPath: destFile,
+              mediaType: 'movie',
+              mediaId: movie.id,
+              title: movie.title,
+              sourceDir: videoDir,
+              sourceEntries: dirEntries
+            });
           }
         }
       }
@@ -1320,14 +1433,17 @@ const importEpisode = async (torrent, episode) => {
             // Avoid creating duplicate files if this language sub is already present
             if (fs.existsSync(destSubPath)) continue;
             const srcSubPath = path.join(videoDir, entry);
-            try {
-              await fs.promises.link(srcSubPath, destSubPath).catch(async () => {
-                await fs.promises.copyFile(srcSubPath, destSubPath);
-              });
-              console.log('%s', safeLogValue(`[MediaManagement] Imported companion subtitle: ${destSubPath}`).replace(/\n|\r/g, ''));
-            } catch (subErr) {
-              console.warn('%s', safeLogValue(`[MediaManagement] Could not import companion subtitle ${entry}: ${subErr.message}`).replace(/\n|\r/g, ''));
-            }
+            await importCompanionSubtitle({
+              srcSubPath,
+              srcFilename: entry,
+              destSubPath,
+              videoPath: destFile,
+              mediaType: 'episode',
+              mediaId: episode.id,
+              title: `${episode.show_title || 'Episode'} S${String(episode.season_number).padStart(2, '0')}E${String(episode.episode_number).padStart(2, '0')}`,
+              sourceDir: videoDir,
+              sourceEntries: dirEntries
+            });
           }
         }
       }

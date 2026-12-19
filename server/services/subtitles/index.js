@@ -15,6 +15,7 @@ const { SUBTITLE_EXTENSIONS } = require('../../utils/fileUtils');
 const { decodeSubtitleBuffer, validateSubtitleContent, detectSubtitleFormat, parseSubtitles, serializeSubtitles } = require('./parser');
 const { syncMovieSubtitles, syncEpisodeSubtitles, autoHealMissingSubtitles } = require('./sync');
 const subtitleSyncService = require('./subtitleSyncService');
+const { validateSubtitleLanguage } = require('./languageCheck');
 
 const openSubtitles = require('./providers/openSubtitles');
 const subdl = require('./providers/subdl');
@@ -255,8 +256,19 @@ const validateSubtitleSync = async ({
   mediaId: _mediaId = null,
   allowRepair = true
 }) => {
-  if (!videoPath || !fs.existsSync(videoPath) || !content) {
+  if (!content) {
     return { ok: true, content, format, verification: null, skipped: true };
+  }
+
+  // Reject wrong-language or partially translated subtitles before saving.
+  const languageCheck = validateSubtitleLanguage(content, langCode);
+  if (!languageCheck.ok) {
+    console.warn('%s', safeLogValue(`[SubtitleService] Rejected subtitle with wrong/partial language for "${langCode}": ${languageCheck.reason}`).replace(/\n|\r/g, ''));
+    return { ok: false, content, format, verification: null, language: languageCheck, reason: languageCheck.reason };
+  }
+
+  if (!videoPath || !fs.existsSync(videoPath)) {
+    return { ok: true, content, format, verification: null, language: languageCheck, skipped: true };
   }
 
   const base = path.parse(videoPath).name.replace(/\.+$/, '');
