@@ -13,7 +13,8 @@ const {
   applyDriftRepair,
   restoreBackup,
   reclassifyForcedSubtitles,
-  autoRepairSubtitles
+  autoRepairSubtitles,
+  findOptimalReferenceTrack
 } = require('../server/services/subtitles/subtitleSyncService');
 
 test('Subtitle Metadata & Tokenizer Suite', async (t) => {
@@ -160,6 +161,30 @@ test('Robust Subtitle Synchronization Engine Suite', async (t) => {
     assert(result.confidence >= 0.70, `Drift confidence should be >= 0.70, got ${result.confidence}`);
   });
 
+  await t.test('detects framerate drift with extra ad cues in reference and translated cue lengths', () => {
+    const cleanRef = generateCues(80, 60, 25, 2.5);
+    const refWithAds = [
+      { id: 0, startMs: 2000, endMs: 7000, text: 'Downloaded from YTS.BZ' },
+      { id: 0, startMs: 8000, endMs: 13000, text: 'Visit YTS.BZ for more releases' },
+      ...cleanRef
+    ];
+    // ~24 fps timings placed on a 23.976 fps release
+    const stretch = 24 / 23.976;
+    const targetCues = cleanRef.map((c, i) => {
+      const startMs = Math.round(c.startMs * stretch);
+      return {
+        ...c,
+        startMs,
+        endMs: startMs + (i % 2 === 0 ? 1900 : 3200),
+        text: `Vertaalde regel ${i + 1}`
+      };
+    });
+
+    const result = compareSubtitlesRobust(targetCues, refWithAds, 2400);
+    assert.strictEqual(result.status, 'drift_detected');
+    assert(Math.abs(result.driftSlope - (stretch - 1)) < 0.0005, `Expected slope near ${stretch - 1}, got ${result.driftSlope}`);
+  });
+
   await t.test('detects cut mismatch / edition mismatch when subtitle only covers fraction of video', () => {
     const shortCues = generateCues(10, 60, 20, 2.0); // Ends at 260s out of a 2 hour (7200s) movie
     const longVideo = 7200;
@@ -294,6 +319,42 @@ Second line at two minutes.
     // Timestamps should have scaled
     assert(cues[1].startMs !== 120000, 'Second cue should have stretched timing');
   });
+
+  await t.test('applies residual offset correction during drift repair', async () => {
+    fs.writeFileSync(targetPath, `1
+00:01:40,000 --> 00:01:42,000
+Single line.
+
+`, 'utf8');
+
+    await applyDriftRepair(targetPath, 0.01, { offsetSeconds: 2 });
+
+    const { cues } = parseSubtitles(fs.readFileSync(targetPath, 'utf8'));
+    // 100000 * (1 - 0.01) - 2000 = 97000
+    assert.strictEqual(cues[0].startMs, 97000);
+  });
+});
+
+test('Reference subtitle selection avoids using translations against the English source', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'atlas-sync-ref-'));
+  const makeSrt = (prefix) => Array.from({ length: 25 }, (_, i) => {
+    const start = (i + 1) * 10;
+    const fmt = (s) => `00:${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')},000`;
+    return `${i + 1}\n${fmt(start)} --> ${fmt(start + 2)}\n${prefix} line ${i + 1}\n`;
+  }).join('\n');
+
+  try {
+    fs.writeFileSync(path.join(dir, 'Movie (2026).en.srt'), makeSrt('English'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'Movie (2026).nl.srt'), makeSrt('Dutch'), 'utf8');
+
+    const enRef = await findOptimalReferenceTrack(dir, 'Movie (2026).en.srt', 0);
+    assert.strictEqual(enRef, null, 'English track must not be judged against a translated track');
+
+    const nlRef = await findOptimalReferenceTrack(dir, 'Movie (2026).nl.srt', 0);
+    assert.strictEqual(nlRef?.filename, 'Movie (2026).en.srt');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('Forced Subtitle Classification & False-Positive Elimination Suite', async (t) => {

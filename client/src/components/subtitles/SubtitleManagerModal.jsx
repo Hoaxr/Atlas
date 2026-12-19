@@ -161,7 +161,8 @@ export default function SubtitleManagerModal({
         mediaType,
         mediaId,
         filename: track.filename,
-        slope: track.syncDrift
+        slope: track.syncDrift,
+        offsetSeconds: track.syncOffset || 0
       });
       if (res.data?.status === 'success') {
         const v = res.data.data?.verification;

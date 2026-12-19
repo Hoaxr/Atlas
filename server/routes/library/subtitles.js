@@ -425,7 +425,7 @@ router.post('/repair/offset', async (req, res, next) => {
  */
 router.post('/repair/drift', async (req, res, next) => {
   try {
-    const { mediaType, mediaId, filename, slope, anchorMs } = req.body;
+    const { mediaType, mediaId, filename, slope, anchorMs, offsetSeconds } = req.body;
     if (!mediaType || !mediaId || !filename || slope === undefined) {
       return res.status(400).json({ status: 'error', message: 'Missing required parameters' });
     }
@@ -434,7 +434,8 @@ router.post('/repair/drift', async (req, res, next) => {
       mediaId: parseInt(mediaId, 10),
       filename,
       slope,
-      anchorMs: anchorMs || 0
+      anchorMs: anchorMs || 0,
+      offsetSeconds: offsetSeconds || 0
     });
     res.json({ status: 'success', data: result });
   } catch (err) {

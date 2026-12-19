@@ -125,12 +125,16 @@ const findOptimalReferenceTrack = async (subDir, currentFilename, videoDurationM
 
     if (candidates.length === 0) return null;
 
+    // A translated track must never be used to "correct" the English source track,
+    // otherwise a drifted translation would drag the original off-sync.
+    const currentMeta = parseSubtitleMetadata(currentFilename || '');
     const scored = [];
 
     for (const candFile of candidates) {
       const candPath = path.join(subDir, candFile);
       const meta = parseSubtitleMetadata(candFile);
       if (excludeLang && meta.langCode === excludeLang) continue;
+      if (currentMeta.langCode === 'en' && meta.langCode !== 'en') continue;
 
       let cues;
       try {
@@ -177,8 +181,141 @@ const findOptimalReferenceTrack = async (subDir, currentFilename, videoDurationM
 };
 
 /**
+ * True when another subtitle in the directory can be used as a timing reference
+ * for the given track (mirrors the rules in findOptimalReferenceTrack).
+ */
+const hasUsableReferenceTrack = (currentFilename, filenames) => {
+  const currentMeta = parseSubtitleMetadata(currentFilename || '');
+  return (filenames || []).some((file) => {
+    if (file === currentFilename) return false;
+    const lower = String(file).toLowerCase();
+    if (!lower.endsWith('.srt') && !lower.endsWith('.vtt')) return false;
+    if (lower.endsWith('.bak') || lower.endsWith('.tmp')) return false;
+    const meta = parseSubtitleMetadata(file);
+    if (meta.langCode === currentMeta.langCode) return false;
+    if (currentMeta.langCode === 'en' && meta.langCode !== 'en') return false;
+    return true;
+  });
+};
+
+/**
+ * Fits a linear model `delta = intercept + slope * targetTime` to sampled cue pairs.
+ * `delta` is target start - reference start, so the corrected target timing is
+ * `t * (1 - slope) - intercept`.
+ */
+const fitLinearDelta = (points) => {
+  const n = points.length;
+  if (n === 0) return null;
+
+  const meanT = points.reduce((acc, p) => acc + p.t, 0) / n;
+  const meanDelta = points.reduce((acc, p) => acc + p.delta, 0) / n;
+
+  let num = 0;
+  let den = 0;
+  for (const p of points) {
+    num += (p.t - meanT) * (p.delta - meanDelta);
+    den += Math.pow(p.t - meanT, 2);
+  }
+  const slope = den !== 0 ? num / den : 0;
+  const intercept = meanDelta - slope * meanT;
+
+  let ssTot = 0;
+  let ssRes = 0;
+  let residualMad = 0;
+  for (const p of points) {
+    const fitted = intercept + slope * p.t;
+    ssTot += Math.pow(p.delta - meanDelta, 2);
+    ssRes += Math.pow(p.delta - fitted, 2);
+    residualMad += Math.abs(p.delta - fitted);
+  }
+  residualMad /= n;
+  const r2 = ssTot > 0 ? Math.max(0, 1 - (ssRes / ssTot)) : 1;
+
+  const deltas = points.map(p => p.delta).sort((a, b) => a - b);
+  const medianDelta = deltas[Math.floor(deltas.length / 2)];
+  const mad = deltas.reduce((acc, d) => acc + Math.abs(d - medianDelta), 0) / deltas.length;
+
+  return {
+    matchedCount: n,
+    medianDelta,
+    minDelta: deltas[0],
+    maxDelta: deltas[deltas.length - 1],
+    mad,
+    slope,
+    intercept,
+    r2,
+    residualMad
+  };
+};
+
+/**
+ * Finds the best linear alignment between two cue lists while tolerating a small
+ * constant index offset (e.g. promotional/credit cues present in only one file).
+ * Comparing cues by index is immune to translated cue durations differing slightly.
+ */
+const findBestIndexAlignedFit = (targetCues, refCues, samplePcts, videoDurationMs) => {
+  const maxShift = Math.min(12, Math.max(3, Math.abs(targetCues.length - refCues.length) + 3));
+  let best = null;
+
+  for (let shift = -maxShift; shift <= maxShift; shift++) {
+    const points = [];
+    for (const pct of samplePcts) {
+      const i = Math.min(targetCues.length - 1, Math.max(0, Math.floor(targetCues.length * pct)));
+      const j = i + shift;
+      if (j < 0 || j >= refCues.length) continue;
+      const tc = targetCues[i];
+      const rc = refCues[j];
+      if (!tc || !rc) continue;
+      const tDur = (tc.endMs - tc.startMs) / 1000;
+      const rDur = (rc.endMs - rc.startMs) / 1000;
+      if (tDur <= 0 || rDur <= 0) continue;
+      const maxDur = Math.max(tDur, rDur);
+      if (maxDur > 2 && Math.min(tDur, rDur) < maxDur * 0.35) continue;
+      points.push({
+        t: tc.startMs / 1000,
+        delta: (tc.startMs - rc.startMs) / 1000
+      });
+    }
+    if (points.length < 6) continue;
+
+    const fit = fitLinearDelta(points);
+    if (!fit) continue;
+    const videoDurSec = (videoDurationMs > 0 ? videoDurationMs : targetCues[targetCues.length - 1].endMs) / 1000;
+    const candidate = {
+      ...fit,
+      totalSampled: samplePcts.length,
+      totalDriftSec: fit.slope * videoDurSec,
+      indexShift: shift
+    };
+
+    if (!best) {
+      best = candidate;
+      continue;
+    }
+
+    // Pick the lowest residual fit; on near-ties prefer more samples, then the
+    // smallest index shift so evenly-spaced cue lists do not pick a shifted fit.
+    if (candidate.residualMad < best.residualMad - 0.05) {
+      best = candidate;
+    } else if (Math.abs(candidate.residualMad - best.residualMad) <= 0.05) {
+      if (candidate.matchedCount !== best.matchedCount) {
+        if (candidate.matchedCount > best.matchedCount) best = candidate;
+      } else if (Math.abs(candidate.indexShift) < Math.abs(best.indexShift)) {
+        best = candidate;
+      } else if (Math.abs(candidate.indexShift) === Math.abs(best.indexShift) && candidate.r2 > best.r2) {
+        best = candidate;
+      }
+    }
+  }
+
+  return best;
+};
+
+/**
  * Robust Cross-Track Cue Alignment
- * Uses a coarse histogram cluster search (up to ±60s) followed by fine multi-point sampling (5% to 95%).
+ * Uses index-aligned linear regression (handles constant offsets, framerate drift and
+ * extra/missing ad cues), falling back to histogram clustering for same-offset tracks
+ * with mismatched cue segmentation.
  */
 const performCrossTrackAlignment = (targetCues, refCues, videoDurationMs) => {
   const cleanTargetCues = targetCues.filter(c => !isCreditCue(c));
@@ -254,11 +391,16 @@ const performCrossTrackAlignment = (targetCues, refCues, videoDurationMs) => {
   }
 
   // -------------------------------------------------------------
-  // STAGE B: Dual Hypothesis Sampling (Offset vs Drift)
+  // STAGE B: Index-Aligned Linear Regression (offset + framerate drift)
   // -------------------------------------------------------------
   const samplePcts = [0.05, 0.10, 0.15, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.75, 0.80, 0.85, 0.90, 0.93, 0.96];
 
-  // Hypothesis 1: Coarse Offset Alignment (for constant shift or in_sync)
+  const indexFit = findBestIndexAlignedFit(cleanTargetCues, cleanRefCues, samplePcts, videoDurationMs);
+  if (indexFit && indexFit.residualMad <= 0.6) {
+    return indexFit;
+  }
+
+  // Hypothesis 1: Coarse Offset Alignment (fallback for mismatched cue segmentation)
   const ptsOffset = [];
   for (const pct of samplePcts) {
     const idx = Math.min(cleanTargetCues.length - 1, Math.max(0, Math.floor(cleanTargetCues.length * pct)));
@@ -286,83 +428,6 @@ const performCrossTrackAlignment = (targetCues, refCues, videoDurationMs) => {
     if (bestRef) ptsOffset.push(bestRef);
   }
 
-  // Hypothesis 2: Monotonic Index Alignment (for gradual framerate drift)
-  const ptsDrift = [];
-  for (const pct of samplePcts) {
-    const idx = Math.min(cleanTargetCues.length - 1, Math.max(0, Math.floor(cleanTargetCues.length * pct)));
-    const targetCue = cleanTargetCues[idx];
-    const targetDur = (targetCue.endMs - targetCue.startMs) / 1000;
-    const centerRefIdx = Math.min(cleanRefCues.length - 1, Math.max(0, Math.floor(cleanRefCues.length * pct)));
-
-    let bestRef = null;
-    let minScore = 9999;
-
-    for (let j = Math.max(0, centerRefIdx - 4); j <= Math.min(cleanRefCues.length - 1, centerRefIdx + 4); j++) {
-      const refCue = cleanRefCues[j];
-      const deltaSec = (targetCue.startMs - refCue.startMs) / 1000;
-      const refDur = (refCue.endMs - refCue.startMs) / 1000;
-      const durDiff = Math.abs(targetDur - refDur);
-      if (durDiff > 1.0) continue;
-
-      const score = Math.abs(j - centerRefIdx) * 0.5 + durDiff;
-      if (score < minScore) {
-        minScore = score;
-        bestRef = { t: targetCue.startMs / 1000, delta: deltaSec };
-      }
-    }
-    if (bestRef) ptsDrift.push(bestRef);
-  }
-
-  // Evaluate Drift Hypothesis
-  let driftAnalysis = null;
-  if (ptsDrift.length >= 6) {
-    const n = ptsDrift.length;
-    const meanT = ptsDrift.reduce((acc, p) => acc + p.t, 0) / n;
-    const meanDelta = ptsDrift.reduce((acc, p) => acc + p.delta, 0) / n;
-
-    let num = 0, den = 0;
-    for (const p of ptsDrift) {
-      num += (p.t - meanT) * (p.delta - meanDelta);
-      den += Math.pow(p.t - meanT, 2);
-    }
-    const slope = den !== 0 ? num / den : 0;
-    const intercept = meanDelta - slope * meanT;
-    const videoDurSec = (videoDurationMs > 0 ? videoDurationMs : (cleanTargetCues[cleanTargetCues.length - 1].endMs)) / 1000;
-    const totalDriftSec = slope * videoDurSec;
-
-    let ssTot = 0, ssRes = 0;
-    for (const p of ptsDrift) {
-      const fitted = intercept + slope * p.t;
-      ssTot += Math.pow(p.delta - meanDelta, 2);
-      ssRes += Math.pow(p.delta - fitted, 2);
-    }
-    const r2 = ssTot > 0 ? Math.max(0, 1 - (ssRes / ssTot)) : 1;
-    const residualMad = ptsDrift.reduce((acc, p) => acc + Math.abs(p.delta - (intercept + slope * p.t)), 0) / n;
-
-    const deltas = ptsDrift.map(p => p.delta).sort((a, b) => a - b);
-    const medianDelta = deltas[Math.floor(deltas.length / 2)];
-    const mad = deltas.reduce((acc, d) => acc + Math.abs(d - medianDelta), 0) / deltas.length;
-
-    driftAnalysis = {
-      matchedCount: n,
-      totalSampled: samplePcts.length,
-      medianDelta,
-      minDelta: deltas[0],
-      maxDelta: deltas[deltas.length - 1],
-      mad,
-      slope,
-      intercept,
-      totalDriftSec,
-      r2,
-      residualMad
-    };
-  }
-
-  // If drift hypothesis has strong fit (R^2 >= 0.70 and significant slope and low residual)
-  if (driftAnalysis && Math.abs(driftAnalysis.slope) >= 0.0008 && driftAnalysis.r2 >= 0.70 && driftAnalysis.residualMad <= 1.0) {
-    return driftAnalysis;
-  }
-
   // Otherwise evaluate offset hypothesis
   if (ptsOffset.length >= 5) {
     const deltas = ptsOffset.map(p => p.delta).sort((a, b) => a - b);
@@ -384,7 +449,7 @@ const performCrossTrackAlignment = (targetCues, refCues, videoDurationMs) => {
     };
   }
 
-  return driftAnalysis || null;
+  return indexFit;
 };
 
 /**
@@ -582,6 +647,7 @@ const verifySubtitleContentSync = async ({ filePath, rawContent, subFilename, me
       } = alignResult;
 
       const roundedOffset = Math.round(medianDelta * 100) / 100;
+      const roundedIntercept = Math.round((Number.isFinite(intercept) ? intercept : medianDelta) * 100) / 100;
       const roundedDrift = Math.round(totalDriftSec * 100) / 100;
 
       // 1. Framerate Drift Detection: significant total drift + strong linear correlation
@@ -605,7 +671,7 @@ const verifySubtitleContentSync = async ({ filePath, rawContent, subFilename, me
           synced: false,
           confidence,
           qualityScore: qScore,
-          offsetSeconds: roundedOffset,
+          offsetSeconds: roundedIntercept,
           driftSeconds: roundedDrift,
           slope,
           intercept,
@@ -798,7 +864,7 @@ const saveSyncResult = async (mediaType, mediaId, subFilename, subPath, syncResu
       langName,
       syncResult.status || 'unknown',
       syncResult.offsetSeconds || 0,
-      syncResult.driftSeconds || 0,
+      Number.isFinite(syncResult.slope) ? syncResult.slope : 0,
       syncResult.confidence || 0,
       syncResult.method || 'unknown',
       syncResult.qualityScore || null,
@@ -864,9 +930,12 @@ const verifyAllSubtitlesForMedia = async (mediaType, mediaId, { force = false } 
 
     const subPath = path.join(mediaDir, filename);
 
-    // Incremental optimization: skip re-analysis if already verified in_sync and unchanged
+    // Incremental optimization: skip re-analysis if already verified in_sync and unchanged.
+    // Weak audio-only verifications are re-checked once a sibling timing reference exists.
     const prev = existingMap.get(filename);
-    if (!force && prev && prev.sync_status === 'in_sync') {
+    const strongSyncMethod = ['cross_track_alignment', 'density_check', 'manual'].includes(prev?.sync_method);
+    const needsReferenceRecheck = !strongSyncMethod && hasUsableReferenceTrack(filename, subFiles);
+    if (!force && prev && prev.sync_status === 'in_sync' && !needsReferenceRecheck) {
       try {
         const stat = await fsp.stat(subPath);
         if (stat.size === prev.file_size) {
@@ -1135,6 +1204,7 @@ const applyDriftRepair = async (arg1, arg2, arg3) => {
     anchorMs = params.anchorMs || 0;
     options = params;
   }
+  const offsetSeconds = parseFloat(options.offsetSeconds) || 0;
 
   if (isNaN(slopeNum) || Math.abs(slopeNum) < 0.0001 || Math.abs(slopeNum) > 0.15) {
     throw new Error('Invalid drift slope value.');
@@ -1174,9 +1244,10 @@ const applyDriftRepair = async (arg1, arg2, arg3) => {
   }
 
   const scaleFactor = 1 - slopeNum;
+  const offsetMs = Math.round(offsetSeconds * 1000);
   const stretchedCues = cues.map(c => {
-    const newStart = Math.max(0, Math.round((c.startMs - anchorMs) * scaleFactor + anchorMs));
-    const newEnd = Math.max(newStart + 100, Math.round((c.endMs - anchorMs) * scaleFactor + anchorMs));
+    const newStart = Math.max(0, Math.round((c.startMs - anchorMs) * scaleFactor + anchorMs) - offsetMs);
+    const newEnd = Math.max(newStart + 100, Math.round((c.endMs - anchorMs) * scaleFactor + anchorMs) - offsetMs);
     return {
       ...c,
       startMs: newStart,
@@ -1579,7 +1650,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
 
   // Step 3: Fetch repairable drift candidates
   const driftCandidates = db.prepare(`
-    SELECT id, media_type, media_id, filename, file_path, sync_drift, sync_confidence
+    SELECT id, media_type, media_id, filename, file_path, sync_offset, sync_drift, sync_confidence
     FROM subtitle_tracks
     WHERE sync_status = 'drift_detected'
       AND (is_forced IS NULL OR is_forced = 0)
@@ -1625,7 +1696,8 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
         mediaType: track.media_type,
         mediaId: track.media_id,
         filename: track.filename,
-        slope: track.sync_drift
+        slope: track.sync_drift,
+        offsetSeconds: track.sync_offset || 0
       });
       driftRepaired++;
     } catch (err) {
