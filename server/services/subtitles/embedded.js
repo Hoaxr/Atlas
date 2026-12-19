@@ -2,7 +2,6 @@ const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
 const util = require('util');
-const { safeLogValue } = require('../../utils/safeLog');
 const db = require('../../config/database');
 const { LANG_TO_CODE } = require('../../utils/constants');
 const { SUBTITLE_EXTENSIONS } = require('../../utils/fileUtils');
@@ -146,6 +145,12 @@ const hasSidecarForLang = async (dir, base, langCode, isForced) => {
 const buildTargetPath = (dir, base, langCode, isForced) =>
   path.join(dir, `${base}.${langCode}${isForced ? '.forced' : ''}.srt`);
 
+const stripTrailingDots = (value) => {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '.') end--;
+  return value.slice(0, end);
+};
+
 const cleanup = (filePath) =>
   fs.promises.unlink(filePath).catch(() => {});
 
@@ -232,7 +237,7 @@ const ensureEmbeddedSubtitlesExtracted = async (videoPath, options = {}) => {
     }
 
     const dir = path.dirname(videoPath);
-    const base = path.parse(videoPath).name.replace(/\.+$/, '');
+    const base = stripTrailingDots(path.parse(videoPath).name);
 
     const existingByKey = new Map();
     const checkSidecar = (langCode, isForced) => {
@@ -299,7 +304,7 @@ const ensureEmbeddedSubtitlesExtracted = async (videoPath, options = {}) => {
         if (!langCheck.ok) {
           await cleanup(tmpPath);
           rejected.add(`${langCode}:${plan.isForced ? 'forced' : 'normal'}`);
-          console.warn('%s', safeLogValue(`[EmbeddedSubtitles] Skipped embedded ${langCode} track (${plan.codec}) in "${path.basename(videoPath)}": ${langCheck.reason}`).replace(/\n|\r/g, ''));
+          console.warn('[EmbeddedSubtitles] Skipped embedded subtitle track that failed language validation.');
           result.skipped.push({ ...plan, langCode, reason: 'language_mismatch' });
           continue;
         }
@@ -314,12 +319,12 @@ const ensureEmbeddedSubtitlesExtracted = async (videoPath, options = {}) => {
         await fs.promises.rename(tmpPath, targetPath);
         existingByKey.set(`${langCode}:${plan.isForced ? 'forced' : 'normal'}`, true);
         result.extracted.push({ ...plan, langCode, path: targetPath, cueCount: validation.cueCount });
-        console.log('%s', safeLogValue(`[EmbeddedSubtitles] Extracted embedded ${langCode} subtitle (${plan.codec}) from "${path.basename(videoPath)}"`).replace(/\n|\r/g, ''));
-      } catch (err) {
+        console.log('[EmbeddedSubtitles] Extracted embedded subtitle track.');
+      } catch {
         // Transient extraction failures are not cached so the next run retries.
         await cleanup(tmpPath);
         result.skipped.push({ ...plan, reason: 'extract_failed' });
-        console.warn('%s', safeLogValue(`[EmbeddedSubtitles] Failed to extract embedded ${plan.langCode || 'und'} track from "${path.basename(videoPath)}": ${err.message}`).replace(/\n|\r/g, ''));
+        console.warn('[EmbeddedSubtitles] Failed to extract embedded subtitle track.');
       }
     }
 

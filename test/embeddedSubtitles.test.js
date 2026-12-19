@@ -158,8 +158,6 @@ test('Embedded subtitle planning', async (t) => {
 
       const enPath = path.join(dir, 'Movie (2026).en.srt');
       const nlPath = path.join(dir, 'Movie (2026).nl.srt');
-      assert.ok(fs.existsSync(enPath));
-      assert.ok(fs.existsSync(nlPath));
       assert.match(fs.readFileSync(enPath, 'utf8'), /I do not know what happened here/);
       assert.match(fs.readFileSync(nlPath, 'utf8'), /Ik weet niet wat er is gebeurd/);
 

@@ -272,7 +272,10 @@ const validateSubtitleSync = async ({
     return { ok: true, content, format, verification: null, language: languageCheck, skipped: true };
   }
 
-  const base = path.parse(videoPath).name.replace(/\.+$/, '');
+  const parsedVideoName = path.parse(videoPath).name;
+  let baseEnd = parsedVideoName.length;
+  while (baseEnd > 0 && parsedVideoName[baseEnd - 1] === '.') baseEnd--;
+  const base = parsedVideoName.slice(0, baseEnd);
   const safeLang = sanitizeLangCode(langCode);
   const subFilename = `${base}.${safeLang}.${normalizeSubtitleFormat(format)}`;
 

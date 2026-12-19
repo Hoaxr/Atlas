@@ -109,7 +109,7 @@ test('refreshArtist scans the artist folder and links downloaded tracks to album
 
 test('getAlbumCoverUrl does not cache transient Cover Art Archive failures', async () => {
   const originalGet = axios.get;
-  const mbid = 'test-transient-cover-mbid';
+  const mbid = '11111111-2222-3333-4444-555555555555';
   let calls = 0;
   axios.get = async () => {
     calls++;

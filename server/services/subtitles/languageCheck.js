@@ -75,7 +75,8 @@ const countMatches = (text, pattern) => {
 
 const classifyLatinCues = (cleaned, { target = null, minBestMatch = 2 } = {}) => {
   const codes = Object.keys(LATIN_STOPWORDS);
-  const counts = Object.fromEntries(codes.map((code) => [code, 0]));
+  const knownTarget = codes.includes(target) ? target : null;
+  const counts = new Map(codes.map((code) => [code, 0]));
   let scorable = 0;
 
   for (const text of cleaned) {
@@ -92,23 +93,23 @@ const classifyLatinCues = (cleaned, { target = null, minBestMatch = 2 } = {}) =>
       for (const token of tokenSet) {
         if (LATIN_STOPWORDS[code].has(token)) matched++;
       }
-      if (code === target) targetCount = matched;
+      if (code === knownTarget) targetCount = matched;
       if (matched > bestCount) {
         bestCount = matched;
         bestLang = code;
-      } else if (target && matched === bestCount && code === target) {
-        bestLang = target;
+      } else if (knownTarget && matched === bestCount && code === knownTarget) {
+        bestLang = knownTarget;
       }
     }
 
-    if (target && targetCount >= 1 && targetCount >= bestCount) {
-      counts[target]++;
-    } else if (bestLang && bestLang !== target && bestCount >= minBestMatch) {
-      counts[bestLang]++;
+    if (knownTarget && targetCount >= 1 && targetCount >= bestCount) {
+      counts.set(knownTarget, (counts.get(knownTarget) || 0) + 1);
+    } else if (bestLang && bestLang !== knownTarget && bestCount >= minBestMatch) {
+      counts.set(bestLang, (counts.get(bestLang) || 0) + 1);
     }
   }
 
-  return { counts, scorable };
+  return { counts: Object.fromEntries(counts), scorable };
 };
 
 const SCRIPT_LANGUAGES = [

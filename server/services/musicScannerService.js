@@ -15,6 +15,7 @@ const { findAllAudioFiles, readAudioTags, isIgnoredMusicDir } = require('./music
 const musicLibraryService = require('./musicLibraryService');
 const musicMetadataService = require('./musicMetadataService');
 const imageService = require('./imageService');
+const { safeLogValue } = require('../utils/safeLog');
 
 const MAX_CUE_CACHE = 200;
 const cueFolderCache = new Map();
@@ -680,7 +681,7 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null, option
         });
       }
     } catch (err) {
-      console.error(`[MusicScanner] Failed processing file ${filePath}:`, err.message);
+      console.error('%s', safeLogValue(`[MusicScanner] Failed processing file ${filePath}: ${err.message}`).replace(/\n|\r/g, ''));
       results.errors.push(`Failed to scan ${path.basename(filePath)}: ${err.message}`);
     }
   }

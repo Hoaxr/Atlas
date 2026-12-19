@@ -328,15 +328,18 @@ const NO_COVER = '__no_cover__';
 const albumCoverLookups = new Map();
 
 const getAlbumCoverUrl = async (mbid) => {
-  if (!mbid) return null;
-  const cacheKey = `cover:${mbid}`;
+  const safeMbid = String(mbid || '').trim();
+  if (!UUID_REGEX.test(safeMbid)) return null;
+  const cacheKey = `cover:${safeMbid}`;
   const cached = getCached(cacheKey);
   if (cached !== null) return cached === NO_COVER ? null : cached;
   if (albumCoverLookups.has(cacheKey)) return albumCoverLookups.get(cacheKey);
 
   const lookup = (async () => {
     try {
-      const res = await axios.get(`${CAA_BASE}/release-group/${mbid}`, {
+      const coverUrl = new URL(`/release-group/${safeMbid}`, CAA_BASE);
+      if (coverUrl.origin !== CAA_BASE) return null;
+      const res = await axios.get(coverUrl.toString(), {
         headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
         timeout: 12000,
       });

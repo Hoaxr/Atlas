@@ -74,11 +74,17 @@ const addMovie = async (tmdbId, rootFolderPath = null) => {
       );
     };
 
-    let libraryRoot = rootFolderPath;
+    // A caller may request a specific root, but only configured library roots are allowed.
+    // Use the stored root string (not the request value) when building output paths.
+    const requestedRoot = rootFolderPath ? path.resolve(rootFolderPath) : null;
+    const configuredRequestedRoot = requestedRoot
+      ? paths.find(p => path.resolve(p.path) === requestedRoot)
+      : null;
+    let libraryRoot = configuredRequestedRoot?.path || null;
     if (!libraryRoot) {
       if (paths.length > 0) {
-        libraryRoot = paths.find(p => p.type === 'movies')?.path 
-          || paths.find(p => p.path.toLowerCase().includes('movie'))?.path 
+        libraryRoot = paths.find(p => p.type === 'movies')?.path
+          || paths.find(p => p.path.toLowerCase().includes('movie'))?.path
           || paths[0].path;
       }
     }
