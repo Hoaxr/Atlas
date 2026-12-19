@@ -638,7 +638,7 @@ const getMissingAlbums = () =>
     ORDER BY a.name COLLATE NOCASE ASC, al.year ASC
   `).all();
 
-const refreshArtist = async (artistId) => {
+const refreshArtist = async (artistId, { scanFiles = true } = {}) => {
   const artist = db.prepare('SELECT * FROM music_artists WHERE id = ?').get(artistId);
   if (!artist) return null;
 
@@ -720,7 +720,16 @@ const refreshArtist = async (artistId) => {
   } catch { /* ignore */ }
 
   if (fresh.releaseGroups?.length > 0) {
-    await syncArtistAlbums(artist.id, fresh.releaseGroups, { insertMissing: Boolean(artist.monitored) });
+    await syncArtistAlbums(artist.id, fresh.releaseGroups);
+  }
+
+  if (scanFiles) {
+    try {
+      const { scanMusicLibrary } = require('./musicScannerService');
+      await scanMusicLibrary(null, null, { artistId: artist.id });
+    } catch (err) {
+      console.warn(`[MusicMetadata] Could not scan local files for ${artist.name}:`, err.message);
+    }
   }
 
   eventBus.emit({ type: 'MUSIC_ARTIST_UPDATED', artistId: artist.id });

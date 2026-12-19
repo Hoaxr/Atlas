@@ -94,7 +94,7 @@ const isInsideRoot = (root, p) => {
   return !rel.startsWith('..') && !path.isAbsolute(rel);
 };
 
-const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
+const scanMusicLibrary = async (onProgress = null, checkCancelled = null, options = {}) => {
   const musicPaths = db.prepare("SELECT * FROM library_paths WHERE type = 'music'").all();
 
   const results = {
@@ -111,25 +111,35 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
   };
 
   const touchedArtistIds = new Set();
+  const targetArtistId = options?.artistId ? Number(options.artistId) : null;
+  const targetArtist = targetArtistId
+    ? db.prepare('SELECT * FROM music_artists WHERE id = ?').get(targetArtistId)
+    : null;
+  if (targetArtistId && !targetArtist) return results;
 
   if (!musicPaths || musicPaths.length === 0) {
     return results;
   }
 
-  // Make sure every tracked artist has its folder on disk, so dropped-in files are
-  // picked up by this scan (and so artists added earlier get their folder created).
-  try {
-    const createdFolders = musicLibraryService.ensureAllArtistFolders();
-    if (createdFolders > 0) console.log(`[MusicScanner] Ensured ${createdFolders} artist folder(s) (created/relinked).`);
-  } catch (err) {
-    console.warn('[MusicScanner] Failed to ensure artist folders:', err.message);
-  }
+  let targetFolder = null;
+  if (targetArtist) {
+    targetFolder = musicLibraryService.ensureArtistFolder(targetArtist);
+  } else {
+    // Make sure every tracked artist has its folder on disk, so dropped-in files are
+    // picked up by this scan (and so artists added earlier get their folder created).
+    try {
+      const createdFolders = musicLibraryService.ensureAllArtistFolders();
+      if (createdFolders > 0) console.log(`[MusicScanner] Ensured ${createdFolders} artist folder(s) (created/relinked).`);
+    } catch (err) {
+      console.warn('[MusicScanner] Failed to ensure artist folders:', err.message);
+    }
 
-  // Automatically merge and clean up any duplicate or featuring artists sharing a folder path
-  try {
-    consolidateDuplicateArtists(db);
-  } catch (err) {
-    console.warn('[MusicScanner] Failed to consolidate duplicate artists:', err.message);
+    // Automatically merge and clean up any duplicate or featuring artists sharing a folder path
+    try {
+      consolidateDuplicateArtists(db);
+    } catch (err) {
+      console.warn('[MusicScanner] Failed to consolidate duplicate artists:', err.message);
+    }
   }
 
   const defaultProfile = db.prepare('SELECT id FROM music_quality_profiles ORDER BY id ASC LIMIT 1').get();
@@ -152,6 +162,17 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
 
       if (onProgress) {
         onProgress({ currentPhase: `Discovering artist folders and audio files in ${path.basename(libPath.path)}...`, processedFiles: 0, totalFiles: 0 });
+      }
+
+      if (targetArtistId) {
+        if (!targetFolder || !isInsideRoot(libPath.path, targetFolder)) continue;
+        const files = await findAllAudioFiles(targetFolder);
+        if (files.length === 0) {
+          results.emptyPaths.push({ path: targetFolder, error: 'No audio files found' });
+        } else {
+          allAudioFiles.push(...files);
+        }
+        continue;
       }
 
       // Discover all top-level artist directories under this music root (even if completely empty)
@@ -669,7 +690,9 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
     onProgress({ currentPhase: 'Checking for deleted music files...', processedFiles: processed, totalFiles: allAudioFiles.length });
   }
 
-  const existingDownloadTracks = db.prepare('SELECT id, album_id, file_path FROM music_tracks WHERE file_path IS NOT NULL').all();
+  const existingDownloadTracks = targetArtistId
+    ? db.prepare('SELECT id, album_id, file_path FROM music_tracks WHERE file_path IS NOT NULL AND artist_id = ?').all(targetArtistId)
+    : db.prepare('SELECT id, album_id, file_path FROM music_tracks WHERE file_path IS NOT NULL').all();
   const affectedAlbumIds = new Set();
 
   for (const trk of existingDownloadTracks) {
@@ -720,7 +743,7 @@ const scanMusicLibrary = async (onProgress = null, checkCancelled = null) => {
 
       try {
         const preCount = db.prepare('SELECT COUNT(*) as count FROM music_albums WHERE artist_id = ?').get(artistId)?.count || 0;
-        await musicLibraryService.refreshArtist(artistId);
+        await musicLibraryService.refreshArtist(artistId, { scanFiles: false });
         const postCount = db.prepare('SELECT COUNT(*) as count FROM music_albums WHERE artist_id = ?').get(artistId)?.count || 0;
         if (postCount > preCount) {
           results.addedAlbumsCount += (postCount - preCount);

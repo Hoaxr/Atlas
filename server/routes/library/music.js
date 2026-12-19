@@ -276,6 +276,17 @@ router.get('/albums/:idOrMbid/cover', async (req, res) => {
 
         // 3. Fall back to known URL or Cover Art Archive by MBID
         if (!extracted) {
+          const resolveFreshCoverUrl = async () => {
+            let coverUrl = album.mbid ? await musicMetadataService.getAlbumCoverUrl(album.mbid) : null;
+            if (!coverUrl) {
+              const artist = db.prepare('SELECT name FROM music_artists WHERE id = ?').get(album.artist_id);
+              if (artist?.name && album.title) {
+                coverUrl = await musicMetadataService.searchExternalAlbumCover(artist.name, album.title);
+              }
+            }
+            return coverUrl;
+          };
+
           let coverUrl = null;
           if (
             album.cover_path &&
@@ -283,20 +294,24 @@ router.get('/albums/:idOrMbid/cover', async (req, res) => {
             !album.cover_path.includes('/images/artist/')
           ) {
             coverUrl = album.cover_path;
-          } else if (album.mbid) {
-            coverUrl = await musicMetadataService.getAlbumCoverUrl(album.mbid);
-          }
-
-          // 4. Fall back to iTunes / Deezer search by Artist Name + Album Title
-          if (!coverUrl) {
-            const artist = db.prepare('SELECT name FROM music_artists WHERE id = ?').get(album.artist_id);
-            if (artist?.name && album.title) {
-              coverUrl = await musicMetadataService.searchExternalAlbumCover(artist.name, album.title);
-            }
+          } else {
+            coverUrl = await resolveFreshCoverUrl();
           }
 
           if (coverUrl) {
             filePath = await imageService.ensureAlbumCover(cacheKey, coverUrl);
+          }
+
+          // Stored URL failed — retry with a fresh lookup (e.g. stale/broken cover_path)
+          if (!filePath) {
+            const freshUrl = await resolveFreshCoverUrl();
+            if (freshUrl && freshUrl !== coverUrl) {
+              coverUrl = freshUrl;
+              filePath = await imageService.ensureAlbumCover(cacheKey, coverUrl);
+            }
+          }
+
+          if (coverUrl && filePath) {
             db.prepare('UPDATE music_albums SET cover_path = ? WHERE id = ?').run(coverUrl, album.id);
           }
         }
@@ -334,6 +349,7 @@ router.post('/albums/:id/refresh-cover', async (req, res, next) => {
     }
 
     db.prepare('UPDATE music_albums SET cover_path = NULL WHERE id = ?').run(album.id);
+    if (album.mbid) musicMetadataService.clearCache(album.mbid);
 
     let resolvedPath = null;
     const localCover = imageService.findAlbumFolderCover(album.folder_path);
@@ -543,9 +559,7 @@ const hydrateArtistInBackground = (artistSnapshot) => {
         try {
           const mbArtist = await musicMetadataService.getArtistById(artistSnapshot.mbid);
           if (mbArtist?.releaseGroups) {
-            await musicLibraryService.syncArtistAlbums(artistSnapshot.id, mbArtist.releaseGroups, {
-              insertMissing: Boolean(artistSnapshot.monitored),
-            });
+            await musicLibraryService.syncArtistAlbums(artistSnapshot.id, mbArtist.releaseGroups);
             changed = true;
           }
         } catch { /* ignore */ }
@@ -572,9 +586,7 @@ router.get('/artists/:id', async (req, res, next) => {
     let unaddedAlbums = [];
     const cachedMbArtist = artist.mbid ? musicMetadataService.getCachedArtistById(artist.mbid) : null;
     if (cachedMbArtist?.releaseGroups) {
-      await musicLibraryService.syncArtistAlbums(artist.id, cachedMbArtist.releaseGroups, {
-        insertMissing: Boolean(artist.monitored),
-      });
+      await musicLibraryService.syncArtistAlbums(artist.id, cachedMbArtist.releaseGroups);
       artist = musicLibraryService.getArtistById(artist.id) || artist;
       unaddedAlbums = musicLibraryService.getUnaddedDiscographyAlbums(artist.albums, cachedMbArtist.releaseGroups);
     } else if ((!artist.overview && (artist.mbid || artist.name)) || artist.mbid) {

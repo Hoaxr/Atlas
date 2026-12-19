@@ -1091,10 +1091,8 @@ const runMusicMetadataRefresh = async () => {
         WHERE id = ?
       `).run(fresh.overview || '', JSON.stringify(fresh.genres || []), fresh.rating || 0, artist.id);
 
-      // Sync any new release groups (auto-insert studio albums for monitored artists)
-      await musicLibraryService.syncArtistAlbums(artist.id, fresh.releaseGroups || [], {
-        insertMissing: Boolean(artist.monitored),
-      });
+      // Sync metadata for existing albums; missing albums stay in the discography picker
+      await musicLibraryService.syncArtistAlbums(artist.id, fresh.releaseGroups || []);
       console.log(`[MusicMetadata] Refreshed: ${artist.name}`);
     } catch (err) {
       console.warn(`[MusicMetadata] Failed for ${artist.name}: ${err.message}`);

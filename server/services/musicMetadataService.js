@@ -324,21 +324,38 @@ const getAlbumById = async (mbid) => {
 
 // ── Cover Art ────────────────────────────────────────────────────────────────
 
+const NO_COVER = '__no_cover__';
+const albumCoverLookups = new Map();
+
 const getAlbumCoverUrl = async (mbid) => {
+  if (!mbid) return null;
   const cacheKey = `cover:${mbid}`;
   const cached = getCached(cacheKey);
-  if (cached !== null) return cached;
+  if (cached !== null) return cached === NO_COVER ? null : cached;
+  if (albumCoverLookups.has(cacheKey)) return albumCoverLookups.get(cacheKey);
 
-  try {
-    const data = await throttledGet(`${CAA_BASE}/release-group/${mbid}`);
-    const frontImage = (data.images || []).find(img => img.front) || data.images?.[0];
-    const url = frontImage ? (frontImage.thumbnails?.['500'] || frontImage.image) : null;
-    setCached(cacheKey, url);
-    return url;
-  } catch {
-    setCached(cacheKey, null);
-    return null;
-  }
+  const lookup = (async () => {
+    try {
+      const res = await axios.get(`${CAA_BASE}/release-group/${mbid}`, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+        timeout: 12000,
+      });
+      const data = res.data || {};
+      const frontImage = (data.images || []).find(img => img.front) || data.images?.[0];
+      const url = frontImage ? (frontImage.thumbnails?.['500'] || frontImage.image) : null;
+      setCached(cacheKey, url || NO_COVER);
+      return url;
+    } catch (err) {
+      // Only cache definitive "no art" responses; transient failures should retry next time.
+      if (err?.response?.status === 404) setCached(cacheKey, NO_COVER);
+      return null;
+    } finally {
+      albumCoverLookups.delete(cacheKey);
+    }
+  })();
+
+  albumCoverLookups.set(cacheKey, lookup);
+  return lookup;
 };
 
 // ── Artist Images ─────────────────────────────────────────────────────────────
@@ -485,62 +502,72 @@ const pickBestAlbumMatch = (results, normArtist, normTitle, getArtist, getTitle)
   return partialTitle || null;
 };
 
+const externalCoverLookups = new Map();
+
 const searchExternalAlbumCover = async (artistName, albumTitle) => {
   if (!artistName || !albumTitle) return null;
   const cleanTitle = albumTitle.replace(/\s*\(.*?\)\s*/g, ' ').replace(/\[.*?\]/g, ' ').trim();
   const cacheKey = `extcover:${artistName}:${albumTitle}`;
   const cached = getCached(cacheKey);
   if (cached !== null) return cached === NO_IMAGE ? null : cached;
+  if (externalCoverLookups.has(cacheKey)) return externalCoverLookups.get(cacheKey);
 
-  const normArtist = normalizeName(artistName);
-  const normTitle = normalizeName(cleanTitle || albumTitle);
+  const lookup = (async () => {
+    const normArtist = normalizeName(artistName);
+    const normTitle = normalizeName(cleanTitle || albumTitle);
+    let anyProviderFailed = false;
 
-  // 1. iTunes search (fast, high-quality 600x600, keyless)
-  try {
-    const res = await axios.get('https://itunes.apple.com/search', {
-      params: {
-        term: `${artistName} ${cleanTitle || albumTitle}`,
-        entity: 'album',
-        limit: 8,
-      },
-      timeout: 8000,
-    });
-    const match = pickBestAlbumMatch(
-      res.data?.results || [],
-      normArtist,
-      normTitle,
-      (r) => r.artistName,
-      (r) => r.collectionName
-    );
-    if (match?.artworkUrl100) {
-      const highRes = match.artworkUrl100.replace('100x100bb', '600x600bb');
-      setCached(cacheKey, highRes);
-      return highRes;
-    }
-  } catch { /* fall through to Deezer */ }
+    // 1. iTunes search (fast, high-quality 600x600, keyless)
+    try {
+      const res = await axios.get('https://itunes.apple.com/search', {
+        params: {
+          term: `${artistName} ${cleanTitle || albumTitle}`,
+          entity: 'album',
+          limit: 8,
+        },
+        timeout: 8000,
+      });
+      const match = pickBestAlbumMatch(
+        res.data?.results || [],
+        normArtist,
+        normTitle,
+        (r) => r.artistName,
+        (r) => r.collectionName
+      );
+      if (match?.artworkUrl100) {
+        const highRes = match.artworkUrl100.replace('100x100bb', '600x600bb');
+        setCached(cacheKey, highRes);
+        return highRes;
+      }
+    } catch { anyProviderFailed = true; }
 
-  // 2. Deezer search fallback
-  try {
-    const res = await axios.get('https://api.deezer.com/search/album', {
-      params: { q: `${artistName} ${cleanTitle || albumTitle}`, limit: 8 },
-      timeout: 8000,
-    });
-    const match = pickBestAlbumMatch(
-      res.data?.data || [],
-      normArtist,
-      normTitle,
-      (r) => r.artist?.name || '',
-      (r) => r.title || ''
-    );
-    if (match?.cover_xl || match?.cover_big) {
-      const url = match.cover_xl || match.cover_big;
-      setCached(cacheKey, url);
-      return url;
-    }
-  } catch { /* ignore */ }
+    // 2. Deezer search fallback
+    try {
+      const res = await axios.get('https://api.deezer.com/search/album', {
+        params: { q: `${artistName} ${cleanTitle || albumTitle}`, limit: 8 },
+        timeout: 8000,
+      });
+      const match = pickBestAlbumMatch(
+        res.data?.data || [],
+        normArtist,
+        normTitle,
+        (r) => r.artist?.name || '',
+        (r) => r.title || ''
+      );
+      if (match?.cover_xl || match?.cover_big) {
+        const url = match.cover_xl || match.cover_big;
+        setCached(cacheKey, url);
+        return url;
+      }
+    } catch { anyProviderFailed = true; }
 
-  setCached(cacheKey, NO_IMAGE);
-  return null;
+    // Don't negatively cache when a provider was unreachable — it may succeed later.
+    if (!anyProviderFailed) setCached(cacheKey, NO_IMAGE);
+    return null;
+  })().finally(() => externalCoverLookups.delete(cacheKey));
+
+  externalCoverLookups.set(cacheKey, lookup);
+  return lookup;
 };
 
 const clearCache = (mbid) => {
