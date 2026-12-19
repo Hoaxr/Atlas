@@ -903,6 +903,10 @@ const autoTranslateExisting = async () => {
   await runWithConcurrency(movies, 3, async (movie) => {
     try {
       if (!fs.existsSync(movie.file_path)) return;
+      const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
+      if (embedded?.extracted?.length) {
+        try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
+      }
       const parsedPath = path.parse(movie.file_path);
       const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
       if (!fs.existsSync(enSubPath)) return;
@@ -922,6 +926,10 @@ const autoTranslateExisting = async () => {
   await runWithConcurrency(episodes, 3, async (ep) => {
     try {
       if (!fs.existsSync(ep.file_path)) return;
+      const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
+      if (embedded?.extracted?.length) {
+        try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
+      }
       const parsedPath = path.parse(ep.file_path);
       const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
       if (!fs.existsSync(enSubPath)) return;

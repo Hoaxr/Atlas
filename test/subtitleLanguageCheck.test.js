@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateSubtitleLanguage } = require('../server/services/subtitles/languageCheck');
+const { validateSubtitleLanguage, detectSubtitleLanguage } = require('../server/services/subtitles/languageCheck');
 
 const makeSrt = (lines) => lines.map((text, i) => {
   const start = String(i * 3 + 1).padStart(2, '0');
@@ -114,5 +114,32 @@ test('Subtitle language validation', async (t) => {
   await t.test('skips unknown/undetermined language codes', () => {
     assert.strictEqual(validateSubtitleLanguage(makeSrt(ENGLISH_LINES), 'und').ok, true);
     assert.strictEqual(validateSubtitleLanguage(makeSrt(ENGLISH_LINES), '').ok, true);
+  });
+});
+
+test('Subtitle language detection', async (t) => {
+  await t.test('detects English, Dutch and Vietnamese content', () => {
+    const en = detectSubtitleLanguage(makeSrt(ENGLISH_LINES));
+    assert.strictEqual(en.langCode, 'en', JSON.stringify(en.scores));
+    assert.ok(en.confidence >= 0.4);
+
+    const nl = detectSubtitleLanguage(makeSrt(DUTCH_LINES));
+    assert.strictEqual(nl.langCode, 'nl', JSON.stringify(nl.scores));
+    assert.ok(nl.confidence >= 0.4);
+
+    const vi = detectSubtitleLanguage(makeSrt(VIETNAMESE_LINES));
+    assert.strictEqual(vi.langCode, 'vi');
+  });
+
+  await t.test('detects non-Latin scripts when unambiguous', () => {
+    const korean = Array.from({ length: 8 }, (_, i) => `이것은 테스트 문장 번호 ${i + 1} 입니다.`);
+    assert.strictEqual(detectSubtitleLanguage(makeSrt(korean)).langCode, 'ko');
+  });
+
+  await t.test('returns null when the language is not confidently identifiable', () => {
+    const unknown = Array.from({ length: 12 }, (_, i) => `Xylophone quasar zenith ${i} plinth grommet flew.`);
+    assert.strictEqual(detectSubtitleLanguage(makeSrt(unknown)).langCode, null);
+    assert.strictEqual(detectSubtitleLanguage(makeSrt(['Ja.', 'Nee.'])).langCode, null);
+    assert.strictEqual(detectSubtitleLanguage('').langCode, null);
   });
 });

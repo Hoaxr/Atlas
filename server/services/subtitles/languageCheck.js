@@ -73,6 +73,52 @@ const countMatches = (text, pattern) => {
   return matches ? matches.length : 0;
 };
 
+const classifyLatinCues = (cleaned, { target = null, minBestMatch = 2 } = {}) => {
+  const codes = Object.keys(LATIN_STOPWORDS);
+  const counts = Object.fromEntries(codes.map((code) => [code, 0]));
+  let scorable = 0;
+
+  for (const text of cleaned) {
+    const tokens = text.toLowerCase().match(/[a-zà-öø-ÿœæß']+/g) || [];
+    if (tokens.length < 2) continue;
+    scorable++;
+
+    const tokenSet = new Set(tokens);
+    let bestLang = null;
+    let bestCount = 0;
+    let targetCount = 0;
+    for (const code of codes) {
+      let matched = 0;
+      for (const token of tokenSet) {
+        if (LATIN_STOPWORDS[code].has(token)) matched++;
+      }
+      if (code === target) targetCount = matched;
+      if (matched > bestCount) {
+        bestCount = matched;
+        bestLang = code;
+      } else if (target && matched === bestCount && code === target) {
+        bestLang = target;
+      }
+    }
+
+    if (target && targetCount >= 1 && targetCount >= bestCount) {
+      counts[target]++;
+    } else if (bestLang && bestLang !== target && bestCount >= minBestMatch) {
+      counts[bestLang]++;
+    }
+  }
+
+  return { counts, scorable };
+};
+
+const SCRIPT_LANGUAGES = [
+  ['kana', 'ja'],
+  ['hangul', 'ko'],
+  ['greek', 'el'],
+  ['hebrew', 'he'],
+  ['thai', 'th']
+];
+
 /**
  * Validates that subtitle content is actually in the requested language.
  * Detects wrong-language files and partially translated/mixed subtitles.
@@ -155,38 +201,7 @@ const validateSubtitleLanguage = (content, langCode, options = {}) => {
     // language has a stopword list and enough multi-word cues exist).
     const targetStops = LATIN_STOPWORDS[target];
     if (targetStops) {
-      const counts = Object.fromEntries(Object.keys(LATIN_STOPWORDS).map((code) => [code, 0]));
-      let scorable = 0;
-
-      for (const text of cleaned) {
-        const tokens = text.toLowerCase().match(/[a-zà-öø-ÿœæß']+/g) || [];
-        if (tokens.length < 2) continue;
-        scorable++;
-
-        const tokenSet = new Set(tokens);
-        let bestLang = null;
-        let bestCount = 0;
-        let targetCount = 0;
-        for (const code of Object.keys(LATIN_STOPWORDS)) {
-          let matched = 0;
-          for (const token of tokenSet) {
-            if (LATIN_STOPWORDS[code].has(token)) matched++;
-          }
-          if (code === target) targetCount = matched;
-          if (matched > bestCount) {
-            bestCount = matched;
-            bestLang = code;
-          } else if (matched === bestCount && code === target) {
-            bestLang = target;
-          }
-        }
-
-        if (targetCount >= 1 && targetCount >= bestCount) {
-          counts[target]++;
-        } else if (bestLang && bestLang !== target && bestCount >= 2) {
-          counts[bestLang]++;
-        }
-      }
+      const { counts, scorable } = classifyLatinCues(cleaned, { target, minBestMatch: 2 });
 
       if (scorable >= 10) {
         const targetShare = counts[target] / scorable;
@@ -235,8 +250,78 @@ const validateSubtitleLanguage = (content, langCode, options = {}) => {
   return result;
 };
 
+/**
+ * Detects the language of subtitle content without a filename/container hint.
+ * Used for untagged embedded subtitle tracks. Returns `langCode: null` when
+ * the language cannot be determined confidently.
+ *
+ * @returns {{ langCode: string|null, confidence: number, scores: object }}
+ */
+const detectSubtitleLanguage = (content, options = {}) => {
+  const minShare = options.minShare ?? 0.4;
+  const minMargin = options.minMargin ?? 0.15;
+  const minScorable = options.minScorable ?? 10;
+  const result = { langCode: null, confidence: 0, scores: {} };
+  if (!content) return result;
+
+  let cues;
+  try {
+    cues = parseSubtitles(content).cues || [];
+  } catch {
+    return result;
+  }
+
+  const cleaned = cues.map((cue) => stripCueMarkup(cue?.text).trim()).filter((text) => text && !isCreditsCue(text));
+  if (cleaned.length < 5) return result;
+  const total = cleaned.length;
+
+  const scriptCounts = {};
+  let vietnameseCues = 0;
+  for (const text of cleaned) {
+    for (const [script, pattern] of Object.entries(FOREIGN_SCRIPT_PATTERNS)) {
+      if (countMatches(text, pattern) >= 2) {
+        scriptCounts[script] = (scriptCounts[script] || 0) + 1;
+      }
+    }
+    if (countMatches(text, VIETNAMESE_UNIQUE_CHARS) >= 2) vietnameseCues++;
+  }
+
+  if (vietnameseCues / total >= 0.05) {
+    return {
+      langCode: 'vi',
+      confidence: Number((vietnameseCues / total).toFixed(3)),
+      scores: { vi: Number((vietnameseCues / total).toFixed(3)) }
+    };
+  }
+
+  for (const [script, langCode] of SCRIPT_LANGUAGES) {
+    const ratio = (scriptCounts[script] || 0) / total;
+    if (ratio >= 0.3) {
+      return { langCode, confidence: Number(ratio.toFixed(3)), scores: {} };
+    }
+  }
+
+  const { counts, scorable } = classifyLatinCues(cleaned, { minBestMatch: 1 });
+  if (scorable < minScorable) return result;
+
+  const ranked = Object.entries(counts)
+    .map(([code, count]) => [code, count / scorable])
+    .sort((a, b) => b[1] - a[1]);
+  result.scores = Object.fromEntries(ranked.map(([code, share]) => [code, Number(share.toFixed(3))]));
+
+  const [bestLang, bestShare] = ranked[0] || [null, 0];
+  const secondShare = ranked[1]?.[1] || 0;
+  if (bestLang && bestShare >= minShare && bestShare - secondShare >= minMargin) {
+    result.langCode = bestLang;
+    result.confidence = Number(bestShare.toFixed(3));
+  }
+
+  return result;
+};
+
 module.exports = {
   validateSubtitleLanguage,
+  detectSubtitleLanguage,
   LATIN_STOPWORDS,
   FOREIGN_SCRIPT_PATTERNS,
   VIETNAMESE_UNIQUE_CHARS

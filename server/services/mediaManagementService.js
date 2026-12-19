@@ -22,8 +22,22 @@ const { ensureEmbeddedSubtitlesExtracted } = require('./subtitles/embedded');
 const { parseSubtitleMetadata, LANGUAGE_NAMES } = require('../utils/languages');
 
 
+const hasValidSubtitleAt = async (destSubPath, langCode) => {
+  if (!destSubPath || !fs.existsSync(destSubPath)) return false;
+  try {
+    const existing = await fs.promises.readFile(destSubPath, 'utf8');
+    return validateSubtitleLanguage(existing, langCode).ok;
+  } catch {
+    return false;
+  }
+};
+
 const regenerateCompanionSubtitleFromEnglish = async ({ enContent, langCode, destSubPath, videoPath, mediaType, mediaId, title }) => {
   try {
+    // A valid subtitle may already have been produced from an embedded track
+    // while this background regeneration was queued — never overwrite it.
+    if (await hasValidSubtitleAt(destSubPath, langCode)) return;
+
     const { translateWithProvider } = require('./aiTranslationWorker');
     const targetLang = LANGUAGE_NAMES[langCode] || langCode;
     const translated = await translateWithProvider(enContent, targetLang);
@@ -39,6 +53,7 @@ const regenerateCompanionSubtitleFromEnglish = async ({ enContent, langCode, des
       console.warn('%s', safeLogValue(`[MediaManagement] Auto-translated ${langCode} subtitle for "${title}" failed validation: ${syncCheck.reason || 'sync issue'}`).replace(/\n|\r/g, ''));
       return;
     }
+    if (await hasValidSubtitleAt(destSubPath, langCode)) return;
     subtitleService.writeFileAtomic(destSubPath, syncCheck.content);
     subtitleService.recordSubtitleTrack({
       mediaType,
