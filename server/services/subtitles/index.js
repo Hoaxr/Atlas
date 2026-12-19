@@ -16,6 +16,7 @@ const { decodeSubtitleBuffer, validateSubtitleContent, detectSubtitleFormat, par
 const { syncMovieSubtitles, syncEpisodeSubtitles, autoHealMissingSubtitles } = require('./sync');
 const subtitleSyncService = require('./subtitleSyncService');
 const { validateSubtitleLanguage } = require('./languageCheck');
+const { ensureEmbeddedSubtitlesExtracted } = require('./embedded');
 
 const openSubtitles = require('./providers/openSubtitles');
 const subdl = require('./providers/subdl');
@@ -405,6 +406,12 @@ const downloadSubtitlesForMovie = async (movie, langCode, options = {}) => {
   const normLang = sanitizeLangCode(langCode);
 
   return withDownloadLock(`movie:${movie.id}:${normLang}`, async () => {
+    // Use embedded text subtitle tracks instead of downloading when available.
+    const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
+    if (embedded?.extracted?.length) {
+      try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
+    }
+
     const parsedPath = path.parse(movie.file_path);
 
     if (!options.force && langFileExists(parsedPath.dir, parsedPath.name, normLang)) {
@@ -517,6 +524,12 @@ const downloadSubtitlesForEpisode = async (episode, show, langCode, options = {}
   const normLang = sanitizeLangCode(langCode);
 
   return withDownloadLock(`episode:${episode.id}:${normLang}`, async () => {
+    // Use embedded text subtitle tracks instead of downloading when available.
+    const embedded = await ensureEmbeddedSubtitlesExtracted(episode.file_path);
+    if (embedded?.extracted?.length) {
+      try { await syncEpisodeSubtitles(episode.id, episode.file_path); } catch { /* ignore */ }
+    }
+
     const parsedPath = path.parse(episode.file_path);
 
     if (!options.force && langFileExists(parsedPath.dir, parsedPath.name, normLang)) {
@@ -635,6 +648,10 @@ const downloadSubtitlesForMovies = async () => {
   const processMovie = async (movie) => {
     try {
       if (!fs.existsSync(movie.file_path)) return;
+      const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
+      if (embedded?.extracted?.length) {
+        try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
+      }
       const parsedPath = path.parse(movie.file_path);
       const missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
       if (missingLangs.length === 0) return;
@@ -670,6 +687,10 @@ const downloadSubtitlesForEpisodes = async () => {
   const processEpisode = async (ep) => {
     try {
       if (!fs.existsSync(ep.file_path)) return;
+      const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
+      if (embedded?.extracted?.length) {
+        try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
+      }
       const parsedPath = path.parse(ep.file_path);
       const label = `${ep.show_title} S${String(ep.season_number).padStart(2, '0')}E${String(ep.episode_number).padStart(2, '0')}`;
       const missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));

@@ -4,6 +4,7 @@ const db = require('../../config/database');
 const tmdbService = require('../tmdbService');
 const { getMediaMetadata, parseAudioFromFileName } = require('../../utils/videoUtils');
 const { scanSubtitleLangs, SUBTITLE_EXTS } = require('./fileScanner');
+const { ensureEmbeddedSubtitlesExtracted } = require('../subtitles/embedded');
 const { VALID_LANGUAGES } = require('../../utils/languages');
 
 const updateLibraryMetadata = async (scanProgress, nextStage, mode = 'full') => {
@@ -332,6 +333,12 @@ const scanLibrarySubtitles = async (scanProgress, nextStage, mode = 'full') => {
 
     for (const [dir, eps] of Object.entries(epDirMap)) {
       if (scanProgress.cancelled) throw new Error('Scan cancelled by user');
+      // Extract embedded text subtitle tracks so they are picked up like sidecars
+      for (const ep of eps) {
+        try {
+          await ensureEmbeddedSubtitlesExtracted(ep.file_path);
+        } catch { /* ignore */ }
+      }
       let subFiles = [];
       try {
         subFiles = await fs.readdir(dir);

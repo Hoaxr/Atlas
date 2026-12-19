@@ -18,6 +18,7 @@ const subtitleService = require('./subtitles');
 const subtitleSyncService = require('./subtitles/subtitleSyncService');
 const { syncMovieSubtitles, syncEpisodeSubtitles, invalidateStats } = require('./subtitles/sync');
 const { validateSubtitleLanguage } = require('./subtitles/languageCheck');
+const { ensureEmbeddedSubtitlesExtracted } = require('./subtitles/embedded');
 const { parseSubtitleMetadata, LANGUAGE_NAMES } = require('../utils/languages');
 
 
@@ -1100,6 +1101,11 @@ const importMovie = async (torrent, movie) => {
       console.warn('[MediaManagement] Companion subtitle import error:', subImportErr.message);
     }
 
+    // Extract embedded text subtitle tracks so subtitle search/translation skips those languages
+    try {
+      await ensureEmbeddedSubtitlesExtracted(destFile);
+    } catch { /* ignore */ }
+
     // Mark movie as downloaded in database first before attempting client removal
     db.prepare("UPDATE movies SET status = 'downloaded', file_path = ?, folder_path = COALESCE(NULLIF(folder_path, ''), ?), scene_name = ? WHERE id = ?").run(destFile, destFolder, torrent.name, movie.id);
     console.log(`[MediaManagement] Movie ${movie.title} marked as downloaded.`);
@@ -1450,6 +1456,11 @@ const importEpisode = async (torrent, episode) => {
     } catch (subImportErr) {
       console.warn('[MediaManagement] Companion subtitle import error:', subImportErr.message);
     }
+
+    // Extract embedded text subtitle tracks so subtitle search/translation skips those languages
+    try {
+      await ensureEmbeddedSubtitlesExtracted(destFile);
+    } catch { /* ignore */ }
 
     // Remove torrent from client first (if enabled and has a hash — skip for season pack sub-imports)
     const removeSettingEp = db.prepare('SELECT value FROM settings WHERE key = ?').get('removeCompletedDownloads');

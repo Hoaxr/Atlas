@@ -28,10 +28,18 @@ const shouldSkipFile = (fileName) => {
 };
 
 const { parseSubtitleMetadata } = require('../../utils/languages');
+const { ensureEmbeddedSubtitlesExtracted } = require('../subtitles/embedded');
 
 const SUBTITLE_EXTS = [...SUBTITLE_EXTENSIONS];
 
 const scanSubtitleLangs = async (filePath) => {
+  // Extract usable text-based subtitle tracks embedded in the video container
+  // so they are treated like sidecars. Bitmap tracks are skipped and remain
+  // "missing" so the normal download flow still runs for them.
+  try {
+    await ensureEmbeddedSubtitlesExtracted(filePath);
+  } catch { /* ignore */ }
+
   const dir = path.dirname(filePath);
   const videoBase = path.basename(filePath, path.extname(filePath)).toLowerCase();
   const normVideo = videoBase.replace(/[^a-z0-9]/g, '');
