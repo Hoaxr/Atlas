@@ -201,7 +201,7 @@ h1, h2, h3, h4, h5, h6, .font-display {
 }
 
 .interactive-glow-card {
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .interactive-glow-card:hover {
   @apply border-slate-700 bg-slate-800/80 -translate-y-0.5;
