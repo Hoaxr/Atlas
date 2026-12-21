@@ -1,4 +1,5 @@
 const fs = require('fs');
+const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
 const { safeLogValue } = require('../../utils/safeLog');
@@ -641,7 +642,7 @@ const downloadSubtitlesForEpisode = async (episode, show, langCode, options = {}
   });
 };
 
-const downloadSubtitlesForMovies = async () => {
+const downloadSubtitlesForMovies = async ({ signal = null } = {}) => {
   const providerLangs = getProviderLangs();
   const keys = getProviderKeys();
   if (!keys.osApiKey && !keys.subdlApiKey && !keys.subsourceApiKey) return;
@@ -649,8 +650,9 @@ const downloadSubtitlesForMovies = async () => {
   const movies = db.prepare("SELECT * FROM movies WHERE status = 'downloaded' AND file_path IS NOT NULL").all();
 
   const processMovie = async (movie) => {
+    if (signal?.aborted) return;
     try {
-      if (!fs.existsSync(movie.file_path)) return;
+      if (!await fsp.access(movie.file_path).then(() => true, () => false)) return;
       const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
       if (embedded?.extracted?.length) {
         try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
@@ -661,21 +663,23 @@ const downloadSubtitlesForMovies = async () => {
 
       console.log(`[SubtitleService] Checking subtitles for: ${movie.title}`);
       for (const langCode of missingLangs) {
+        if (signal?.aborted) return;
         try {
           await downloadSubtitlesForMovie(movie, langCode);
         } catch (e) {
           console.log('%s', safeLogValue(`[SubtitleService] ${movie.title} (${langCode}): ${e.message}`).replace(/\n|\r/g, ''));
         }
       }
+      await new Promise(r => setTimeout(r, 150));
     } catch (err) {
       console.error('%s', safeLogValue(`[SubtitleService] Failed for ${movie.title}: ${err.message}`).replace(/\n|\r/g, ''));
     }
   };
 
-  await runWithConcurrency(movies, 3, processMovie);
+  await runWithConcurrency(movies, 1, processMovie);
 };
 
-const downloadSubtitlesForEpisodes = async () => {
+const downloadSubtitlesForEpisodes = async ({ signal = null } = {}) => {
   const providerLangs = getProviderLangs();
   const keys = getProviderKeys();
   if (!keys.osApiKey && !keys.subdlApiKey && !keys.subsourceApiKey) return;
@@ -688,8 +692,9 @@ const downloadSubtitlesForEpisodes = async () => {
   `).all();
 
   const processEpisode = async (ep) => {
+    if (signal?.aborted) return;
     try {
-      if (!fs.existsSync(ep.file_path)) return;
+      if (!await fsp.access(ep.file_path).then(() => true, () => false)) return;
       const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
       if (embedded?.extracted?.length) {
         try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
@@ -702,18 +707,20 @@ const downloadSubtitlesForEpisodes = async () => {
       console.log(`[SubtitleService] Checking subtitles for: ${label}`);
       const show = { tmdb_id: ep.tmdb_id, title: ep.show_title, year: ep.year };
       for (const langCode of missingLangs) {
+        if (signal?.aborted) return;
         try {
           await downloadSubtitlesForEpisode(ep, show, langCode);
         } catch (e) {
           console.log('%s', safeLogValue(`[SubtitleService] ${label} (${langCode}): ${e.message}`).replace(/\n|\r/g, ''));
         }
       }
+      await new Promise(r => setTimeout(r, 150));
     } catch (err) {
       console.error('%s', safeLogValue(`[SubtitleService] Failed for episode ${ep.show_title}: ${err.message}`).replace(/\n|\r/g, ''));
     }
   };
 
-  await runWithConcurrency(episodes, 3, processEpisode);
+  await runWithConcurrency(episodes, 1, processEpisode);
 };
 
 const searchSubtitlesForMovie = async (movie, langCode) => {
@@ -1022,16 +1029,19 @@ let isRunAllActive = false;
 
 const init = () => {
   const cronExp = '50 */6 * * *'; // Every 6h at :50
-  const runAll = async () => {
+  const runAll = async ({ signal } = {}) => {
     if (isRunAllActive) {
       console.log('[SubtitleService] Skipping subtitle_downloader run: previous run still active');
       return;
     }
     isRunAllActive = true;
     try {
-      await downloadSubtitlesForMovies();
-      await downloadSubtitlesForEpisodes();
+      await downloadSubtitlesForMovies({ signal });
+      if (signal?.aborted) return { aborted: true };
+      await downloadSubtitlesForEpisodes({ signal });
+      if (signal?.aborted) return { aborted: true };
       await autoTranslateExisting();
+      if (signal?.aborted) return { aborted: true };
       await upgradeTranslatedToNative();
     } finally {
       isRunAllActive = false;

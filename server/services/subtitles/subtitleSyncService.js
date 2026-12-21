@@ -62,6 +62,7 @@ const probeAudioVolumeAt = async (filePath, startSec, durationSec = 2.0) => {
     const resolvedPath = path.resolve(filePath);
     const { stderr } = await execFileAsync('ffmpeg', [
       '-hide_banner',
+      '-threads', '1',
       '-ss', String(safeStart),
       '-i', resolvedPath,
       '-t', String(durationSec),
@@ -993,22 +994,25 @@ const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}
     WHERE status = 'downloaded' AND file_path IS NOT NULL AND subtitles IS NOT NULL AND subtitles != '[]'
   `).all();
 
-  await runWithConcurrency(movies, 2, async (movie) => {
+  await runWithConcurrency(movies, 1, async (movie) => {
     if (signal?.aborted) return;
     try {
-      if (!fs.existsSync(movie.file_path)) return;
+      if (!await fsp.access(movie.file_path).then(() => true, () => false)) return;
       const res = await verifyAllSubtitlesForMedia('movie', movie.id, { force });
+      let didWork = false;
       for (const r of res) {
         if (r.cached) {
           cachedCount++;
         } else {
           totalChecked++;
+          didWork = true;
         }
         if (!r.synced && r.status !== 'unknown') {
           issuesFound++;
           console.warn(`[SubtitleSyncService] Sync issue in movie "${movie.title}" (${r.filename}): ${r.message}`);
         }
       }
+      if (didWork) await new Promise(r => setTimeout(r, 200));
     } catch { /* ignore */ }
   });
 
@@ -1024,16 +1028,18 @@ const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}
     WHERE e.status = 'downloaded' AND e.file_path IS NOT NULL AND e.subtitles IS NOT NULL AND e.subtitles != '[]'
   `).all();
 
-  await runWithConcurrency(episodes, 2, async (ep) => {
+  await runWithConcurrency(episodes, 1, async (ep) => {
     if (signal?.aborted) return;
     try {
-      if (!fs.existsSync(ep.file_path)) return;
+      if (!await fsp.access(ep.file_path).then(() => true, () => false)) return;
       const res = await verifyAllSubtitlesForMedia('episode', ep.id, { force });
+      let didWork = false;
       for (const r of res) {
         if (r.cached) {
           cachedCount++;
         } else {
           totalChecked++;
+          didWork = true;
         }
         if (!r.synced && r.status !== 'unknown') {
           issuesFound++;
@@ -1041,6 +1047,7 @@ const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}
           console.warn(`[SubtitleSyncService] Sync issue in episode "${label}" (${r.filename}): ${r.message}`);
         }
       }
+      if (didWork) await new Promise(r => setTimeout(r, 200));
     } catch { /* ignore */ }
   });
 
