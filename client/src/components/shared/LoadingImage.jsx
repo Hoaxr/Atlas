@@ -31,7 +31,7 @@ export default function LoadingImage({ src, onLoad, onError, className = '', ...
         ref={imgRef}
         {...props}
         src={src}
-        className={`${className} text-transparent`.trim()}
+        className={`${className} ${isLoading ? 'opacity-0' : 'opacity-100'}`.trim()}
         onLoad={(event) => {
           setLoadedSrc(src);
           onLoad?.(event);
@@ -41,9 +41,9 @@ export default function LoadingImage({ src, onLoad, onError, className = '', ...
           onError?.(event);
         }}
       />
-      {isLoading && showSpinner && (
+      {isLoading && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-800 pointer-events-none" aria-hidden="true">
-          <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />
+          {showSpinner && <Loader2 className="w-8 h-8 text-cyan-400 animate-spin" />}
         </div>
       )}
     </>
