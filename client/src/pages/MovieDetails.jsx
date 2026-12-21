@@ -310,7 +310,7 @@ export default function MovieDetails() {
     statusLabel === 'downloaded' ? 'text-emerald-400' :
     statusLabel === 'downloading' ? 'text-blue-400' :
     statusLabel === 'monitored' ? 'text-emerald-400' :
-    statusLabel === 'Not Released' ? 'text-blue-400' :
+    statusLabel === 'Not Released' ? 'text-slate-400' :
     'text-rose-400';
 
   return (
