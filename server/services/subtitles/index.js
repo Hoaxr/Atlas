@@ -928,15 +928,16 @@ const autoTranslateExisting = async ({ signal = null } = {}) => {
       if (missingTargets.length === 0) return;
 
       const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
-      if (!await fsp.access(enSubPath).then(() => true, () => false)) {
+      let enSrtContent;
+      try {
+        enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
+      } catch {
         const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
         if (embedded?.extracted?.length) {
           try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
         }
-        if (!await fsp.access(enSubPath).then(() => true, () => false)) return;
+        enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
       }
-
-      const enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
       for (const lang of missingTargets) {
         if (signal?.aborted) return;
         await translateOrNativeMovie(parsedPath, movie, lang, enSrtContent);
@@ -965,16 +966,18 @@ const autoTranslateExisting = async ({ signal = null } = {}) => {
       if (missingTargets.length === 0) return;
 
       const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
-      if (!await fsp.access(enSubPath).then(() => true, () => false)) {
+      let enSrtContent;
+      try {
+        enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
+      } catch {
         const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
         if (embedded?.extracted?.length) {
           try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
         }
-        if (!await fsp.access(enSubPath).then(() => true, () => false)) return;
+        enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
       }
 
       const show = { tmdb_id: ep.tmdb_id, title: ep.show_title, year: ep.year };
-      const enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
       for (const lang of missingTargets) {
         if (signal?.aborted) return;
         await translateOrNativeEpisode(parsedPath, show, ep, lang, enSrtContent);
