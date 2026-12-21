@@ -653,13 +653,16 @@ const downloadSubtitlesForMovies = async ({ signal = null } = {}) => {
     if (signal?.aborted) return;
     try {
       if (!await fsp.access(movie.file_path).then(() => true, () => false)) return;
-      const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
+      const parsedPath = path.parse(movie.file_path);
+      let missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
+      if (missingLangs.length === 0) return;
+
+      const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path, { wantedLangs: new Set(missingLangs) });
       if (embedded?.extracted?.length) {
         try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
+        missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
+        if (missingLangs.length === 0) return;
       }
-      const parsedPath = path.parse(movie.file_path);
-      const missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
-      if (missingLangs.length === 0) return;
 
       console.log(`[SubtitleService] Checking subtitles for: ${movie.title}`);
       for (const langCode of missingLangs) {
@@ -695,14 +698,17 @@ const downloadSubtitlesForEpisodes = async ({ signal = null } = {}) => {
     if (signal?.aborted) return;
     try {
       if (!await fsp.access(ep.file_path).then(() => true, () => false)) return;
-      const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
-      if (embedded?.extracted?.length) {
-        try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
-      }
       const parsedPath = path.parse(ep.file_path);
       const label = `${ep.show_title} S${String(ep.season_number).padStart(2, '0')}E${String(ep.episode_number).padStart(2, '0')}`;
-      const missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
+      let missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
       if (missingLangs.length === 0) return;
+
+      const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path, { wantedLangs: new Set(missingLangs) });
+      if (embedded?.extracted?.length) {
+        try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
+        missingLangs = providerLangs.filter(langCode => !langFileExists(parsedPath.dir, parsedPath.name, langCode));
+        if (missingLangs.length === 0) return;
+      }
 
       console.log(`[SubtitleService] Checking subtitles for: ${label}`);
       const show = { tmdb_id: ep.tmdb_id, title: ep.show_title, year: ep.year };
@@ -781,7 +787,7 @@ const searchSubtitlesForEpisode = async (episode, show, langCode) => {
   return results;
 };
 
-const autoTranslateExisting = async () => {
+const autoTranslateExisting = async ({ signal = null } = {}) => {
   const autoTranslate = db.prepare("SELECT value FROM settings WHERE key = 'autoTranslate'").get();
   if (!autoTranslate || autoTranslate.value !== 'true') return;
 
@@ -910,22 +916,36 @@ const autoTranslateExisting = async () => {
   };
 
   const movies = db.prepare("SELECT * FROM movies WHERE status = 'downloaded' AND file_path IS NOT NULL").all();
-  await runWithConcurrency(movies, 3, async (movie) => {
+  await runWithConcurrency(movies, 1, async (movie) => {
+    if (signal?.aborted) return;
     try {
-      if (!fs.existsSync(movie.file_path)) return;
-      const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
-      if (embedded?.extracted?.length) {
-        try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
-      }
+      if (!await fsp.access(movie.file_path).then(() => true, () => false)) return;
       const parsedPath = path.parse(movie.file_path);
-      const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
-      if (!fs.existsSync(enSubPath)) return;
+      const missingTargets = targetLangs.filter(lang => {
+        const tCode = LANG_TO_CODE[lang] || sanitizeLangCode(lang);
+        return tCode && tCode !== 'en' && !langFileExists(parsedPath.dir, parsedPath.name, tCode);
+      });
+      if (missingTargets.length === 0) return;
 
-      const enSrtContent = fs.readFileSync(enSubPath, 'utf-8');
-      for (const lang of targetLangs) await translateOrNativeMovie(parsedPath, movie, lang, enSrtContent);
+      const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
+      if (!await fsp.access(enSubPath).then(() => true, () => false)) {
+        const embedded = await ensureEmbeddedSubtitlesExtracted(movie.file_path);
+        if (embedded?.extracted?.length) {
+          try { await syncMovieSubtitles(movie.id, movie.file_path); } catch { /* ignore */ }
+        }
+        if (!await fsp.access(enSubPath).then(() => true, () => false)) return;
+      }
+
+      const enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
+      for (const lang of missingTargets) {
+        if (signal?.aborted) return;
+        await translateOrNativeMovie(parsedPath, movie, lang, enSrtContent);
+      }
       await syncMovieSubtitles(movie.id, movie.file_path);
     } catch { /* ignore */ }
   });
+
+  if (signal?.aborted) return;
 
   const episodes = db.prepare(`
     SELECT e.*, s.title as show_title, s.tmdb_id, s.year
@@ -933,20 +953,32 @@ const autoTranslateExisting = async () => {
     JOIN shows s ON e.show_id = s.id
     WHERE e.status = 'downloaded' AND e.file_path IS NOT NULL
   `).all();
-  await runWithConcurrency(episodes, 3, async (ep) => {
+  await runWithConcurrency(episodes, 1, async (ep) => {
+    if (signal?.aborted) return;
     try {
-      if (!fs.existsSync(ep.file_path)) return;
-      const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
-      if (embedded?.extracted?.length) {
-        try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
-      }
+      if (!await fsp.access(ep.file_path).then(() => true, () => false)) return;
       const parsedPath = path.parse(ep.file_path);
+      const missingTargets = targetLangs.filter(lang => {
+        const tCode = LANG_TO_CODE[lang] || sanitizeLangCode(lang);
+        return tCode && tCode !== 'en' && !langFileExists(parsedPath.dir, parsedPath.name, tCode);
+      });
+      if (missingTargets.length === 0) return;
+
       const enSubPath = path.join(parsedPath.dir, `${parsedPath.name}.en.srt`);
-      if (!fs.existsSync(enSubPath)) return;
+      if (!await fsp.access(enSubPath).then(() => true, () => false)) {
+        const embedded = await ensureEmbeddedSubtitlesExtracted(ep.file_path);
+        if (embedded?.extracted?.length) {
+          try { await syncEpisodeSubtitles(ep.id, ep.file_path); } catch { /* ignore */ }
+        }
+        if (!await fsp.access(enSubPath).then(() => true, () => false)) return;
+      }
 
       const show = { tmdb_id: ep.tmdb_id, title: ep.show_title, year: ep.year };
-      const enSrtContent = fs.readFileSync(enSubPath, 'utf-8');
-      for (const lang of targetLangs) await translateOrNativeEpisode(parsedPath, show, ep, lang, enSrtContent);
+      const enSrtContent = await fsp.readFile(enSubPath, 'utf-8');
+      for (const lang of missingTargets) {
+        if (signal?.aborted) return;
+        await translateOrNativeEpisode(parsedPath, show, ep, lang, enSrtContent);
+      }
       await syncEpisodeSubtitles(ep.id, ep.file_path);
     } catch { /* ignore */ }
   });
@@ -1040,7 +1072,7 @@ const init = () => {
       if (signal?.aborted) return { aborted: true };
       await downloadSubtitlesForEpisodes({ signal });
       if (signal?.aborted) return { aborted: true };
-      await autoTranslateExisting();
+      await autoTranslateExisting({ signal });
       if (signal?.aborted) return { aborted: true };
       await upgradeTranslatedToNative();
     } finally {
