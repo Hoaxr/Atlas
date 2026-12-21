@@ -471,11 +471,11 @@ export default function MediaHealth() {
                       type="button"
                       onClick={handleAutoRepair}
                       disabled={autoRepairLoading || fixableCount === 0}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm whitespace-nowrap shrink-0"
                       title="Automatically repair all fixable offsets and framerate drifts across the library"
                     >
-                      {autoRepairLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
-                      Auto-Repair Fixable{fixableCount > 0 ? ` (${fixableCount})` : ''}
+                      {autoRepairLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <Wrench className="w-3.5 h-3.5 shrink-0" />}
+                      <span>Auto-Repair Fixable{fixableCount > 0 ? ` (${fixableCount})` : ''}</span>
                     </button>
                   )}
                   <span className={`px-3 py-1.5 text-xs font-semibold rounded-lg border tabular-nums ${

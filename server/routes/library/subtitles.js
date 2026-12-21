@@ -573,7 +573,8 @@ router.get('/sync-issues', (req, res, next) => {
 router.post('/auto-repair', async (req, res, next) => {
   try {
     const minConfidence = req.body?.minConfidence !== undefined ? parseFloat(req.body.minConfidence) : 0.70;
-    const result = await subtitleSyncService.autoRepairSubtitles({ minConfidence });
+    const maxRedownloads = req.body?.includeRedownloads ? 50 : 0;
+    const result = await subtitleSyncService.autoRepairSubtitles({ minConfidence, maxRedownloads });
     res.json({
       status: 'success',
       data: result,

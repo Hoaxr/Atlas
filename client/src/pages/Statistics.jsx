@@ -808,26 +808,26 @@ export default function Statistics() {
           <div className="space-y-3.5 text-sm">
             {/* Top summary & actions */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-400 min-w-0">
                 Found <span className="font-semibold text-amber-400 tabular-nums">{syncIssuesTotal.toLocaleString()}</span> subtitle track{syncIssuesTotal === 1 ? '' : 's'} with anomalies
-                {syncIssuesFilteredTotal > syncIssuesData.length ? ` (showing ${syncIssuesData.length} of ${syncIssuesFilteredTotal.toLocaleString()})` : ''}
+                {syncIssuesFilteredTotal > syncIssuesData.length ? ` (showing top ${syncIssuesData.length})` : ''}
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={handleAutoRepair}
                   disabled={autoRepairLoading || fixableCount === 0}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
-                  title="Automatically repair all high-confidence subtitle offsets and framerate drifts across the library"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shadow-sm whitespace-nowrap shrink-0"
+                  title="Automatically repair all fixable offsets and framerate drifts across the library"
                 >
-                  {autoRepairLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wrench className="w-3.5 h-3.5" />}
-                  Auto-Repair Fixable{fixableCount > 0 ? ` (${fixableCount})` : ''}
+                  {autoRepairLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" /> : <Wrench className="w-3.5 h-3.5 shrink-0" />}
+                  <span>Auto-Repair Fixable{fixableCount > 0 ? ` (${fixableCount})` : ''}</span>
                 </button>
                 <button
                   onClick={() => { setSyncIssuesModal(false); navigate('/stats/health'); }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-cyan-300 hover:text-cyan-200 border border-white/10 hover:border-cyan-500/40 text-xs font-semibold transition-all cursor-pointer shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-cyan-300 hover:text-cyan-200 border border-white/10 hover:border-cyan-500/40 text-xs font-semibold transition-all cursor-pointer shadow-sm whitespace-nowrap shrink-0"
                 >
-                  <Activity className="w-3.5 h-3.5" />
-                  Media Health &rarr;
+                  <Activity className="w-3.5 h-3.5 shrink-0" />
+                  <span>Media Health &rarr;</span>
                 </button>
               </div>
             </div>
