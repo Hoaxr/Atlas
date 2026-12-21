@@ -88,8 +88,8 @@ const executeTask = async (id) => {
         ? result
         : (result && typeof result === 'object' && typeof result.message === 'string' ? result.message : null);
       updateTaskStatus(id, 'idle', summary || 'Task completed successfully');
-      // database_backup already emits "Database backup completed" which is handled by notifyOnBackup
-      if (id !== 'database_backup') {
+      // database_backup already emits "Database backup completed" and media_mover emits per-item "Download complete" events
+      if (id !== 'database_backup' && id !== 'media_mover') {
         const durationMs = tasks.get(id)?.lastRunDuration;
         const durationSec = durationMs ? (durationMs / 1000).toFixed(1) : null;
         eventBus.info('Scheduled task completed', {

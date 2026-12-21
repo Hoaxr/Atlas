@@ -165,7 +165,7 @@ export default function SystemTasks() {
 
   const fetchLogs = useCallback(async () => {
     try {
-      const res = await api.get('/logs', { params: { limit: 30 } });
+      const res = await api.get('/logs', { params: { limit: 150 } });
       if (res.data.status === 'success') {
         const nextLogs = res.data.data || [];
         const topId = nextLogs[0]?.id ?? null;

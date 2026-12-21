@@ -761,22 +761,16 @@ const resetDownloadsNotInClient = async (torrentList) => {
 };
 
 const runMediaManagement = async () => {
-  const pendingMoviesCount = db.prepare("SELECT COUNT(*) as count FROM movies WHERE status IN ('downloading', 'monitored', 'missing')").get().count;
-  const pendingEpisodesCount = db.prepare(`
-    SELECT COUNT(*) as count FROM episodes 
-    WHERE (status = 'downloading') 
-       OR (status IN ('monitored', 'missing') AND (file_path IS NULL OR file_path = ''))
-  `).get().count;
-  const pendingAlbumsCount = db.prepare(`
-    SELECT COUNT(*) as count FROM music_albums 
-    WHERE status IN ('downloading', 'monitored')
-  `).get()?.count || 0;
+  const activeMovies = db.prepare("SELECT COUNT(*) as count FROM movies WHERE status = 'downloading'").get().count;
+  const activeEpisodes = db.prepare("SELECT COUNT(*) as count FROM episodes WHERE status = 'downloading'").get().count;
+  const activeAlbums = db.prepare("SELECT COUNT(*) as count FROM music_albums WHERE status = 'downloading'").get()?.count || 0;
+  const activeBooks = db.prepare("SELECT COUNT(*) as count FROM books WHERE status = 'downloading'").get()?.count || 0;
 
-  console.log(`[MediaManagement] Checking: ${pendingMoviesCount} pending movies, ${pendingEpisodesCount} pending episodes, ${pendingAlbumsCount} pending albums`);
-
-  if (pendingMoviesCount === 0 && pendingEpisodesCount === 0 && pendingAlbumsCount === 0) {
-    return 'skipped';
+  if (activeMovies === 0 && activeEpisodes === 0 && activeAlbums === 0 && activeBooks === 0) {
+    return { skipped: true, message: 'Skipped (no active downloads)' };
   }
+
+  console.log(`[MediaManagement] Checking: ${activeMovies} downloading movies, ${activeEpisodes} downloading episodes, ${activeAlbums} downloading albums, ${activeBooks} downloading books`);
 
   console.log('[MediaManagement] Starting post-processing check...');
   
