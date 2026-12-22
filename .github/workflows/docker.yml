@@ -137,6 +137,24 @@ jobs:
             done
           done
 
+          # Also prune untagged manifests left behind by overwritten/deleted tags
+          while :; do
+            DIGESTS=$(curl -sf "https://hub.docker.com/v2/namespaces/$DOCKER_USER/repositories/atlas/images?status=untagged&page_size=50" \
+              -H "Authorization: JWT $TOKEN" | jq -c '[.results[]? | {repository: "atlas", digest: .digest}]')
+            if [ -z "$DIGESTS" ] || [ "$DIGESTS" = "[]" ] || [ "$DIGESTS" = "null" ]; then
+              break
+            fi
+            DEL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+              "https://hub.docker.com/v2/namespaces/$DOCKER_USER/repositories/atlas/delete-images" \
+              -H "Authorization: JWT $TOKEN" \
+              -H "Content-Type: application/json" \
+              -d "{\"manifests\":$DIGESTS}")
+            echo "Pruned untagged manifests batch -> HTTP $DEL_STATUS"
+            if [ "$DEL_STATUS" != "200" ] && [ "$DEL_STATUS" != "202" ] && [ "$DEL_STATUS" != "204" ]; then
+              break
+            fi
+          done
+
       - name: Auto-publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
