@@ -92,7 +92,7 @@ export function ThisWeekCard({ item, type }) {
           handleClick();
         }
       }}
-      className="shrink-0 snap-start bg-[#111927] border border-[#1c2d46] rounded-2xl overflow-hidden transition-all duration-300 flex flex-col group cursor-pointer hover:border-cyan-400/50 shadow-xl shadow-black/40 focus:outline-none focus:ring-2 focus:ring-cyan-400/60 select-none"
+      className="shrink-0 snap-start bg-[#111927] border border-[#1c2d46] rounded-2xl overflow-hidden transition-colors duration-300 flex flex-col group cursor-pointer hover:border-cyan-400/50 shadow-xl shadow-black/40 focus:outline-none focus:ring-2 focus:ring-cyan-400/60 select-none"
     >
       {/* 16:9 Artwork */}
       <div className="relative aspect-video bg-slate-950 overflow-hidden">

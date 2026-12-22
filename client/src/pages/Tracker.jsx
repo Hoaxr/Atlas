@@ -146,7 +146,7 @@ const TimelineHistoryCard = ({ item, handleMarkUnwatched, handleDeleteHistory })
     : `${seasonLabel} E${String(item.episode_number || 1).padStart(2, '0')}`;
 
   return (
-    <div className="relative group px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#0b1322]/85 border border-white/10 hover:border-cyan-500/30 transition-all duration-200 flex gap-3.5 items-center overflow-hidden">
+    <div className="relative group px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-[#0b1322]/85 border border-white/10 hover:border-cyan-500/30 transition-colors duration-200 flex gap-3.5 items-center overflow-hidden">
       {/* Left colored accent bar */}
       <div
         className={`w-1 self-stretch -my-3 -ml-3.5 sm:-ml-4 shrink-0 ${
@@ -607,7 +607,7 @@ const Tracker = () => {
 
           {/* Active Now Watching Panel or Latest Watch Panel */}
           {activeWatching ? (
-            <div className="w-full lg:w-[340px] p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-xl shadow-black/40 flex items-center gap-3 group relative overflow-hidden transition-all duration-300">
+            <div className="w-full lg:w-[340px] p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-xl shadow-black/40 flex items-center gap-3 group relative overflow-hidden transition-colors duration-300">
               {/* Ambient radial glow */}
               <div 
                 className={`absolute -right-10 -top-10 w-36 h-36 rounded-full blur-3xl pointer-events-none transition-opacity duration-500 opacity-40 group-hover:opacity-70 ${
@@ -718,7 +718,7 @@ const Tracker = () => {
               </div>
             </div>
           ) : currently ? (
-            <div className="w-full lg:w-[340px] p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-xl shadow-black/40 flex items-center gap-3 group relative overflow-hidden transition-all duration-300">
+            <div className="w-full lg:w-[340px] p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-slate-900/90 via-slate-950/80 to-slate-900/90 border border-slate-800/80 hover:border-slate-700/80 backdrop-blur-xl shadow-xl shadow-black/40 flex items-center gap-3 group relative overflow-hidden transition-colors duration-300">
               <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent pointer-events-none" />
               <div 
                 onClick={() => {

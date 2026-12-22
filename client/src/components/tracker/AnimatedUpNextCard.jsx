@@ -173,7 +173,7 @@ export function AnimatedUpNextCard({ item, type, onMarkWatched, onDismiss }) {
           handleCardClick(e);
         }
       }}
-      className={`relative aspect-video shrink-0 snap-start rounded-2xl overflow-hidden border transition-all duration-300 group cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-cyan-400/60 bg-[#0b111a] ${
+      className={`relative aspect-video shrink-0 snap-start rounded-2xl overflow-hidden border transition-colors duration-300 group cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-cyan-400/60 bg-[#0b111a] ${
         isCompleted
           ? 'border-emerald-400/50 ring-1 ring-emerald-400/30 shadow-xl shadow-emerald-500/10'
           : 'border-[#1c2d46] hover:border-cyan-400/50 shadow-xl shadow-black/40'
