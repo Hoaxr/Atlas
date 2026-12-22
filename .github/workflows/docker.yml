@@ -104,8 +104,38 @@ jobs:
             GIT_MESSAGE=${{ steps.meta.outputs.message }}
             GIT_COUNT=${{ steps.meta.outputs.count }}
           platforms: linux/amd64
+          provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Prune old Docker Hub tags (keep latest)
+        continue-on-error: true
+        env:
+          DOCKER_USER: ${{ secrets.DOCKERHUB_USERNAME || 'bdekkernl' }}
+          DOCKER_PASS: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          TOKEN=$(curl -sf -X POST https://hub.docker.com/v2/users/login/ \
+            -H "Content-Type: application/json" \
+            -d "{\"username\":\"$DOCKER_USER\",\"password\":\"$DOCKER_PASS\"}" | jq -r '.token // empty')
+          if [ -z "$TOKEN" ]; then
+            echo "Could not obtain Docker Hub JWT token (token may lack delete/admin scope); skipping tag cleanup."
+            exit 0
+          fi
+          while :; do
+            TAGS=$(curl -sf "https://hub.docker.com/v2/repositories/$DOCKER_USER/atlas/tags?page_size=100" \
+              -H "Authorization: JWT $TOKEN" | jq -r '.results[].name | select(. != "latest")')
+            [ -z "$TAGS" ] && break
+            for tag in $TAGS; do
+              STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X DELETE \
+                "https://hub.docker.com/v2/repositories/$DOCKER_USER/atlas/tags/$tag/" \
+                -H "Authorization: JWT $TOKEN")
+              echo "Delete $tag -> HTTP $STATUS"
+              if [ "$STATUS" = "401" ] || [ "$STATUS" = "403" ]; then
+                echo "Token lacks delete permission on Docker Hub; delete old tags in Docker Hub UI or grant Delete scope."
+                exit 0
+              fi
+            done
+          done
 
       - name: Auto-publish GitHub Release
         env:
