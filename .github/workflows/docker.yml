@@ -141,12 +141,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          git fetch --tags --force >/dev/null 2>&1 || true
           if [ -n "$(git tag --points-at HEAD)" ]; then
             echo "Commit already tagged, skipping release."
             exit 0
           fi
           PKG_VER=$(node -p "'v' + (require('./package.json').version || '1.0.0')")
-          if ! git rev-parse "$PKG_VER" >/dev/null 2>&1; then
+          if ! git rev-parse "$PKG_VER" >/dev/null 2>&1 && ! gh release view "$PKG_VER" >/dev/null 2>&1; then
             NEXT_TAG="$PKG_VER"
           else
             LATEST=$(git tag -l 'v*' --sort=-v:refname | head -n1)
@@ -154,59 +155,10 @@ jobs:
             IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
             PATCH=${PATCH:-0}
             NEXT_TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+            while git rev-parse "$NEXT_TAG" >/dev/null 2>&1 || gh release view "$NEXT_TAG" >/dev/null 2>&1; do
+              PATCH=$((PATCH + 1))
+              NEXT_TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+            done
           fi
           echo "Creating GitHub Release $NEXT_TAG..."
           gh release create "$NEXT_TAG" --target "${{ github.sha }}" --title "$NEXT_TAG" --generate-notes
-
-      - name: Prune old Docker Hub commit tags
-        continue-on-error: true
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'bdekkernl' }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-        run: |
-          node -e '
-            (async () => {
-              const user = process.env.DOCKERHUB_USERNAME;
-              const pass = process.env.DOCKERHUB_TOKEN;
-              if (!pass) { console.log("No DOCKERHUB_TOKEN, skipping cleanup."); return; }
-
-              const loginRes = await fetch("https://hub.docker.com/v2/users/login/", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ username: user, password: pass }),
-              });
-              if (!loginRes.ok) {
-                console.warn("Docker Hub login failed:", loginRes.status);
-                return;
-              }
-              const { token } = await loginRes.json();
-
-              const allTags = [];
-              let url = `https://hub.docker.com/v2/repositories/${user}/atlas/tags/?page_size=100`;
-              while (url) {
-                const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-                if (!res.ok) break;
-                const data = await res.json();
-                allTags.push(...(data.results || []));
-                url = data.next;
-              }
-
-              const keepRecent = 5;
-              let keptSha = 0;
-              let deleted = 0;
-              for (const t of allTags) {
-                if (t.name === "latest" || /^v\d+\.\d+/.test(t.name)) continue;
-                if (keptSha < keepRecent) {
-                  keptSha++;
-                  continue;
-                }
-                const delRes = await fetch(
-                  `https://hub.docker.com/v2/repositories/${user}/atlas/tags/${encodeURIComponent(t.name)}/`,
-                  { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }
-                );
-                if (delRes.ok || delRes.status === 204) deleted++;
-                else console.warn(`Failed to delete ${t.name}: ${delRes.status}`);
-              }
-              console.log(`Pruned ${deleted} old Docker Hub tags (kept latest + ${keptSha} recent SHA tags).`);
-            })();
-          '
