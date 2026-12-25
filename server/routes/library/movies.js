@@ -304,8 +304,8 @@ const refreshMovieData = async (id) => {
         releaseDate = theatrical.toISOString().split('T')[0];
       }
       if (!releaseDate) releaseDate = data.release_date || null;
-      db.prepare('UPDATE movies SET rating = ?, poster_path = ?, overview = ?, release_date = ?, runtime = ? WHERE id = ?')
-        .run(data.vote_average || 0, data.poster_path, data.overview, releaseDate, data.runtime || null, movie.id);
+      db.prepare('UPDATE movies SET title = COALESCE(?, title), rating = ?, poster_path = ?, overview = ?, release_date = ?, runtime = ? WHERE id = ?')
+        .run(data.title || null, data.vote_average || 0, data.poster_path, data.overview, releaseDate, data.runtime || null, movie.id);
       if (data.poster_path) {
         imageService.ensurePoster('movies', movie.tmdb_id, data.poster_path).catch(() => {});
       }

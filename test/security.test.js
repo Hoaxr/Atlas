@@ -274,6 +274,16 @@ test('Executable Payload Blocking & Quarantine Security', async (t) => {
       filteredLupin.map(r => r.title),
       ['Lupin.2021.S01E01.1080p.WEB-DL']
     );
+
+    const { normalizeMediaTitle } = require('../server/utils/mediaParsing');
+    assert.strictEqual(
+      normalizeMediaTitle('THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH'),
+      'The Further Mis-Adventures of Cliff Booth'
+    );
+    assert.strictEqual(normalizeMediaTitle('THE LAST OF US PART II'), 'The Last of Us Part II');
+    assert.strictEqual(normalizeMediaTitle('CSI'), 'CSI');
+    assert.strictEqual(normalizeMediaTitle('NCIS'), 'NCIS');
+    assert.strictEqual(normalizeMediaTitle('After the Silence'), 'After the Silence');
   });
 
   await t.test('imageService sanitizes IDs to prevent path traversal in cache paths', () => {

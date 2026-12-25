@@ -1,6 +1,7 @@
 const axios = require('axios');
 const { getSetting } = require('../utils/settings');
 const { safeLogValue } = require('../utils/safeLog');
+const { normalizeMediaTitle } = require('../utils/mediaParsing');
 
 // Cached via utils/settings (30s TTL) instead of hitting the settings table per call
 const getTmdbApiKey = () => getSetting('tmdbApiKey');
@@ -49,6 +50,22 @@ tmdbApi.interceptors.request.use((config) => {
     config.params.language = 'en-US';
   }
   return config;
+});
+
+const normalizeTmdbObjectTitles = (obj) => {
+  if (!obj || typeof obj !== 'object') return;
+  if (typeof obj.title === 'string') obj.title = normalizeMediaTitle(obj.title);
+  if (typeof obj.name === 'string') obj.name = normalizeMediaTitle(obj.name);
+};
+
+tmdbApi.interceptors.response.use((response) => {
+  const data = response?.data;
+  if (data && typeof data === 'object') {
+    normalizeTmdbObjectTitles(data);
+    if (Array.isArray(data.results)) data.results.forEach(normalizeTmdbObjectTitles);
+    if (Array.isArray(data.similar?.results)) data.similar.results.forEach(normalizeTmdbObjectTitles);
+  }
+  return response;
 });
 
 const searchMovies = async (query) => {

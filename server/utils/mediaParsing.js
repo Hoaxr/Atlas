@@ -209,4 +209,39 @@ const hasUnexpectedTrailingTvTitleWords = (tokensAfterMatch) => {
   return false;
 };
 
-module.exports = { parseResolution, parseCodec, parseAudio, getResolutionRank, isCutoffMet, parseMusicFormat, parseMusicBitrate, parseMusicBitdepth, parseMusicQualityRank, hasUnexpectedTrailingTvTitleWords };
+const TITLE_MINOR_WORDS = new Set([
+  'a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into',
+  'nor', 'of', 'on', 'or', 'over', 'per', 'so', 'the', 'to', 'up', 'via', 'with', 'yet'
+]);
+const ROMAN_NUMERAL_RE = /^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/;
+
+/**
+ * Convert shouting ALL-CAPS media titles from metadata providers (e.g.
+ * "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH") into standard Title Case while
+ * leaving short acronyms ("CSI", "NCIS", "IT") and mixed-case titles untouched.
+ */
+const normalizeMediaTitle = (title) => {
+  if (!title || typeof title !== 'string') return title;
+  const trimmed = title.trim();
+  const lettersOnly = trimmed.replace(/[^a-zA-Z]/g, '');
+  if (!lettersOnly || /[a-z]/.test(trimmed)) return title;
+  const words = trimmed.split(/\s+/);
+  if (words.length < 2 && lettersOnly.length < 8) return title;
+
+  return words.map((word, idx) => {
+    const isFirstOrLast = idx === 0 || idx === words.length - 1;
+    const cleanAlpha = word.replace(/[^A-Z]/g, '');
+    if (cleanAlpha && cleanAlpha.length >= 2 && ROMAN_NUMERAL_RE.test(cleanAlpha) && idx > 0) {
+      return word;
+    }
+    return word.split('-').map((part, partIdx) => {
+      const lower = part.toLowerCase();
+      if (!isFirstOrLast && partIdx === 0 && TITLE_MINOR_WORDS.has(lower)) {
+        return lower;
+      }
+      return lower.replace(/[a-z]/, c => c.toUpperCase());
+    }).join('-');
+  }).join(' ');
+};
+
+module.exports = { parseResolution, parseCodec, parseAudio, getResolutionRank, isCutoffMet, parseMusicFormat, parseMusicBitrate, parseMusicBitdepth, parseMusicQualityRank, hasUnexpectedTrailingTvTitleWords, normalizeMediaTitle };

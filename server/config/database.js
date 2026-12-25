@@ -2055,6 +2055,23 @@ const MIGRATIONS = [
         );
       `);
     }
+  },
+  {
+    id: 71,
+    name: 'normalize_all_caps_media_titles',
+    run: (db) => {
+      const { normalizeMediaTitle } = require('../utils/mediaParsing');
+      const updateMovie = db.prepare('UPDATE movies SET title = ? WHERE id = ?');
+      for (const row of db.prepare('SELECT id, title FROM movies WHERE title IS NOT NULL').all()) {
+        const normalized = normalizeMediaTitle(row.title);
+        if (normalized && normalized !== row.title) updateMovie.run(normalized, row.id);
+      }
+      const updateShow = db.prepare('UPDATE shows SET title = ? WHERE id = ?');
+      for (const row of db.prepare('SELECT id, title FROM shows WHERE title IS NOT NULL').all()) {
+        const normalized = normalizeMediaTitle(row.title);
+        if (normalized && normalized !== row.title) updateShow.run(normalized, row.id);
+      }
+    }
   }
 ];
 

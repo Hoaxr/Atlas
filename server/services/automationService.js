@@ -424,8 +424,8 @@ const runRefreshMetadata = async () => {
     try {
       const tmdbData = await tmdbService.getMovieById(movie.tmdb_id);
       if (tmdbData) {
-        db.prepare("UPDATE movies SET rating = ?, poster_path = ?, overview = ?, last_refreshed_at = datetime('now') WHERE id = ?")
-          .run(tmdbData.vote_average || 0, tmdbData.poster_path, tmdbData.overview, movie.id);
+        db.prepare("UPDATE movies SET title = COALESCE(?, title), rating = ?, poster_path = ?, overview = ?, last_refreshed_at = datetime('now') WHERE id = ?")
+          .run(tmdbData.title || null, tmdbData.vote_average || 0, tmdbData.poster_path, tmdbData.overview, movie.id);
         if (tmdbData.poster_path) {
           imageService.ensurePoster('movies', movie.tmdb_id, tmdbData.poster_path).catch(() => {});
         }
