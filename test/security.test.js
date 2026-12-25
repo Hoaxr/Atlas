@@ -257,6 +257,23 @@ test('Executable Payload Blocking & Quarantine Security', async (t) => {
       filtered.map(r => r.title),
       ['Harry.Potter.2026.S01E01.1080p.WEB-DL', 'Harry.Potter.S01E01.1080p.WEB-DL']
     );
+
+    // Reject older-year and Anime-only (5070) releases for live-action shows (e.g. Lupin 2021 vs Lupin anime)
+    const lupinEp = { show_title: 'Lupin', show_year: 2021, season_number: 1, episode_number: 1 };
+    assert.strictEqual(matchEpisodeToTorrent({ name: 'Lupin.1971.S01E01.1080p.WEB-DL' }, lupinEp), false);
+    assert.strictEqual(matchEpisodeToTorrent({ name: 'Lupin.2021.S01E01.1080p.WEB-DL' }, lupinEp), true);
+    assert.strictEqual(matchSeasonPackToTorrent({ name: 'Lupin.1977.S02.1080p.WEB-DL' }, 'Lupin', 2, 2021), false);
+
+    const lupinResults = [
+      { title: 'Lupin.1971.S01E01.1080p.WEB-DL', seeders: 40, size: 500 * 1024 * 1024, categories: [{ id: 5040 }] },
+      { title: 'Lupin.S01E01.1080p.WEB-DL', seeders: 30, size: 500 * 1024 * 1024, categories: [{ id: 5070 }] },
+      { title: 'Lupin.2021.S01E01.1080p.WEB-DL', seeders: 20, size: 500 * 1024 * 1024, categories: [{ id: 5040 }] },
+    ];
+    const filteredLupin = filterAndSortResults(lupinResults, null, 'shows', null, true, 'Lupin', null, { minYear: 2021, isAnimation: false });
+    assert.deepStrictEqual(
+      filteredLupin.map(r => r.title),
+      ['Lupin.2021.S01E01.1080p.WEB-DL']
+    );
   });
 
   await t.test('imageService sanitizes IDs to prevent path traversal in cache paths', () => {

@@ -456,7 +456,13 @@ const matchMovieToTorrent = (torrent, movie) => {
   return false;
 };
 
-const matchShowTitleInTorrent = (rawName, showTitle) => {
+const matchShowTitleInTorrent = (rawName, showTitle, showYear = null) => {
+  if (showYear) {
+    const yearMatch = (rawName || '').match(/\b(19\d{2}|20\d{2})\b/);
+    if (yearMatch && parseInt(yearMatch[1], 10) < showYear - 1) {
+      return false;
+    }
+  }
   const normShowTitle = normalizeForMatching(showTitle);
   if (!normShowTitle) return false;
 
@@ -498,7 +504,7 @@ const matchEpisodeToTorrent = (torrent, ep) => {
     return true;
   }
 
-  if (!matchShowTitleInTorrent(rawName, ep.show_title)) {
+  if (!matchShowTitleInTorrent(rawName, ep.show_title, ep.show_year || null)) {
     return false;
   }
 
@@ -518,7 +524,7 @@ const matchEpisodeToTorrent = (torrent, ep) => {
   return false;
 };
 
-const matchSeasonPackToTorrent = (torrent, showTitle, seasonNumber) => {
+const matchSeasonPackToTorrent = (torrent, showTitle, seasonNumber, showYear = null) => {
   const rawName = torrent.name || '';
   if (!rawName) return false;
 
@@ -546,7 +552,7 @@ const matchSeasonPackToTorrent = (torrent, showTitle, seasonNumber) => {
 
   if (!matchesSeason) return false;
 
-  return matchShowTitleInTorrent(rawName, showTitle);
+  return matchShowTitleInTorrent(rawName, showTitle, showYear);
 };
 
 // Reset any 'downloading' movies/episodes that are no longer present in the
@@ -776,7 +782,7 @@ const runMediaManagement = async () => {
 
     const pendingMovies = db.prepare("SELECT * FROM movies WHERE status IN ('downloading', 'monitored', 'missing')").all();
     const pendingEpisodes = db.prepare(`
-      SELECT e.*, s.title as show_title 
+      SELECT e.*, s.title as show_title, s.year as show_year
       FROM episodes e 
       JOIN shows s ON e.show_id = s.id 
       WHERE e.status IN ('downloading', 'monitored', 'missing')
@@ -809,7 +815,7 @@ const runMediaManagement = async () => {
           for (const ep of pendingEpisodes) {
             const key = `${ep.show_id}_${ep.season_number}`;
             if (matchedShows.has(key)) continue;
-            if (matchSeasonPackToTorrent(torrent, ep.show_title, ep.season_number)) {
+            if (matchSeasonPackToTorrent(torrent, ep.show_title, ep.season_number, ep.show_year || null)) {
               matchedShows.add(key);
               const success = await importSeasonPack(torrent, { showId: ep.show_id, showTitle: ep.show_title, seasonNumber: ep.season_number });
               if (success) {

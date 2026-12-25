@@ -856,7 +856,8 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
         let seasonPackGrabbed = false;
 
         try {
-          const seasonPacks = await indexerService.searchSeasonPack(show.title, seasonNum, null, null, false, show.tmdb_id);
+          const searchOptions = { minYear: show.year || null, isAnimation: /\b(animation|anime)\b/i.test(show.genres || '') };
+          const seasonPacks = await indexerService.searchSeasonPack(show.title, seasonNum, null, null, false, show.tmdb_id, null, searchOptions);
           if (seasonPacks && seasonPacks.length > 0) {
             const bestPack = seasonPacks.sort((a, b) => (b.seeders || 0) - (a.seeders || 0))[0];
             await downloadClientService.addTorrent(bestPack.link, 'tv');
@@ -876,7 +877,7 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
         if (!seasonPackGrabbed) {
           for (const ep of epList) {
             try {
-              const results = await indexerService.searchEpisode(show.title, ep.season_number, ep.episode_number, null, null, false, show.tmdb_id);
+              const results = await indexerService.searchEpisode(show.title, ep.season_number, ep.episode_number, null, null, false, show.tmdb_id, null, searchOptions);
               if (results && results.length > 0) {
                 const bestResult = results.sort((a, b) => (b.seeders || 0) - (a.seeders || 0))[0];
                 await downloadClientService.addTorrent(bestResult.link, 'tv');
@@ -1019,7 +1020,7 @@ router.post('/shows', async (req, res, next) => {
             
             for (const ep of episodes) {
               try {
-                const results = await indexerService.searchEpisode(show.title, ep.season_number, ep.episode_number, null, null, false, show.tmdb_id);
+                const results = await indexerService.searchEpisode(show.title, ep.season_number, ep.episode_number, null, null, false, show.tmdb_id, null, { minYear: show.year || null, isAnimation: /\b(animation|anime)\b/i.test(show.genres || '') });
                 totalCamFiltered += results._camFiltered || 0;
                 if (results && results.length > 0) {
                   const bestResult = results[0];
@@ -1244,11 +1245,11 @@ router.get('/episodes/:id/search', async (req, res, next) => {
 
 router.post('/episodes/:id/auto-search', async (req, res, next) => {
   try {
-    let episode = db.prepare('SELECT e.*, s.title as show_title, s.tmdb_id as show_tmdb_id FROM episodes e JOIN shows s ON e.show_id = s.id WHERE e.id = ?').get(req.params.id);
+    let episode = db.prepare('SELECT e.*, s.title as show_title, s.tmdb_id as show_tmdb_id, s.year as show_year, s.genres as show_genres FROM episodes e JOIN shows s ON e.show_id = s.id WHERE e.id = ?').get(req.params.id);
     if (!episode) return res.status(404).json({ status: 'error', message: 'Episode not found' });
 
     await refreshShowData(episode.show_id);
-    episode = db.prepare('SELECT e.*, s.title as show_title, s.tmdb_id as show_tmdb_id FROM episodes e JOIN shows s ON e.show_id = s.id WHERE e.id = ?').get(req.params.id);
+    episode = db.prepare('SELECT e.*, s.title as show_title, s.tmdb_id as show_tmdb_id, s.year as show_year, s.genres as show_genres FROM episodes e JOIN shows s ON e.show_id = s.id WHERE e.id = ?').get(req.params.id);
     
     if (episode.status === 'downloaded' && episode.file_path) {
       return res.json({ status: 'success', message: 'Episode is already downloaded on disk. Skipping search.' });
@@ -1262,7 +1263,7 @@ router.post('/episodes/:id/auto-search', async (req, res, next) => {
       }
     }
 
-    const results = await indexerService.searchEpisode(episode.show_title, episode.season_number, episode.episode_number, null, null, false, episode.show_tmdb_id);
+    const results = await indexerService.searchEpisode(episode.show_title, episode.season_number, episode.episode_number, null, null, false, episode.show_tmdb_id, null, { minYear: episode.show_year || null, isAnimation: /\b(animation|anime)\b/i.test(episode.show_genres || '') });
     
     const epLabel = `${episode.show_title} S${String(episode.season_number).padStart(2, '0')}E${String(episode.episode_number).padStart(2, '0')}`;
     if (!results || results.length === 0) {

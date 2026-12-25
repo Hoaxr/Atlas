@@ -533,7 +533,7 @@ const matchesReleaseProfiles = (titleLower, indexerName, type, releaseProfiles) 
   return true;
 };
 
-const filterAndSortResults = (results, profile, type, currentQuality = null, isManualSearch = false, expectedTitle = null, expectedYear = null) => {
+const filterAndSortResults = (results, profile, type, currentQuality = null, isManualSearch = false, expectedTitle = null, expectedYear = null, options = null) => {
   const releaseProfiles = !isManualSearch ? getEnabledReleaseProfiles() : [];
 
   const camTerms = /\b(cam|ts|telesync|hdts|hdcam|hc|telecine|tc|workprint|wp|screener|scr)\b/;
@@ -584,6 +584,20 @@ const filterAndSortResults = (results, profile, type, currentQuality = null, isM
       // Prevent prefix collisions on TV shows (e.g. "Harry Potter" matching "Harry Potter: Wizards of Baking")
       if (type === 'shows' && hasUnexpectedTrailingTvTitleWords(matchedResultWords.slice(matchIdx + matchedExpectedLen))) {
         return false;
+      }
+
+      // For TV shows, reject releases from an older series/anime (e.g. Lupin 1971/2015 vs Lupin 2021)
+      if (type === 'shows' && options?.minYear) {
+        const releaseYear = extractReleaseYear(r.title);
+        if (releaseYear && releaseYear < options.minYear - 1) return false;
+      }
+
+      // Reject Anime-only (5070) releases when searching for a non-animated TV show
+      if (type === 'shows' && options?.isAnimation === false && Array.isArray(r.categories) && r.categories.length > 0) {
+        const catIds = r.categories.map(c => (typeof c === 'object' ? c?.id : Number(c))).filter(n => !Number.isNaN(n));
+        const hasAnimeCat = catIds.includes(5070);
+        const hasLiveActionTvCat = catIds.some(id => id === 5030 || id === 5040 || id === 5045 || id === 5010);
+        if (hasAnimeCat && !hasLiveActionTvCat) return false;
       }
 
       // Validate year if expected — allow ±2 years for edge cases
@@ -729,10 +743,10 @@ const searchMovie = async (title, year, profile = null, currentQuality = null, i
   return allResults;
 };
 
-const searchEpisode = async (showTitle, season, episode, profile = null, currentQuality = null, isManualSearch = false, _tmdb_id = null, customQuery = null) => {
+const searchEpisode = async (showTitle, season, episode, profile = null, currentQuality = null, isManualSearch = false, _tmdb_id = null, customQuery = null, options = null) => {
   if (customQuery && customQuery.trim()) {
     const rawResults = await searchProwlarr(cleanTitle(customQuery), 'tvsearch');
-    return filterAndSortResults(rawResults, profile, 'shows', currentQuality, isManualSearch);
+    return filterAndSortResults(rawResults, profile, 'shows', currentQuality, isManualSearch, null, null, options);
   }
 
   const s = season.toString().padStart(2, '0');
@@ -740,28 +754,28 @@ const searchEpisode = async (showTitle, season, episode, profile = null, current
   const searchTerm = `${cleanTitle(showTitle)} S${s}E${e}`;
 
   const results = await searchProwlarr(searchTerm, 'tvsearch');
-  return filterAndSortResults(results, profile, 'shows', currentQuality, isManualSearch, showTitle);
+  return filterAndSortResults(results, profile, 'shows', currentQuality, isManualSearch, showTitle, null, options);
 };
 
-const searchShowPack = async (showTitle, profile = null, currentQuality = null, isManualSearch = false, _tmdb_id = null, customQuery = null) => {
+const searchShowPack = async (showTitle, profile = null, currentQuality = null, isManualSearch = false, _tmdb_id = null, customQuery = null, options = null) => {
   if (customQuery && customQuery.trim()) {
     const results = await searchProwlarr(cleanTitle(customQuery), 'tvsearch');
-    const filtered = filterAndSortResults(results, profile, 'shows', currentQuality, isManualSearch);
+    const filtered = filterAndSortResults(results, profile, 'shows', currentQuality, isManualSearch, null, null, options);
     return filtered.filter(r => !isEpisodeRelease(r.title));
   }
 
   const searchTerm = cleanTitle(showTitle);
   const results = await searchProwlarr(searchTerm, 'tvsearch');
-  const filtered = filterAndSortResults(results, profile, 'shows', currentQuality, isManualSearch, showTitle);
+  const filtered = filterAndSortResults(results, profile, 'shows', currentQuality, isManualSearch, showTitle, null, options);
   // Exclude individual episode releases — this search is for full-show packs
   return filtered.filter(r => !isEpisodeRelease(r.title));
 };
 
-const searchSeasonPack = async (showTitle, seasonNumber, profile = null, currentQuality = null, isManualSearch = false, _tmdb_id = null, customQuery = null) => {
+const searchSeasonPack = async (showTitle, seasonNumber, profile = null, currentQuality = null, isManualSearch = false, _tmdb_id = null, customQuery = null, options = null) => {
   if (customQuery && customQuery.trim()) {
     const rawResults = await searchProwlarr(cleanTitle(customQuery), 'tvsearch');
     const validPacks = (rawResults || []).filter(r => !isEpisodeRelease(r.title));
-    return filterAndSortResults(validPacks, profile, 'shows', currentQuality, isManualSearch, showTitle);
+    return filterAndSortResults(validPacks, profile, 'shows', currentQuality, isManualSearch, showTitle, null, options);
   }
 
   const s = seasonNumber.toString().padStart(2, '0');
@@ -769,7 +783,7 @@ const searchSeasonPack = async (showTitle, seasonNumber, profile = null, current
   const rawResults = await searchProwlarr(searchTerm, 'tvsearch');
 
   const validPacks = (rawResults || []).filter(r => !isEpisodeRelease(r.title));
-  return filterAndSortResults(validPacks, profile, 'shows', currentQuality, isManualSearch, showTitle);
+  return filterAndSortResults(validPacks, profile, 'shows', currentQuality, isManualSearch, showTitle, null, options);
 };
 
 const searchGeneric = async (query) => {

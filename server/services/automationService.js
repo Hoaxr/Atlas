@@ -232,7 +232,7 @@ const runSearchCycle = async () => {
       if (freshEp?.status === 'downloading') return;
 
       try {
-        const showRow = db.prepare("SELECT folder_path, network, origin_country, tvmaze_id FROM shows WHERE id = ?").get(ep.show_id);
+        const showRow = db.prepare("SELECT folder_path, network, origin_country, tvmaze_id, year, genres FROM shows WHERE id = ?").get(ep.show_id);
         const profile = getProfile(ep.quality_profile_id);
         if (!profile) return;
 
@@ -338,7 +338,11 @@ const runSearchCycle = async () => {
           }
         }
 
-        const results = await indexerService.searchEpisode(ep.show_title, ep.season_number, ep.episode_number, profile, currentQuality, false, ep.show_tmdb_id);
+        const searchOptions = {
+          minYear: showRow?.year || null,
+          isAnimation: /\b(animation|anime)\b/i.test(showRow?.genres || ''),
+        };
+        const results = await indexerService.searchEpisode(ep.show_title, ep.season_number, ep.episode_number, profile, currentQuality, false, ep.show_tmdb_id, null, searchOptions);
         
         if (results.length > 0) {
           const bestRelease = results[0];
@@ -352,7 +356,7 @@ const runSearchCycle = async () => {
           if (!seasonPacksInFlight.has(packKey)) {
             seasonPacksInFlight.add(packKey);
             try {
-              const seasonPacks = await indexerService.searchSeasonPack(ep.show_title, ep.season_number, profile, currentQuality, false, ep.show_tmdb_id);
+              const seasonPacks = await indexerService.searchSeasonPack(ep.show_title, ep.season_number, profile, currentQuality, false, ep.show_tmdb_id, null, searchOptions);
               if (seasonPacks && seasonPacks.length > 0) {
                 const bestPack = seasonPacks[0];
                 await downloadClientService.addTorrent(bestPack.link, 'tv');
