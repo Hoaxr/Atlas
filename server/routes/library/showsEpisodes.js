@@ -849,6 +849,7 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
     // Run the search asynchronously in the background so the UI doesn't freeze
     (async () => {
       let sentCount = 0;
+      const searchOptions = { minYear: show.year || null, isAnimation: /\b(animation|anime)\b/i.test(show.genres || '') };
 
       // For each season that has missing episodes, search for a season pack first!
       for (const [seasonStr, epList] of Object.entries(seasonGroups)) {
@@ -856,7 +857,6 @@ router.post('/shows/:id/auto-search', async (req, res, next) => {
         let seasonPackGrabbed = false;
 
         try {
-          const searchOptions = { minYear: show.year || null, isAnimation: /\b(animation|anime)\b/i.test(show.genres || '') };
           const seasonPacks = await indexerService.searchSeasonPack(show.title, seasonNum, null, null, false, show.tmdb_id, null, searchOptions);
           if (seasonPacks && seasonPacks.length > 0) {
             const bestPack = seasonPacks.sort((a, b) => (b.seeders || 0) - (a.seeders || 0))[0];
