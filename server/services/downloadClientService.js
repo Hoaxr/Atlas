@@ -3,7 +3,7 @@ const fs = require('fs');
 const { safeLogValue } = require('../utils/safeLog');
 const db = require('../config/database');
 const eventBus = require('./eventBus');
-const { getSetting } = require('../utils/settings');
+const { getSetting, setSetting } = require('../utils/settings');
 const { resolveDownloadPath } = require('../utils/downloadPaths');
 const { isVideoFile } = require('../utils/fileUtils');
 const adapters = {
@@ -243,6 +243,65 @@ const getTorrents = async (clientId = null, options = {}) => {
   return enrichTorrents(allTorrents);
 };
 
+const TRAFFIC_TOTALS_KEY = 'download_traffic_totals';
+let _trafficTotalsCache = null;
+
+const loadTrafficTotals = () => {
+  if (_trafficTotalsCache) return _trafficTotalsCache;
+  try {
+    const raw = getSetting(TRAFFIC_TOTALS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    _trafficTotalsCache = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch {
+    _trafficTotalsCache = {};
+  }
+  return _trafficTotalsCache;
+};
+
+const saveTrafficTotals = (totals) => {
+  _trafficTotalsCache = totals;
+  try {
+    setSetting(TRAFFIC_TOTALS_KEY, JSON.stringify(totals));
+  } catch (err) {
+    console.warn('[DownloadClient] Failed to persist traffic totals:', err.message);
+  }
+};
+
+const accumulateClientTraffic = (clientId, info) => {
+  const key = String(clientId);
+  const totals = loadTrafficTotals();
+  const rawDl = Math.max(0, Number(info?.dl_info_data ?? info?.downloaded ?? 0) || 0);
+  const rawUp = Math.max(0, Number(info?.up_info_data ?? info?.uploaded ?? info?.upload ?? 0) || 0);
+
+  const prev = totals[key];
+  if (!prev || typeof prev !== 'object') {
+    totals[key] = {
+      totalDl: rawDl,
+      totalUp: rawUp,
+      lastSessionDl: rawDl,
+      lastSessionUp: rawUp,
+    };
+    saveTrafficTotals(totals);
+    return totals[key];
+  }
+
+  const prevSessionDl = Math.max(0, Number(prev.lastSessionDl) || 0);
+  const prevSessionUp = Math.max(0, Number(prev.lastSessionUp) || 0);
+  const deltaDl = rawDl >= prevSessionDl ? rawDl - prevSessionDl : rawDl;
+  const deltaUp = rawUp >= prevSessionUp ? rawUp - prevSessionUp : rawUp;
+  const sessionReset = rawDl < prevSessionDl || rawUp < prevSessionUp;
+
+  prev.totalDl = (Number(prev.totalDl) || 0) + deltaDl;
+  prev.totalUp = (Number(prev.totalUp) || 0) + deltaUp;
+  prev.lastSessionDl = rawDl;
+  prev.lastSessionUp = rawUp;
+
+  if (deltaDl > 0 || deltaUp > 0 || sessionReset) {
+    saveTrafficTotals(totals);
+  }
+  return prev;
+};
+
 const getTransferInfo = async (clientId = null) => {
   let clients = [];
   if (clientId) {
@@ -256,35 +315,75 @@ const getTransferInfo = async (clientId = null) => {
   const results = await Promise.allSettled(
     clients.map(async (client) => {
       try {
-        return await getAdapter(client).getTransferInfo(client);
+        const info = await getAdapter(client).getTransferInfo(client);
+        return info ? { client, info } : null;
       } catch {
         return null;
       }
     })
   );
 
-  const infos = results
+  const onlineEntries = results
     .filter(r => r.status === 'fulfilled' && r.value)
     .map(r => r.value);
 
-  if (infos.length === 0) return null;
-  if (infos.length === 1) return infos[0];
+  const totals = loadTrafficTotals();
+  for (const { client, info } of onlineEntries) {
+    accumulateClientTraffic(client.id, info);
+  }
 
-  let totalDl = 0;
-  let totalUp = 0;
+  if (onlineEntries.length === 0) {
+    let savedDl = 0;
+    let savedUp = 0;
+    let hasSaved = false;
+    for (const c of clients) {
+      const entry = totals[String(c.id)];
+      if (entry) {
+        hasSaved = true;
+        savedDl += Number(entry.totalDl) || 0;
+        savedUp += Number(entry.totalUp) || 0;
+      }
+    }
+    if (!hasSaved) return null;
+    return {
+      dl_info_speed: 0,
+      up_info_speed: 0,
+      dl_info_data: savedDl,
+      up_info_data: savedUp,
+      connection_status: 'disconnected',
+    };
+  }
+
+  if (clients.length === 1 && onlineEntries.length === 1) {
+    const { client, info } = onlineEntries[0];
+    const saved = totals[String(client.id)];
+    return {
+      ...info,
+      dl_info_data: saved ? saved.totalDl : (info.dl_info_data || info.downloaded || 0),
+      up_info_data: saved ? saved.totalUp : (info.up_info_data || info.uploaded || 0),
+    };
+  }
+
+  let totalDlSpeed = 0;
+  let totalUpSpeed = 0;
+  for (const { info } of onlineEntries) {
+    totalDlSpeed += (info.dl_info_speed || info.downloadSpeed || 0);
+    totalUpSpeed += (info.up_info_speed || info.uploadSpeed || 0);
+  }
+
   let totalDownloaded = 0;
   let totalUploaded = 0;
-
-  for (const info of infos) {
-    totalDl += (info.dl_info_speed || info.downloadSpeed || 0);
-    totalUp += (info.up_info_speed || info.uploadSpeed || 0);
-    totalDownloaded += (info.dl_info_data || info.downloaded || 0);
-    totalUploaded += (info.up_info_data || info.uploaded || 0);
+  for (const c of clients) {
+    const saved = totals[String(c.id)];
+    if (saved) {
+      totalDownloaded += Number(saved.totalDl) || 0;
+      totalUploaded += Number(saved.totalUp) || 0;
+    }
   }
 
   return {
-    dl_info_speed: totalDl,
-    up_info_speed: totalUp,
+    dl_info_speed: totalDlSpeed,
+    up_info_speed: totalUpSpeed,
     dl_info_data: totalDownloaded,
     up_info_data: totalUploaded,
     connection_status: 'connected',
@@ -645,7 +744,7 @@ const testClientConnection = async (client) => {
 
 module.exports = {
   getClient, getAllClients,
-  addTorrent, getTorrents, getTransferInfo, getTorrentFiles, pauseTorrent, resumeTorrent, deleteTorrent,
+  addTorrent, getTorrents, getTransferInfo, getTorrentFiles, pauseTorrent, resumeTorrent, deleteTorrent, accumulateClientTraffic,
   pauseTorrents, resumeTorrents, deleteTorrents, testClientConnection,
   quarantineMaliciousTorrent, inspectTorrentsForMalware, evaluateTorrentFilesSafety,
   isExplicitlyNonMedia, isAtlasMediaCandidate
