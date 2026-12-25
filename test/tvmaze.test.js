@@ -149,4 +149,47 @@ describe('tvmazeService', () => {
       db.prepare('DELETE FROM shows WHERE id = ?').run(showId);
     }
   });
+
+  it('skips overwriting air_date/airstamp when TVMaze season numbering diverges by >45 days (e.g. Lupin)', async () => {
+    global.fetch = async (url) => {
+      if (String(url).includes('/shows/7777/episodes')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ([
+            { season: 2, number: 1, airdate: '2021-06-11', airtime: '', airstamp: '2021-06-11T12:00:00+00:00' },
+            { season: 2, number: 2, airdate: '2023-10-06', airtime: '08:00', airstamp: '2023-10-06T08:00:00+00:00' },
+          ]),
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const showInsert = db.prepare(`
+      INSERT INTO shows (tmdb_id, tvmaze_id, title, year, status)
+      VALUES (?, ?, ?, ?, 'monitored')
+    `).run(9999992, 7777, 'TVMaze Split Season Test', 2021);
+    const showId = Number(showInsert.lastInsertRowid);
+
+    try {
+      db.prepare(`
+        INSERT INTO episodes (show_id, season_number, episode_number, title, status, air_date, airstamp, monitored)
+        VALUES (?, 2, 1, 'Ep 1', 'monitored', '2023-10-05', NULL, 1),
+               (?, 2, 2, 'Ep 2', 'monitored', '2023-10-05', NULL, 1)
+      `).run(showId, showId);
+
+      const res = await tvmazeService.syncShowEpisodes(showId);
+      assert.equal(res.updated, 1);
+
+      const ep1 = db.prepare('SELECT air_date, airstamp FROM episodes WHERE show_id = ? AND season_number = 2 AND episode_number = 1').get(showId);
+      const ep2 = db.prepare('SELECT air_date, airstamp FROM episodes WHERE show_id = ? AND season_number = 2 AND episode_number = 2').get(showId);
+      assert.equal(ep1.air_date, '2023-10-05');
+      assert.equal(ep1.airstamp, null);
+      assert.equal(ep2.air_date, '2023-10-06');
+      assert.equal(ep2.airstamp, '2023-10-06T08:00:00.000Z');
+    } finally {
+      db.prepare('DELETE FROM episodes WHERE show_id = ?').run(showId);
+      db.prepare('DELETE FROM shows WHERE id = ?').run(showId);
+    }
+  });
 });

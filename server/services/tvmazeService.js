@@ -219,6 +219,15 @@ async function syncShowEpisodes(showId, showMeta = null) {
     return { tvmazeId, updated: 0 };
   }
 
+  const existingRows = db.prepare(`
+    SELECT season_number, episode_number, air_date
+    FROM episodes
+    WHERE show_id = ?
+  `).all(showId);
+  const existingAirDates = new Map(
+    existingRows.map(r => [`${r.season_number}|${r.episode_number}`, r.air_date])
+  );
+
   const updateStmt = db.prepare(`
     UPDATE episodes
     SET airstamp = ?,
@@ -226,14 +235,24 @@ async function syncShowEpisodes(showId, showMeta = null) {
     WHERE show_id = ? AND season_number = ? AND episode_number = ?
   `);
 
+  const MAX_AIRDATE_DRIFT_MS = 45 * 24 * 60 * 60 * 1000;
   let updated = 0;
   for (const ep of episodes) {
     if (ep.season == null || ep.number == null) continue;
+    const tvmazeAirDate = (typeof ep.airdate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ep.airdate)) ? ep.airdate : null;
+    const dbAirDate = existingAirDates.get(`${ep.season}|${ep.number}`);
+    if (dbAirDate && tvmazeAirDate) {
+      const dbMs = Date.parse(dbAirDate);
+      const tvMs = Date.parse(tvmazeAirDate);
+      if (!Number.isNaN(dbMs) && !Number.isNaN(tvMs) && Math.abs(tvMs - dbMs) > MAX_AIRDATE_DRIFT_MS) {
+        continue;
+      }
+    }
+
     // TVMaze populates a dummy 12:00:00+00:00 airstamp for web/streaming shows with empty airtime.
     // Only trust airstamp when an explicit broadcast/release airtime is present.
     const hasExplicitTime = typeof ep.airtime === 'string' && ep.airtime.trim().length > 0;
     const normalized = hasExplicitTime ? normalizeAirstamp(ep.airstamp) : null;
-    const tvmazeAirDate = (typeof ep.airdate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ep.airdate)) ? ep.airdate : null;
     const info = updateStmt.run(normalized, tvmazeAirDate, showId, ep.season, ep.number);
     updated += info.changes || 0;
   }
