@@ -321,6 +321,20 @@ const refreshShowData = async (id) => {
         const initialMonitored = isShowMonitored ? 1 : 0;
 
         const seasons = await tmdbService.getShowSeasons(show.tmdb_id);
+        const tvmazeService = require('../../services/tvmazeService');
+        const rawTmdbEpisodes = [];
+        let tmdbSeasonCount = 0;
+        for (const s of seasons) {
+          if (s.season_number === 0) continue;
+          tmdbSeasonCount++;
+          const episodes = await tmdbService.getSeasonEpisodes(show.tmdb_id, s.season_number);
+          rawTmdbEpisodes.push(...episodes);
+        }
+
+        const { episodes: resolvedEpisodes } = await tvmazeService
+          .resolveSplitSeasonEpisodes(show, rawTmdbEpisodes, tmdbSeasonCount)
+          .catch(() => ({ episodes: rawTmdbEpisodes }));
+
         const insertEp = db.prepare(`
           INSERT INTO episodes (show_id, season_number, episode_number, title, overview, status, air_date, monitored, runtime)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -331,14 +345,10 @@ const refreshShowData = async (id) => {
             runtime = excluded.runtime
         `);
         const tmdbEpisodeKeys = new Set();
-        for (const s of seasons) {
-          if (s.season_number === 0) continue;
-          const episodes = await tmdbService.getSeasonEpisodes(show.tmdb_id, s.season_number);
-          for (const ep of episodes) {
-            const key = `${ep.season_number}|${ep.episode_number}`;
-            tmdbEpisodeKeys.add(key);
-            insertEp.run(show.id, ep.season_number, ep.episode_number, ep.name, ep.overview, initialStatus, ep.air_date, initialMonitored, ep.runtime || null);
-          }
+        for (const ep of resolvedEpisodes) {
+          const key = `${ep.season_number}|${ep.episode_number}`;
+          tmdbEpisodeKeys.add(key);
+          insertEp.run(show.id, ep.season_number, ep.episode_number, ep.name, ep.overview, initialStatus, ep.air_date, initialMonitored, ep.runtime || null);
         }
 
         const allDbEpisodes = db.prepare(

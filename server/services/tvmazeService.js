@@ -260,10 +260,75 @@ async function syncShowEpisodes(showId, showMeta = null) {
   return { tvmazeId, updated };
 }
 
+/**
+ * Detect when TMDB merges Netflix/broadcast "Parts" into fewer seasons than TVMaze
+ * (e.g. Lupin: TMDB 3 seasons [10, 7, 8] vs TVMaze 4 seasons [5, 5, 7, 8]).
+ * When TVMaze has strictly more non-special seasons with the exact same total episode
+ * count, remap TMDB's flat episode metadata onto TVMaze's season/episode numbering
+ * so downloaded files and indexer releases align with the actual parts.
+ */
+async function resolveSplitSeasonEpisodes(show, tmdbEpisodes, tmdbSeasonCount) {
+  if (!show || !Array.isArray(tmdbEpisodes) || tmdbEpisodes.length === 0) {
+    return { episodes: tmdbEpisodes || [], usedTvmazeStructure: false };
+  }
+
+  let tvmazeId = show.tvmaze_id || null;
+  if (!tvmazeId) {
+    const resolved = await resolveShow({
+      imdb_id: show.imdb_id || null,
+      tvdb_id: show.tvdb_id || null,
+      title: show.title,
+      first_air_date: show.year ? `${show.year}-01-01` : null,
+    });
+    if (resolved && resolved.id) {
+      tvmazeId = resolved.id;
+      if (show.id) {
+        db.prepare('UPDATE shows SET tvmaze_id = ? WHERE id = ?').run(tvmazeId, show.id);
+      }
+    }
+  }
+
+  if (!tvmazeId) {
+    return { episodes: tmdbEpisodes, usedTvmazeStructure: false };
+  }
+
+  const rawTvmaze = await getShowEpisodes(tvmazeId);
+  const tvmazeEpisodes = rawTvmaze
+    .filter(ep => ep.season > 0 && ep.number > 0)
+    .sort((a, b) => (a.season - b.season) || (a.number - b.number));
+
+  const tvmazeSeasons = new Set(tvmazeEpisodes.map(ep => ep.season));
+  if (tvmazeSeasons.size <= tmdbSeasonCount || tvmazeEpisodes.length !== tmdbEpisodes.length) {
+    return { episodes: tmdbEpisodes, usedTvmazeStructure: false };
+  }
+
+  const sortedTmdb = [...tmdbEpisodes].sort(
+    (a, b) => (a.season_number - b.season_number) || (a.episode_number - b.episode_number)
+  );
+
+  const remapped = sortedTmdb.map((tmdbEp, idx) => {
+    const tvEp = tvmazeEpisodes[idx];
+    const tvAirDate = (typeof tvEp.airdate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(tvEp.airdate))
+      ? tvEp.airdate
+      : null;
+    return {
+      ...tmdbEp,
+      season_number: tvEp.season,
+      episode_number: tvEp.number,
+      name: tmdbEp.name || tvEp.name,
+      air_date: tvAirDate || tmdbEp.air_date,
+      runtime: tmdbEp.runtime || tvEp.runtime || null,
+    };
+  });
+
+  return { episodes: remapped, usedTvmazeStructure: true };
+}
+
 module.exports = {
   resolveShow,
   getShowEpisodes,
   syncShowEpisodes,
+  resolveSplitSeasonEpisodes,
   normalizeAirstamp,
   clearCache,
 };

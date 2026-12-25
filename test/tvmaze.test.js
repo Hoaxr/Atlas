@@ -192,4 +192,46 @@ describe('tvmazeService', () => {
       db.prepare('DELETE FROM shows WHERE id = ?').run(showId);
     }
   });
+
+  it('resolveSplitSeasonEpisodes remaps TMDB merged seasons onto TVMaze split seasons (e.g. Lupin)', async () => {
+    global.fetch = async (url) => {
+      if (String(url).includes('/shows/50701/episodes')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ([
+            { season: 1, number: 1, name: 'Ch 1', airdate: '2021-01-08', airtime: '', runtime: 47 },
+            { season: 1, number: 2, name: 'Ch 2', airdate: '2021-01-08', airtime: '', runtime: 47 },
+            { season: 2, number: 1, name: 'Ch 3', airdate: '2021-06-11', airtime: '', runtime: 45 },
+            { season: 3, number: 1, name: 'Ch 4', airdate: '2023-10-05', airtime: '', runtime: 46 },
+          ]),
+        };
+      }
+      throw new Error(`Unexpected URL: ${url}`);
+    };
+
+    const tmdbEpisodes = [
+      { season_number: 1, episode_number: 1, name: 'Chapter 1', overview: 'O1', air_date: '2021-01-08', runtime: 47 },
+      { season_number: 1, episode_number: 2, name: 'Chapter 2', overview: 'O2', air_date: '2021-01-08', runtime: 47 },
+      { season_number: 1, episode_number: 3, name: 'Chapter 3', overview: 'O3', air_date: '2021-06-11', runtime: 45 },
+      { season_number: 2, episode_number: 1, name: 'Chapter 4', overview: 'O4', air_date: '2023-10-05', runtime: 46 },
+    ];
+
+    const res = await tvmazeService.resolveSplitSeasonEpisodes(
+      { title: 'Lupin', tvmaze_id: 50701 },
+      tmdbEpisodes,
+      2
+    );
+
+    assert.equal(res.usedTvmazeStructure, true);
+    assert.deepStrictEqual(
+      res.episodes.map(e => ({ s: e.season_number, e: e.episode_number, name: e.name, overview: e.overview })),
+      [
+        { s: 1, e: 1, name: 'Chapter 1', overview: 'O1' },
+        { s: 1, e: 2, name: 'Chapter 2', overview: 'O2' },
+        { s: 2, e: 1, name: 'Chapter 3', overview: 'O3' },
+        { s: 3, e: 1, name: 'Chapter 4', overview: 'O4' },
+      ]
+    );
+  });
 });

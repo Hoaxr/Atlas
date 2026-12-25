@@ -465,6 +465,8 @@ const runRefreshMetadata = async () => {
             runtime = excluded.runtime
         `);
         
+        const rawTmdbEpisodes = [];
+        let tmdbSeasonCount = 0;
         const tmdbEpisodeKeys = new Set();
         // Empty season list or any season returning zero episodes means the fetch is
         // unreliable (TMDB outage/API failure) — pruning against it would wipe real episodes.
@@ -472,12 +474,20 @@ const runRefreshMetadata = async () => {
         for (const s of seasons) {
           if (!reliableFetch) break;
           if (s.season_number === 0) continue;
+          tmdbSeasonCount++;
           const episodes = await tmdbService.getSeasonEpisodes(show.tmdb_id, s.season_number);
           if (episodes.length === 0) {
             reliableFetch = false;
             break;
           }
-          for (const ep of episodes) {
+          rawTmdbEpisodes.push(...episodes);
+        }
+
+        if (reliableFetch) {
+          const { episodes: resolvedEpisodes } = await tvmazeService
+            .resolveSplitSeasonEpisodes(show, rawTmdbEpisodes, tmdbSeasonCount)
+            .catch(() => ({ episodes: rawTmdbEpisodes }));
+          for (const ep of resolvedEpisodes) {
             const key = `${ep.season_number}|${ep.episode_number}`;
             tmdbEpisodeKeys.add(key);
             insertEp.run(show.id, ep.season_number, ep.episode_number, ep.name, ep.overview, initialStatus, ep.air_date, initialMonitored, ep.runtime || null);
