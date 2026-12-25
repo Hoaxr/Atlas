@@ -1,7 +1,7 @@
 const axios = require('axios');
 const db = require('../config/database');
 const { getSetting } = require('../utils/settings');
-const { parseResolution: parseQuality, getResolutionRank } = require('../utils/mediaParsing');
+const { parseResolution: parseQuality, getResolutionRank, hasUnexpectedTrailingTvTitleWords } = require('../utils/mediaParsing');
 
 // ─── Circuit breaker for Prowlarr ─────────────────────────────────────
 
@@ -557,12 +557,16 @@ const filterAndSortResults = (results, profile, type, currentQuality = null, isM
       const resultWords = tokenizeTitle(cleanReleaseTitle);
 
       let matchIdx = findTokenSequenceMatch(resultWords, expectedWords);
+      let matchedResultWords = resultWords;
+      let matchedExpectedLen = expectedWords.length;
 
       // If no direct sequence match and either title has 'and', try matching with 'and' omitted
       if (matchIdx === -1 && (expectedWords.includes('and') || resultWords.includes('and'))) {
         const expectedWithoutAnd = expectedWords.filter(w => w !== 'and');
         const resultWithoutAnd = resultWords.filter(w => w !== 'and');
         matchIdx = findTokenSequenceMatch(resultWithoutAnd, expectedWithoutAnd);
+        matchedResultWords = resultWithoutAnd;
+        matchedExpectedLen = expectedWithoutAnd.length;
       }
 
       if (matchIdx === -1) return false;
@@ -575,6 +579,11 @@ const filterAndSortResults = (results, profile, type, currentQuality = null, isM
       } else {
         // For multi-word titles, allow within first 3 positions
         if (matchIdx > 3) return false;
+      }
+
+      // Prevent prefix collisions on TV shows (e.g. "Harry Potter" matching "Harry Potter: Wizards of Baking")
+      if (type === 'shows' && hasUnexpectedTrailingTvTitleWords(matchedResultWords.slice(matchIdx + matchedExpectedLen))) {
+        return false;
       }
 
       // Validate year if expected — allow ±2 years for edge cases

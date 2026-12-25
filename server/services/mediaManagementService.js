@@ -14,6 +14,7 @@ const { getSetting } = require('../utils/settings');
 const { resolveDownloadPath } = require('../utils/downloadPaths');
 const { isVideoFile, isSubtitleFile, findLargestVideoFile, isDangerousFile, findDangerousFiles } = require('../utils/fileUtils');
 const { getMediaMetadata, parseAudioFromFileName } = require('../utils/videoUtils');
+const { hasUnexpectedTrailingTvTitleWords } = require('../utils/mediaParsing');
 const subtitleService = require('./subtitles');
 const subtitleSyncService = require('./subtitles/subtitleSyncService');
 const { syncMovieSubtitles, syncEpisodeSubtitles, invalidateStats } = require('./subtitles/sync');
@@ -455,47 +456,51 @@ const matchMovieToTorrent = (torrent, movie) => {
   return false;
 };
 
-const matchEpisodeToTorrent = (torrent, ep) => {
-  const rawName = torrent.name || '';
-  if (!rawName) return false;
-
-  const normRaw = normalizeForMatching(rawName);
-
-  // 1. Direct scene_name match
-  if (ep.scene_name && normalizeForMatching(ep.scene_name) === normRaw) {
-    return true;
-  }
-
-  const normShowTitle = normalizeForMatching(ep.show_title);
+const matchShowTitleInTorrent = (rawName, showTitle) => {
+  const normShowTitle = normalizeForMatching(showTitle);
   if (!normShowTitle) return false;
 
-  // Must match show title on word boundary
   const showWords = normShowTitle.split(/\s+/).filter(Boolean);
-  const rawWords = normRaw.split(/\s+/).filter(Boolean);
-  
-  let hasShowTitle = false;
+  const rawWords = normalizeForMatching(rawName).split(/\s+/).filter(Boolean);
+
   for (let i = 0; i <= rawWords.length - showWords.length; i++) {
-    if (rawWords.slice(i, i + showWords.length).join(' ') === normShowTitle) {
-      hasShowTitle = true;
-      break;
+    if (
+      rawWords.slice(i, i + showWords.length).join(' ') === normShowTitle &&
+      !hasUnexpectedTrailingTvTitleWords(rawWords.slice(i + showWords.length))
+    ) {
+      return true;
     }
   }
 
   // Also support show titles that contain year in DB when release title omits it
-  if (!hasShowTitle) {
-    const normShowTitleNoYear = normShowTitle.replace(/\b(19\d{2}|20\d{2})\b/g, '').replace(/\s+/g, ' ').trim();
-    const showWordsNoYear = normShowTitleNoYear ? normShowTitleNoYear.split(/\s+/).filter(Boolean) : [];
-    if (showWordsNoYear.length > 0 && showWordsNoYear.length !== showWords.length) {
-      for (let i = 0; i <= rawWords.length - showWordsNoYear.length; i++) {
-        if (rawWords.slice(i, i + showWordsNoYear.length).join(' ') === normShowTitleNoYear) {
-          hasShowTitle = true;
-          break;
-        }
+  const normShowTitleNoYear = normShowTitle.replace(/\b(19\d{2}|20\d{2})\b/g, '').replace(/\s+/g, ' ').trim();
+  const showWordsNoYear = normShowTitleNoYear ? normShowTitleNoYear.split(/\s+/).filter(Boolean) : [];
+  if (showWordsNoYear.length > 0 && showWordsNoYear.length !== showWords.length) {
+    for (let i = 0; i <= rawWords.length - showWordsNoYear.length; i++) {
+      if (
+        rawWords.slice(i, i + showWordsNoYear.length).join(' ') === normShowTitleNoYear &&
+        !hasUnexpectedTrailingTvTitleWords(rawWords.slice(i + showWordsNoYear.length))
+      ) {
+        return true;
       }
     }
   }
 
-  if (!hasShowTitle) return false;
+  return false;
+};
+
+const matchEpisodeToTorrent = (torrent, ep) => {
+  const rawName = torrent.name || '';
+  if (!rawName) return false;
+
+  // 1. Direct scene_name match
+  if (ep.scene_name && normalizeForMatching(ep.scene_name) === normalizeForMatching(rawName)) {
+    return true;
+  }
+
+  if (!matchShowTitleInTorrent(rawName, ep.show_title)) {
+    return false;
+  }
 
   // S01E02 or 01x02 or S1E2 or multi-episode ranges S01E01-E04
   const sxxExxRegex = new RegExp(`\\bS0?${ep.season_number}[._\\s-]*E0?${ep.episode_number}\\b`, 'i');
@@ -541,30 +546,7 @@ const matchSeasonPackToTorrent = (torrent, showTitle, seasonNumber) => {
 
   if (!matchesSeason) return false;
 
-  // Check show title on word boundary
-  const normShowTitle = normalizeForMatching(showTitle);
-  const normRaw = normalizeForMatching(rawName);
-  const showWords = normShowTitle.split(/\s+/).filter(Boolean);
-  const rawWords = normRaw.split(/\s+/).filter(Boolean);
-
-  for (let i = 0; i <= rawWords.length - showWords.length; i++) {
-    if (rawWords.slice(i, i + showWords.length).join(' ') === normShowTitle) {
-      return true;
-    }
-  }
-
-  // Also support show titles that contain year in DB when release title omits it
-  const normShowTitleNoYear = normShowTitle.replace(/\b(19\d{2}|20\d{2})\b/g, '').replace(/\s+/g, ' ').trim();
-  const showWordsNoYear = normShowTitleNoYear ? normShowTitleNoYear.split(/\s+/).filter(Boolean) : [];
-  if (showWordsNoYear.length > 0 && showWordsNoYear.length !== showWords.length) {
-    for (let i = 0; i <= rawWords.length - showWordsNoYear.length; i++) {
-      if (rawWords.slice(i, i + showWordsNoYear.length).join(' ') === normShowTitleNoYear) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return matchShowTitleInTorrent(rawName, showTitle);
 };
 
 // Reset any 'downloading' movies/episodes that are no longer present in the

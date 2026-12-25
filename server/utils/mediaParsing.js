@@ -191,4 +191,22 @@ const parseMusicQualityRank = (format, bitrateKbps = 0, bitdepth = 16) => {
   return formatRank + bitdepthBonus + bitrateBonus;
 };
 
-module.exports = { parseResolution, parseCodec, parseAudio, getResolutionRank, isCutoffMet, parseMusicFormat, parseMusicBitrate, parseMusicBitdepth, parseMusicQualityRank };
+const TV_BOUNDARY_TOKEN = /^(?:s\d{1,2}(?:(?:e|ep)\d{1,3})*|\d{1,2}x\d{1,3}|seasons?|complete|series|episode|ep?\d{1,3}|2160p|1080p|1080i|720p|576p|480p|4k|uhd|hdr|web|webrip|webdl|hdtv|bluray|bdrip|brrip|dvdrip|remux|x264|x265|h264|h265|hevc|av1|aac|ddp\d*|ac3|repack|proper|rerip|multi|dual|sub|dub|internal|real|extended|uncut)$/;
+const ALLOWED_TV_BRIDGE_TOKEN = /^(?:19\d{2}|20\d{2}|us|uk|au|ca|nz|fr|de|nl|jp|kr)$/;
+
+/**
+ * Check whether tokens immediately following a matched TV show title contain
+ * extra subtitle words (e.g. "Wizards of Baking" after "Harry Potter") before
+ * reaching a season/episode/year/quality boundary.
+ */
+const hasUnexpectedTrailingTvTitleWords = (tokensAfterMatch) => {
+  if (!Array.isArray(tokensAfterMatch) || tokensAfterMatch.length === 0) return false;
+  for (const token of tokensAfterMatch) {
+    if (TV_BOUNDARY_TOKEN.test(token)) return false;
+    if (ALLOWED_TV_BRIDGE_TOKEN.test(token)) continue;
+    return true;
+  }
+  return false;
+};
+
+module.exports = { parseResolution, parseCodec, parseAudio, getResolutionRank, isCutoffMet, parseMusicFormat, parseMusicBitrate, parseMusicBitdepth, parseMusicQualityRank, hasUnexpectedTrailingTvTitleWords };

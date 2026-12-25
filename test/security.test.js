@@ -234,6 +234,31 @@ test('Executable Payload Blocking & Quarantine Security', async (t) => {
     assert.strictEqual(matchEpisodeToTorrent({ name: 'Dark.Matter.1x01-02.720p' }, ep2), true);
   });
 
+  await t.test('TV title matching rejects spinoff/subtitle prefix collisions (e.g. Harry Potter vs Wizards of Baking)', () => {
+    const { matchEpisodeToTorrent, matchSeasonPackToTorrent } = require('../server/services/mediaManagementService');
+    const { filterAndSortResults } = require('../server/services/indexerService');
+
+    const hpEp1 = { show_title: 'Harry Potter', season_number: 1, episode_number: 1 };
+    assert.strictEqual(matchEpisodeToTorrent({ name: 'Harry.Potter.Wizards.of.Baking.S01E01.1080p.WEB-DL' }, hpEp1), false);
+    assert.strictEqual(matchEpisodeToTorrent({ name: 'Harry.Potter.2026.S01E01.1080p.WEB-DL' }, hpEp1), true);
+    assert.strictEqual(matchEpisodeToTorrent({ name: 'Harry.Potter.S01E01.1080p.WEB-DL' }, hpEp1), true);
+
+    assert.strictEqual(matchSeasonPackToTorrent({ name: 'Harry.Potter.Wizards.of.Baking.S01.1080p.WEB-DL' }, 'Harry Potter', 1), false);
+    assert.strictEqual(matchSeasonPackToTorrent({ name: 'Harry.Potter.2026.S01.1080p.WEB-DL' }, 'Harry Potter', 1), true);
+    assert.strictEqual(matchSeasonPackToTorrent({ name: 'Harry.Potter.S01.Complete.1080p.WEB-DL' }, 'Harry Potter', 1), true);
+
+    const results = [
+      { title: 'Harry.Potter.Wizards.of.Baking.S01E01.1080p.WEB-DL', seeders: 50, size: 500 * 1024 * 1024 },
+      { title: 'Harry.Potter.2026.S01E01.1080p.WEB-DL', seeders: 20, size: 500 * 1024 * 1024 },
+      { title: 'Harry.Potter.S01E01.1080p.WEB-DL', seeders: 10, size: 500 * 1024 * 1024 },
+    ];
+    const filtered = filterAndSortResults(results, null, 'shows', null, true, 'Harry Potter');
+    assert.deepStrictEqual(
+      filtered.map(r => r.title),
+      ['Harry.Potter.2026.S01E01.1080p.WEB-DL', 'Harry.Potter.S01E01.1080p.WEB-DL']
+    );
+  });
+
   await t.test('imageService sanitizes IDs to prevent path traversal in cache paths', () => {
     const imageService = require('../server/services/imageService');
 
