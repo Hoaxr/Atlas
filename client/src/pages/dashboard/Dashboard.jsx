@@ -1423,7 +1423,7 @@ export default function Dashboard() {
                                 target.style.display = 'none';
                               }
                             }}
-                            className="w-full h-full object-cover relative z-10 md:group-hover:scale-105 transition-transform duration-300"
+                            className="absolute inset-0 w-full h-full object-cover z-10 md:group-hover:scale-105 transition-transform duration-300"
                           />
                           <div className="absolute inset-0 bg-slate-950/80 opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 hidden md:flex items-center justify-center p-2 sm:p-3 z-10 pointer-events-none">
                             {/* Center Floating Action Dock */}
