@@ -28,6 +28,8 @@ class CleanupWorker {
   }
 
   async calculateDeletable() {
+    if (this._calculating) return this.cache;
+    this._calculating = true;
     try {
       console.log('[CleanupWorker] Calculating cleanup candidates...');
       const now = Date.now();
@@ -305,6 +307,8 @@ class CleanupWorker {
         lastError: err.message,
         lastErrorAt: Date.now()
       };
+    } finally {
+      this._calculating = false;
     }
   }
 

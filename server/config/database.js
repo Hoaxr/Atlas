@@ -2072,6 +2072,53 @@ const MIGRATIONS = [
         if (normalized && normalized !== row.title) updateShow.run(normalized, row.id);
       }
     }
+  },
+  {
+    id: 72,
+    name: 'add_totp_pending_secret_and_drop_plaintext_auth_password',
+    run: (db) => {
+      if (!hasColumn('users', 'totp_pending_secret')) {
+        db.exec('ALTER TABLE users ADD COLUMN totp_pending_secret TEXT;');
+      }
+      db.prepare("DELETE FROM settings WHERE key = 'authPassword'").run();
+    }
+  },
+  {
+    id: 73,
+    name: 'optimize_indexes',
+    run: (db) => {
+      // Missing indexes for hot queries
+      const createStatements = [
+        'CREATE INDEX IF NOT EXISTS idx_subtitle_tracks_sync_status ON subtitle_tracks(sync_status);',
+        'CREATE INDEX IF NOT EXISTS idx_book_files_book_status ON book_files(book_id, status);',
+        'CREATE INDEX IF NOT EXISTS idx_book_files_file_path ON book_files(file_path);',
+        'CREATE INDEX IF NOT EXISTS idx_requests_user_created ON requests(user_id, created_at);',
+        'CREATE INDEX IF NOT EXISTS idx_music_tracks_album_downloaded ON music_tracks(album_id, file_path) WHERE file_path IS NOT NULL;',
+      ];
+      for (const sql of createStatements) {
+        try { db.exec(sql); } catch { /* table may not exist in partial test DB */ }
+      }
+      // Drop exact duplicates, UNIQUE-autoindex duplicates, and strict left-prefix indexes
+      const dropIndexes = [
+        'idx_play_history_created',
+        'idx_indexer_stats_date',
+        'idx_episodes_subtitles',
+        'idx_movies_tmdb_id',
+        'idx_shows_tmdb_id',
+        'idx_music_artists_mbid',
+        'idx_music_albums_mbid',
+        'idx_book_authors_olid',
+        'idx_books_olid',
+        'idx_episodes_show_season_ep',
+        'idx_episodes_show_id',
+        'idx_episodes_show_season',
+        'idx_book_progress_user_book',
+        'idx_play_history_type',
+      ];
+      for (const idx of dropIndexes) {
+        db.exec(`DROP INDEX IF EXISTS ${idx};`);
+      }
+    }
   }
 ];
 

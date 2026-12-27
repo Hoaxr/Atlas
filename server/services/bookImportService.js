@@ -84,7 +84,14 @@ const moveOrCopyFile = (src, dest) => {
     fs.renameSync(src, dest);
   } catch (err) {
     if (err.code === 'EXDEV') {
-      fs.copyFileSync(src, dest);
+      const partial = `${dest}.partial.${process.pid}.${Date.now()}`;
+      try {
+        fs.copyFileSync(src, partial);
+        fs.renameSync(partial, dest);
+      } catch (copyErr) {
+        try { if (fs.existsSync(partial)) fs.unlinkSync(partial); } catch { /* ignore */ }
+        throw copyErr;
+      }
       try { fs.unlinkSync(src); } catch { /* ignore */ }
     } else {
       throw err;
@@ -129,7 +136,39 @@ const filterMatchingBookFiles = (files, bookTitle, sourcePath) => {
   return matching.length > 0 ? matching : files;
 };
 
+const { isInsideRoot } = require('../utils/fileUtils');
+
+const isAllowedBookImportSource = (sourcePath) => {
+  if (!sourcePath || typeof sourcePath !== 'string') return false;
+  let realSource;
+  try {
+    realSource = fs.realpathSync(sourcePath);
+  } catch {
+    return false;
+  }
+  const rows = db.prepare("SELECT path FROM library_paths WHERE type IN ('downloads', 'books')").all();
+  const allowedRoots = rows.map(r => r.path).filter(Boolean);
+  try {
+    const mapRow = db.prepare("SELECT value FROM settings WHERE key = 'downloadPathMapping'").get();
+    if (mapRow?.value) {
+      const [, mappedTo] = JSON.parse(mapRow.value);
+      if (mappedTo) allowedRoots.push(mappedTo);
+    }
+  } catch { /* ignore invalid mapping */ }
+
+  return allowedRoots.some((root) => {
+    try {
+      return isInsideRoot(fs.realpathSync(root), realSource);
+    } catch {
+      return isInsideRoot(root, realSource);
+    }
+  });
+};
+
 const importBookDownload = async (bookId, sourcePath) => {
+  if (!isAllowedBookImportSource(sourcePath)) {
+    throw new Error('sourcePath must reside inside a configured downloads or books library folder');
+  }
   const book = db.prepare('SELECT * FROM books WHERE id = ?').get(bookId);
   if (!book) throw new Error(`Book ${bookId} not found`);
   const author = db.prepare('SELECT * FROM book_authors WHERE id = ?').get(book.author_id);
@@ -420,6 +459,7 @@ module.exports = {
   isBookFile,
   collectBookFiles,
   importBookDownload,
+  isAllowedBookImportSource,
   scanBookLibrary,
   renameBookFiles,
 };

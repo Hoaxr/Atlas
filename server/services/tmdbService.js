@@ -36,7 +36,8 @@ const withCache = async (key, fetcher) => {
 };
 
 const tmdbApi = axios.create({
-  baseURL: 'https://api.themoviedb.org/3'
+  baseURL: 'https://api.themoviedb.org/3',
+  timeout: 15000
 });
 
 tmdbApi.interceptors.request.use((config) => {
@@ -280,11 +281,10 @@ const getSeasonById = async (showId, seasonNumber) => {
 };
 
 const getShowSeasons = async (tmdbId) => {
-  const apiKey = getTmdbApiKey();
-  if (!apiKey) return [];
+  if (!getTmdbApiKey()) return [];
   try {
-    const res = await axios.get(`https://api.themoviedb.org/3/tv/${tmdbId}?api_key=${apiKey}&language=en-US`);
-    return res.data.seasons || [];
+    const res = await tmdbApi.get(`/tv/${encodeURIComponent(tmdbId)}`);
+    return res.data?.seasons || [];
   } catch (err) {
     console.error('Failed to fetch show seasons', err.message);
     return [];
@@ -292,11 +292,10 @@ const getShowSeasons = async (tmdbId) => {
 };
 
 const getSeasonEpisodes = async (tmdbId, seasonNumber) => {
-  const apiKey = getTmdbApiKey();
-  if (!apiKey) return [];
+  if (!getTmdbApiKey()) return [];
   try {
-    const res = await axios.get(`https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNumber}?api_key=${apiKey}&language=en-US`);
-    return res.data.episodes || [];
+    const res = await tmdbApi.get(`/tv/${encodeURIComponent(tmdbId)}/season/${encodeURIComponent(seasonNumber)}`);
+    return res.data?.episodes || [];
   } catch (err) {
     console.error(`Failed to fetch episodes for season ${seasonNumber}`, err.message);
     return [];

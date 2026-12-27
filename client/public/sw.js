@@ -1,10 +1,10 @@
 // Atlas Service Worker — App shell caching & offline resilience
-const CACHE_NAME = 'atlas-shell-v2';
+const CACHE_NAME = 'atlas-shell-v3';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icons/icon.svg'
+  '/icons/atlas-icon.png'
 ];
 
 self.addEventListener('install', (event) => {

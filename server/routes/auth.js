@@ -106,15 +106,21 @@ router.post('/login', loginLimiter, async (req, res) => {
     } catch { /* ignore */ }
 
     if (!isTotpValid) {
-      const matchIdx = findMatchingBackupCodeIndex(totp_code, backupCodes);
-      if (matchIdx !== -1) {
-        isBackupValid = true;
-        backupCodes.splice(matchIdx, 1);
+      isBackupValid = db.transaction(() => {
+        const fresh = db.prepare('SELECT totp_backup_codes FROM users WHERE id = ?').get(user.id);
+        let freshCodes = [];
+        try {
+          freshCodes = fresh?.totp_backup_codes ? JSON.parse(fresh.totp_backup_codes) : [];
+        } catch { /* ignore */ }
+        const matchIdx = findMatchingBackupCodeIndex(totp_code, freshCodes);
+        if (matchIdx === -1) return false;
+        freshCodes.splice(matchIdx, 1);
         db.prepare('UPDATE users SET totp_backup_codes = ? WHERE id = ?').run(
-          JSON.stringify(backupCodes),
+          JSON.stringify(freshCodes),
           user.id
         );
-      }
+        return true;
+      })();
     }
 
     if (!isTotpValid && !isBackupValid) {
@@ -328,7 +334,8 @@ router.post('/plex/pin', generalLimiter, async (req, res) => {
         'Accept': 'application/json',
         'X-Plex-Client-Identifier': clientId,
         'X-Plex-Product': 'Atlas'
-      }
+      },
+      timeout: 10000
     });
     res.json({ status: 'success', data: { ...pinRes.data, clientId } });
   } catch (err) {
@@ -341,6 +348,7 @@ router.post('/plex/pin', generalLimiter, async (req, res) => {
 router.get('/plex/pin/:id', generalLimiter, async (req, res) => {
   const { id } = req.params;
   const { clientId } = req.query;
+  if (!/^\d+$/.test(String(id))) return res.status(400).json({ status: 'error', message: 'Invalid pin ID' });
   if (!clientId) return res.status(400).json({ status: 'error', message: 'clientId required' });
   
   try {
@@ -348,7 +356,8 @@ router.get('/plex/pin/:id', generalLimiter, async (req, res) => {
       headers: {
         'Accept': 'application/json',
         'X-Plex-Client-Identifier': clientId
-      }
+      },
+      timeout: 10000
     });
     res.json({ status: 'success', data: pollRes.data });
   } catch (err) {
@@ -374,7 +383,8 @@ router.post('/plex/login', loginLimiter, async (req, res) => {
       headers: {
         'X-Plex-Token': authToken,
         'Accept': 'application/json',
-      }
+      },
+      timeout: 10000
     });
     
     const plexUser = plexRes.data;
@@ -431,7 +441,8 @@ router.post('/jellyfin/login', loginLimiter, async (req, res) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'MediaBrowser Client="Atlas", Device="Web", DeviceId="AtlasAuth", Version="1.0"'
-      }
+      },
+      timeout: 10000
     });
 
     if (jellyfinRes.status === 200 && jellyfinRes.data.User) {
@@ -475,7 +486,8 @@ router.get('/jellyfin/quickconnect/initiate', generalLimiter, async (req, res) =
     const initRes = await axios.post(`${jellyfinUrl}/QuickConnect/Initiate`, {}, {
       headers: {
         'Authorization': 'MediaBrowser Client="Atlas", Device="Web", DeviceId="AtlasAuth", Version="1.0"'
-      }
+      },
+      timeout: 10000
     });
     res.json({ status: 'success', data: initRes.data });
   } catch (err) {
@@ -493,7 +505,7 @@ router.post('/jellyfin/quickconnect/status', generalLimiter, async (req, res) =>
   if (typeof secret !== 'string' || !secret) return res.status(400).json({ status: 'error', message: 'Secret is required' });
 
   try {
-    const statusRes = await axios.get(`${jellyfinUrl}/QuickConnect/Connect?Secret=${encodeURIComponent(secret)}`);
+    const statusRes = await axios.get(`${jellyfinUrl}/QuickConnect/Connect?Secret=${encodeURIComponent(secret)}`, { timeout: 10000 });
     // returns { Authenticated: true/false }
     res.json({ status: 'success', data: statusRes.data });
   } catch (err) {
@@ -519,7 +531,8 @@ router.post('/jellyfin/quickconnect/login', loginLimiter, async (req, res) => {
       headers: {
         'Content-Type': 'application/json',
         'Authorization': 'MediaBrowser Client="Atlas", Device="Web", DeviceId="AtlasAuth", Version="1.0"'
-      }
+      },
+      timeout: 10000
     });
 
     if (loginRes.status === 200 && loginRes.data.User) {
@@ -579,15 +592,21 @@ router.post('/2fa/verify-login', totpLimiter, async (req, res) => {
     } catch { /* ignore */ }
 
     if (!isTotpValid) {
-      const matchIdx = findMatchingBackupCodeIndex(totp_code, backupCodes);
-      if (matchIdx !== -1) {
-        isBackupValid = true;
-        backupCodes.splice(matchIdx, 1);
+      isBackupValid = db.transaction(() => {
+        const fresh = db.prepare('SELECT totp_backup_codes FROM users WHERE id = ?').get(user.id);
+        let freshCodes = [];
+        try {
+          freshCodes = fresh?.totp_backup_codes ? JSON.parse(fresh.totp_backup_codes) : [];
+        } catch { /* ignore */ }
+        const matchIdx = findMatchingBackupCodeIndex(totp_code, freshCodes);
+        if (matchIdx === -1) return false;
+        freshCodes.splice(matchIdx, 1);
         db.prepare('UPDATE users SET totp_backup_codes = ? WHERE id = ?').run(
-          JSON.stringify(backupCodes),
+          JSON.stringify(freshCodes),
           user.id
         );
-      }
+        return true;
+      })();
     }
 
     if (!isTotpValid && !isBackupValid) {
@@ -620,12 +639,42 @@ router.get('/2fa/status', authMiddleware, (req, res) => {
   });
 });
 
-// Initiate 2FA setup: generate new secret and QR code
+// Initiate 2FA setup: generate new pending secret and QR code without overwriting an active secret
 router.post('/2fa/setup', authMiddleware, async (req, res) => {
   try {
-    const user = db.prepare('SELECT id, username FROM users WHERE id = ?').get(req.user.id);
+    const user = db.prepare('SELECT id, username, password, totp_enabled, totp_secret, totp_backup_codes FROM users WHERE id = ?').get(req.user.id);
     if (!user) {
       return res.status(404).json({ status: 'error', message: 'User not found' });
+    }
+
+    // Require re-authentication before rotating an already-enabled 2FA secret
+    if (user.totp_enabled === 1) {
+      const { currentPassword, currentCode } = req.body || {};
+      if (user.password) {
+        if (typeof currentPassword !== 'string' || !currentPassword) {
+          return res.status(400).json({ status: 'error', message: 'Current password is required to reconfigure 2FA' });
+        }
+        const passOk = await bcrypt.compare(currentPassword, user.password);
+        if (!passOk) {
+          return res.status(401).json({ status: 'error', message: 'Current password is incorrect' });
+        }
+      }
+      if (!currentCode) {
+        return res.status(400).json({ status: 'error', message: 'Current 2FA code is required to reconfigure 2FA' });
+      }
+      const totpOk = user.totp_secret ? verifyTOTP(currentCode, user.totp_secret) : false;
+      let backupOk = false;
+      if (!totpOk && user.totp_backup_codes) {
+        try {
+          const codes = JSON.parse(user.totp_backup_codes);
+          if (Array.isArray(codes)) {
+            backupOk = codes.some((h) => verifyBackupCode(currentCode, h));
+          }
+        } catch { /* ignore malformed codes */ }
+      }
+      if (!totpOk && !backupOk) {
+        return res.status(401).json({ status: 'error', message: 'Invalid current 2FA verification code' });
+      }
     }
 
     const secret = generateSecret();
@@ -636,8 +685,8 @@ router.post('/2fa/setup', authMiddleware, async (req, res) => {
     });
     const qrCodeDataUrl = await generateQRCodeDataUrl(otpauthUri);
 
-    // Save pending secret (not yet enabled until verified)
-    db.prepare('UPDATE users SET totp_secret = ? WHERE id = ?').run(secret, user.id);
+    // Save pending secret separately so an active totp_secret is never clobbered before verification
+    db.prepare('UPDATE users SET totp_pending_secret = ? WHERE id = ?').run(secret, user.id);
 
     res.json({
       status: 'success',
@@ -660,12 +709,13 @@ router.post('/2fa/enable', authMiddleware, (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Verification code is required' });
   }
 
-  const user = db.prepare('SELECT id, totp_secret FROM users WHERE id = ?').get(req.user.id);
-  if (!user || !user.totp_secret) {
+  const user = db.prepare('SELECT id, totp_enabled, totp_secret, totp_pending_secret FROM users WHERE id = ?').get(req.user.id);
+  const candidateSecret = user?.totp_pending_secret || (!user?.totp_enabled ? user?.totp_secret : null);
+  if (!user || !candidateSecret) {
     return res.status(400).json({ status: 'error', message: '2FA setup was not initiated. Please start setup again.' });
   }
 
-  const isValid = verifyTOTP(code, user.totp_secret);
+  const isValid = verifyTOTP(code, candidateSecret);
   if (!isValid) {
     return res.status(400).json({ status: 'error', message: 'Invalid verification code. Please check your authenticator app and try again.' });
   }
@@ -674,7 +724,8 @@ router.post('/2fa/enable', authMiddleware, (req, res) => {
   const rawBackupCodes = generateBackupCodes(8);
   const hashedBackupCodes = rawBackupCodes.map(hashBackupCode);
 
-  db.prepare('UPDATE users SET totp_enabled = 1, totp_backup_codes = ? WHERE id = ?').run(
+  db.prepare('UPDATE users SET totp_secret = ?, totp_pending_secret = NULL, totp_enabled = 1, totp_backup_codes = ? WHERE id = ?').run(
+    candidateSecret,
     JSON.stringify(hashedBackupCodes),
     user.id
   );

@@ -796,23 +796,11 @@ const runDatabaseBackup = async () => {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = path.join(backupDir, `database-${timestamp}.sqlite`);
     
-    // Perform atomic backup using VACUUM INTO, with WAL-flushing fallback
-    try {
-      db.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}';`);
-    } catch {
-      try {
-        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-      } catch { /* ignore */ }
-      await fsp.copyFile(dbPath, backupPath);
-      // Also copy WAL file if present
-      const walPath = `${dbPath}-wal`;
-      if (fs.existsSync(walPath)) {
-        await fsp.copyFile(walPath, `${backupPath}-wal`).catch(() => {});
-      }
-    }
+    // Perform atomic standalone backup using VACUUM INTO
+    db.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}';`);
     console.log(`[Automation] Database backed up to ${backupPath}`);
     
-    // Cleanup old backups (keep last 7 days)
+    // Cleanup old backups (keep last 7) including any legacy WAL/SHM sidecars
     const files = await fsp.readdir(backupDir);
     const backups = files.filter(f => f.startsWith('database-') && f.endsWith('.sqlite'));
     if (backups.length > 7) {
@@ -821,6 +809,8 @@ const runDatabaseBackup = async () => {
       const toDelete = backups.slice(0, backups.length - 7);
       for (const file of toDelete) {
         await fsp.unlink(path.join(backupDir, file)).catch(() => {});
+        await fsp.unlink(path.join(backupDir, `${file}-wal`)).catch(() => {});
+        await fsp.unlink(path.join(backupDir, `${file}-shm`)).catch(() => {});
       }
       console.log(`[Automation] Deleted ${toDelete.length} old backup(s).`);
     }
@@ -978,6 +968,18 @@ const runOrphanedFileDetector = async () => {
   }
   const existingOrphanedSet = new Set(existingOrphanedRows.map(r => r.file_path));
   
+  // Pre-stat new orphan candidates OUTSIDE the SQLite write transaction so slow NAS I/O never holds DB locks
+  const newOrphanEntries = [];
+  for (const orphan of orphaned) {
+    if (!existingOrphanedSet.has(orphan)) {
+      try {
+        const stat = await fsp.stat(orphan);
+        const libPath = validRootPaths.find(p => orphan.startsWith(p)) || '';
+        newOrphanEntries.push({ orphan, libPath, size: stat.size });
+      } catch { /* ignore */ }
+    }
+  }
+
   let newOrphanCount = 0;
   let resolvedOrphanCount = 0;
 
@@ -987,15 +989,9 @@ const runOrphanedFileDetector = async () => {
       const deleteStmt = db.prepare("DELETE FROM unmanaged_files WHERE file_path = ?");
       
       // Insert new ones
-      for (const orphan of orphaned) {
-        if (!existingOrphanedSet.has(orphan)) {
-          try {
-            const stat = fs.statSync(orphan);
-            const libPath = validRootPaths.find(p => orphan.startsWith(p)) || '';
-            insertStmt.run(orphan, libPath, stat.size);
-            newOrphanCount++;
-          } catch { /* ignore */ }
-        }
+      for (const entry of newOrphanEntries) {
+        insertStmt.run(entry.orphan, entry.libPath, entry.size);
+        newOrphanCount++;
       }
       
       // Delete resolved ones (no longer on disk or now tracked)

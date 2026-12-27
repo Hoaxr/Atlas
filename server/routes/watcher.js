@@ -96,14 +96,25 @@ router.get('/image', async (req, res) => {
       return res.status(400).send('Invalid server');
     }
 
-    const response = await axios.get(url, { headers, responseType: 'stream' });
-    if (response.headers['content-type']) {
-      res.setHeader('Content-Type', response.headers['content-type']);
+    const response = await axios.get(url, { headers, responseType: 'stream', timeout: 10000 });
+    const ct = response.headers['content-type'];
+    if (ct && /^image\//i.test(ct)) {
+      res.setHeader('Content-Type', ct);
+    } else if (ct) {
+      response.data.destroy();
+      return res.status(404).send('Not an image');
     }
     if (response.headers['content-length']) {
       res.setHeader('Content-Length', response.headers['content-length']);
     }
     res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.on('close', () => {
+      if (response.data && !response.data.destroyed) response.data.destroy();
+    });
+    response.data.on('error', () => {
+      if (!res.headersSent) res.status(502).end();
+      else res.end();
+    });
     response.data.pipe(res);
   } catch {
     res.status(404).send('Image not found');

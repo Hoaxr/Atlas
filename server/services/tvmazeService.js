@@ -2,6 +2,7 @@ const db = require('../config/database');
 
 const BASE_URL = 'https://api.tvmaze.com';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const MAX_EPISODE_CACHE = 300;
 const MIN_REQUEST_INTERVAL_MS = 200; // Polite rate limiting (~5 req/s, well under TVMaze 20 req/10s)
 
 const episodeCache = new Map(); // tvmazeId -> { data, fetchedAt }
@@ -156,7 +157,17 @@ async function getShowEpisodes(tvmazeId) {
 
   const data = await fetchTvMazeJson(`/shows/${encodeURIComponent(tvmazeId)}/episodes?specials=1`);
   const episodes = Array.isArray(data) ? data : [];
-  episodeCache.set(tvmazeId, { data: episodes, fetchedAt: Date.now() });
+  const now = Date.now();
+  episodeCache.set(tvmazeId, { data: episodes, fetchedAt: now });
+  if (episodeCache.size > MAX_EPISODE_CACHE) {
+    for (const [k, v] of episodeCache) {
+      if (now - v.fetchedAt >= CACHE_TTL_MS) episodeCache.delete(k);
+    }
+    while (episodeCache.size > MAX_EPISODE_CACHE) {
+      const oldestKey = episodeCache.keys().next().value;
+      episodeCache.delete(oldestKey);
+    }
+  }
   return episodes;
 }
 

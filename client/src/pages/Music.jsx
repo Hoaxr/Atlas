@@ -387,7 +387,7 @@ export default function Music() {
             </div>
           </div>
           <button
-            onClick={() => navigate('/settings/media/library')}
+            onClick={() => navigate('/settings?tab=library')}
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0 shadow-sm"
           >
             Configure in Settings
@@ -780,7 +780,7 @@ export default function Music() {
                     >
                       <VirtuosoGrid
                         customScrollParent={scrollElement}
-                        overscan={2000}
+                        overscan={600}
                         initialItemCount={Math.min(40, filteredAlbums.length)}
                         data={filteredAlbums}
                         components={gridComponents}
@@ -965,7 +965,7 @@ export default function Music() {
                     >
                       <VirtuosoGrid
                         customScrollParent={scrollElement}
-                        overscan={2000}
+                        overscan={600}
                         initialItemCount={Math.min(40, filteredArtists.length)}
                         data={filteredArtists}
                         components={gridComponents}

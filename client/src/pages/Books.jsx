@@ -250,7 +250,7 @@ export default function Books() {
             </div>
           </div>
           <button
-            onClick={() => navigate('/settings/media/library')}
+            onClick={() => navigate('/settings?tab=library')}
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors shrink-0 shadow-sm"
           >
             Configure in Settings
@@ -489,7 +489,7 @@ export default function Books() {
                 <div className="relative z-20" style={{ '--poster-size': `${posterSize}px` }}>
                   <VirtuosoGrid
                     customScrollParent={scrollElement}
-                    overscan={2000}
+                    overscan={600}
                     initialItemCount={Math.min(40, filteredBooks.length)}
                     data={filteredBooks}
                     components={gridComponents}
@@ -701,7 +701,7 @@ export default function Books() {
                 <div className="relative z-20" style={{ '--poster-size': `${posterSize}px` }}>
                   <VirtuosoGrid
                     customScrollParent={scrollElement}
-                    overscan={2000}
+                    overscan={600}
                     initialItemCount={Math.min(40, filteredAuthors.length)}
                     data={filteredAuthors}
                     components={gridComponents}

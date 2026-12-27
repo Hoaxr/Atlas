@@ -862,6 +862,7 @@ test('Tracker & Continue Watching System', async (t) => {
       const dismissHandler = trackerRouter.stack.find(s => s.route?.path === '/dismiss')?.route?.stack[0]?.handle;
       assert.ok(dismissHandler, 'dismiss handler must exist');
       await callRoute(dismissHandler, {
+        user: { id: 1, role: 'admin' },
         body: { id: card.episode_id, tmdbId: simklOnlyTmdbId, type: 'episode', season: 2, episode: 1 }
       });
       const dismissed = await callRoute(upNextHandler);

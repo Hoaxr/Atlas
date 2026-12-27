@@ -286,6 +286,13 @@ const validateAndTransform = (key, value) => {
     // Secret-bearing value: never let a masked placeholder overwrite the real URL
     if (isMasked(value)) return { valid: false, skip: true };
     if (!value || value === '') return { valid: true, transformed: '' };
+    if (key === 'discordWebhookUrl') {
+      const { isValidDiscordWebhookUrl } = require('../services/notificationService');
+      if (!isValidDiscordWebhookUrl(value)) {
+        return { valid: false, reason: `${key}: must be a valid https://discord.com/api/webhooks/ URL` };
+      }
+      return { valid: true, transformed: value };
+    }
     if (!isValidUrl(value)) return { valid: false, reason: `${key}: must be a valid URL` };
     return { valid: true, transformed: value };
   }
@@ -362,26 +369,31 @@ router.post('/', requireAdmin, async (req, res, next) => {
       }
     }
 
-    // Special: auth password (needs bcrypt) — require current password for safety
+    // Special: auth password (needs bcrypt) — require current password and never store plaintext
     if (body.authPassword !== undefined) {
-      // Re-authentication: user must confirm their current password to change auth settings
-      if (body.currentPassword === undefined) {
+      if (typeof body.authPassword !== 'string' || body.authPassword.length < 8) {
+        errors.push('New password must be a string of at least 8 characters');
+      } else if (body.currentPassword === undefined || typeof body.currentPassword !== 'string') {
         errors.push('currentPassword is required to change authentication settings');
       } else {
-        const adminUser = db.prepare("SELECT password FROM users WHERE role = 'admin' LIMIT 1").get();
-        if (adminUser) {
-          const valid = await bcrypt.compare(body.currentPassword, adminUser.password);
+        const targetAdmin = req.user?.id
+          ? db.prepare('SELECT id, password FROM users WHERE id = ?').get(req.user.id)
+          : db.prepare("SELECT id, password FROM users WHERE role = 'admin' LIMIT 1").get();
+        if (targetAdmin && targetAdmin.password) {
+          const valid = await bcrypt.compare(body.currentPassword, targetAdmin.password);
           if (!valid) errors.push('Current password is incorrect');
         }
       }
 
       if (errors.length === 0) {
-        setSetting('authPassword', body.authPassword);
-        const existingUser = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+        const targetAdmin = req.user?.id
+          ? db.prepare('SELECT id FROM users WHERE id = ?').get(req.user.id)
+          : db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
         const hashed = await bcrypt.hash(body.authPassword, 12);
-        if (existingUser) {
+        db.prepare("DELETE FROM settings WHERE key = 'authPassword'").run();
+        if (targetAdmin) {
           const username = body.authUsername !== undefined ? body.authUsername : getSetting('authUsername');
-          db.prepare('UPDATE users SET password = ?, username = ?, jwt_version = jwt_version + 1 WHERE id = ?').run(hashed, username, existingUser.id);
+          db.prepare('UPDATE users SET password = ?, username = ?, jwt_version = jwt_version + 1 WHERE id = ?').run(hashed, username, targetAdmin.id);
         } else {
           const username = body.authUsername !== undefined ? body.authUsername : 'admin';
           db.prepare("INSERT INTO users (username, password, role) VALUES (?, ?, 'admin')").run(username, hashed);
@@ -403,6 +415,58 @@ router.post('/', requireAdmin, async (req, res, next) => {
   }
 });
 
+const BLOCKED_META_HOSTS = new Set(['metadata.google.internal', 'metadata.goog']);
+const BLOCKED_IP_RANGES = new Set(['linkLocal', 'unspecified', 'multicast', 'reserved', 'carrierGradeNat']);
+
+const isBlockedIp = (ip) => {
+  try {
+    let addr = ipaddr.parse(ip);
+    if (addr.kind() === 'ipv6' && addr.isIPv4MappedAddress()) {
+      addr = addr.toIPv4Address();
+    }
+    return BLOCKED_IP_RANGES.has(addr.range());
+  } catch {
+    return true;
+  }
+};
+
+const ipaddr = require('ipaddr.js');
+const dnsPromises = require('dns').promises;
+
+const assertSafeServiceUrl = async (rawUrl) => {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return { ok: false, message: 'Invalid URL format' };
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    return { ok: false, message: 'Only http and https protocols are allowed' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, message: 'Embedded URL credentials are not allowed' };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+  if (!host || BLOCKED_META_HOSTS.has(host)) {
+    return { ok: false, message: 'Access to cloud metadata or link-local addresses is prohibited' };
+  }
+  if (ipaddr.isValid(host)) {
+    if (isBlockedIp(host)) {
+      return { ok: false, message: 'Access to cloud metadata or link-local addresses is prohibited' };
+    }
+  } else {
+    try {
+      const addrs = await dnsPromises.lookup(host, { all: true });
+      if (addrs.some((a) => isBlockedIp(a.address))) {
+        return { ok: false, message: 'Access to cloud metadata or link-local addresses is prohibited' };
+      }
+    } catch {
+      // Allow DNS failure to fail naturally during connection test
+    }
+  }
+  return { ok: true, parsed, host };
+};
+
 router.post('/prowlarr/test', requireAdmin, async (req, res) => {
   try {
     const { url, apiKey } = req.body;
@@ -414,29 +478,15 @@ router.post('/prowlarr/test', requireAdmin, async (req, res) => {
       finalApiKey = getSetting('prowlarrApiKey') || apiKey;
     }
 
-    let parsed;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return res.status(400).json({ status: 'error', message: 'Invalid URL format' });
-    }
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      return res.status(400).json({ status: 'error', message: 'Only http and https protocols are allowed' });
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === '169.254.169.254' ||
-      host.startsWith('169.254.') ||
-      host === '0.0.0.0' ||
-      host === 'metadata.google.internal' ||
-      host.includes('@')
-    ) {
-      return res.status(400).json({ status: 'error', message: 'Access to cloud metadata or link-local addresses is prohibited' });
+    const safeCheck = await assertSafeServiceUrl(url);
+    if (!safeCheck.ok) {
+      return res.status(400).json({ status: 'error', message: safeCheck.message });
     }
 
     const base = url.replace(/\/$/, '');
     const result = await axios.get(`${base}/api/v1/system/status`, {
       headers: { 'X-Api-Key': finalApiKey },
+      maxRedirects: 0,
       signal: AbortSignal.timeout(5000)
     });
     
@@ -467,28 +517,13 @@ router.post('/media-server/test', requireAdmin, async (req, res) => {
       return res.status(400).json({ status: 'error', message: `No API key stored for ${type}. Please enter and save your API key first.` });
     }
 
-    let parsed;
-    try {
-      parsed = new URL(url);
-    } catch {
-      return res.status(400).json({ status: 'error', message: 'Invalid URL format' });
-    }
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      return res.status(400).json({ status: 'error', message: 'Only http and https protocols are allowed' });
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === '169.254.169.254' ||
-      host.startsWith('169.254.') ||
-      host === '0.0.0.0' ||
-      host === 'metadata.google.internal' ||
-      host.includes('@')
-    ) {
-      return res.status(400).json({ status: 'error', message: 'Access to cloud metadata or link-local addresses is prohibited' });
+    const safeCheck = await assertSafeServiceUrl(url);
+    if (!safeCheck.ok) {
+      return res.status(400).json({ status: 'error', message: safeCheck.message });
     }
 
     const base = url.replace(/\/$/, '');
-    const axiosCfg = { timeout: 5000, validateStatus: () => true };
+    const axiosCfg = { timeout: 5000, maxRedirects: 0, validateStatus: () => true };
 
     if (type === 'plex') {
       const result = await axios.get(`${base}/identity`, {
@@ -756,6 +791,9 @@ router.get('/plex/pin/:pinId', requireAdmin, async (req, res, next) => {
   try {
     const clientId = getPlexClientId();
     const { pinId } = req.params;
+    if (!/^\d+$/.test(String(pinId))) {
+      return res.status(400).json({ status: 'error', message: 'Invalid pin ID' });
+    }
 
     const response = await axios.get(`https://plex.tv/api/v2/pins/${pinId}`, {
       headers: {
@@ -979,13 +1017,14 @@ const validateIndexerUrl = (rawUrl) => {
   if (!['http:', 'https:'].includes(parsed.protocol)) {
     return { ok: false, message: 'Only http and https protocols are allowed' };
   }
-  const host = parsed.hostname.toLowerCase();
+  if (parsed.username || parsed.password) {
+    return { ok: false, message: 'Embedded URL credentials are not allowed' };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
   if (
-    host === '169.254.169.254' ||
-    host.startsWith('169.254.') ||
-    host === '0.0.0.0' ||
-    host === 'metadata.google.internal' ||
-    host.includes('@')
+    !host ||
+    BLOCKED_META_HOSTS.has(host) ||
+    (ipaddr.isValid(host) && isBlockedIp(host))
   ) {
     return { ok: false, message: 'Access to cloud metadata or link-local addresses is prohibited' };
   }
@@ -1056,6 +1095,10 @@ router.post('/indexers/test', requireAdmin, async (req, res) => {
     if (!check.ok) {
       return res.status(400).json({ status: 'error', message: check.message });
     }
+    const dnsSafe = await assertSafeServiceUrl(check.url);
+    if (!dnsSafe.ok) {
+      return res.status(400).json({ status: 'error', message: dnsSafe.message });
+    }
     let testUrl = check.url;
     let finalKey = String(apiKey ?? api_key ?? '').trim();
     if (id) {
@@ -1063,7 +1106,12 @@ router.post('/indexers/test', requireAdmin, async (req, res) => {
       if (existing?.url && (!url || check.url === existing.url)) {
         testUrl = existing.url;
       }
-      if (existing?.api_key && (!finalKey || /^\*+$/.test(finalKey))) {
+      // Only substitute a stored API key when the target origin matches the saved indexer origin
+      let sameOrigin = false;
+      try {
+        sameOrigin = Boolean(existing?.url && new URL(testUrl).origin === new URL(existing.url).origin);
+      } catch { sameOrigin = false; }
+      if (sameOrigin && existing?.api_key && (!finalKey || /^\*+$/.test(finalKey))) {
         finalKey = existing.api_key;
       }
     }
@@ -1571,28 +1619,43 @@ router.get('/version', (req, res) => {
   res.json({ status: 'success', data: getVersionInfo() });
 });
 
-// Database Backup - download the SQLite database file
+// Database Backup - stream a consistent VACUUM INTO snapshot of the SQLite database
 router.get('/backup', requireAdmin, (req, res, next) => {
+  const eventBus = require('../services/eventBus');
+  let snapshotPath = null;
+  const cleanupSnapshot = () => {
+    if (snapshotPath) {
+      const target = snapshotPath;
+      snapshotPath = null;
+      try { if (fs.existsSync(target)) fs.unlinkSync(target); } catch { /* ignore */ }
+    }
+  };
   try {
     const dbPath = path.join(__dirname, '../data/database.sqlite');
-    
     if (!fs.existsSync(dbPath)) {
       return res.status(404).json({ status: 'error', message: 'Database file not found' });
     }
 
-    // Flush WAL into the main file so pending transactions are included in the backup
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    snapshotPath = path.join(path.dirname(dbPath), `backup-export-${Date.now()}-${process.pid}.sqlite`);
+    db.exec(`VACUUM INTO '${snapshotPath.replace(/'/g, "''")}';`);
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader('Content-Disposition', `attachment; filename="atlas-backup-${timestamp}.sqlite"`);
-    
-    const stream = fs.createReadStream(dbPath);
+
+    const stream = fs.createReadStream(snapshotPath);
+    stream.on('error', (streamErr) => {
+      cleanupSnapshot();
+      if (!res.headersSent) next(streamErr);
+    });
+    res.on('close', cleanupSnapshot);
+    res.on('finish', () => {
+      cleanupSnapshot();
+      eventBus.success('Database backup completed', { message: 'Database backup downloaded successfully.' });
+    });
     stream.pipe(res);
-    const eventBus = require('../services/eventBus');
-    eventBus.success('Database backup completed', { message: 'Database backup downloaded successfully.' });
   } catch (e) {
-    const eventBus = require('../services/eventBus');
+    cleanupSnapshot();
     eventBus.error('Database backup failed', { error: e.message });
     next(e);
   }
@@ -1634,17 +1697,26 @@ const restoreHandler = async (req, res, next) => {
       if (probe) probe.close();
     }
 
-    // Backup current database first
+    // Create a consistent standalone safety backup using VACUUM INTO before closing/swapping
     const backupPath = path.join(__dirname, `../data/database-backup-${Date.now()}.sqlite`);
     let backupCreated = false;
     if (fs.existsSync(dbPath)) {
-      fs.copyFileSync(dbPath, backupPath);
+      db.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}';`);
       backupCreated = true;
     }
 
+    // Stop scheduled jobs and close the live DB connection BEFORE deleting WAL sidecars and swapping files
     try {
-      // Flush WAL into the live file, remove stale sidecars, then atomically swap in the restore
+      require('../utils/cronRegistry').stopAll();
+    } catch { /* ignore */ }
+    try {
       db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+    } catch { /* ignore */ }
+    try {
+      db.close();
+    } catch { /* ignore */ }
+
+    try {
       for (const suffix of ['-wal', '-shm']) {
         const sidecar = dbPath + suffix;
         if (fs.existsSync(sidecar)) {
@@ -1663,6 +1735,7 @@ const restoreHandler = async (req, res, next) => {
           console.error('[restore] CRITICAL: Rollback failed:', rollbackErr);
         }
       }
+      setTimeout(() => process.exit(1), 250);
       throw swapErr;
     }
 
@@ -1670,7 +1743,7 @@ const restoreHandler = async (req, res, next) => {
 
     console.log(`[restore] Database restored from upload (previous copy saved as ${path.basename(backupPath)}). Restarting server...`);
     res.json({ status: 'success', message: 'Restore complete — server is restarting', restartRequired: true });
-    setTimeout(() => process.exit(0), 1500); // docker restart policy brings the server back with restored data
+    setTimeout(() => process.exit(0), 250); // docker restart policy brings the server back with restored data
   } catch (e) {
     next(e);
   } finally {
@@ -1686,12 +1759,11 @@ router.post('/database/purge', requireAdmin, async (req, res, next) => {
     const { mode = 'library' } = req.body;
     const dbPath = path.join(__dirname, '../data/database.sqlite');
 
-    // 1. Automatically create a safety backup of the database before purging
+    // 1. Automatically create a consistent standalone safety backup before purging
     const backupPath = path.join(__dirname, `../data/database-backup-${Date.now()}.sqlite`);
     if (fs.existsSync(dbPath)) {
       try {
-        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-        fs.copyFileSync(dbPath, backupPath);
+        db.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}';`);
         console.log(`[purge] Safety backup created at: ${path.basename(backupPath)}`);
       } catch (bErr) {
         console.warn('[purge] Safety backup warning:', bErr.message);
@@ -1706,7 +1778,7 @@ router.post('/database/purge', requireAdmin, async (req, res, next) => {
         'book_progress', 'book_files', 'books', 'book_authors',
         'requests', 'play_history', 'watch_history', 'watched_tmdb',
         'subtitle_jobs', 'subtitle_tracks', 'unmanaged_files', 'logs',
-        'indexer_stats', 'auth_login_attempts', 'library_paths',
+        'indexer_stats', 'tracker_dismissed_episodes', 'library_paths',
         'download_clients', 'indexers', 'release_profiles', 'users', 'settings'
       ];
 
@@ -1748,7 +1820,7 @@ router.post('/database/purge', requireAdmin, async (req, res, next) => {
       'book_progress', 'book_files', 'books', 'book_authors',
       'requests', 'play_history', 'watch_history', 'watched_tmdb',
       'subtitle_jobs', 'subtitle_tracks', 'unmanaged_files', 'logs',
-      'indexer_stats'
+      'indexer_stats', 'tracker_dismissed_episodes'
     ];
 
     db.transaction(() => {
@@ -1932,14 +2004,9 @@ router.post('/discord/test', requireAdmin, async (req, res) => {
       });
     }
 
-    let parsed;
-    try {
-      parsed = new URL(webhookUrl);
-    } catch {
-      return res.status(400).json({ status: 'error', message: 'Invalid Discord Webhook URL' });
-    }
-    if (!['discord.com', 'discordapp.com'].includes(parsed.hostname.toLowerCase())) {
-      return res.status(400).json({ status: 'error', message: 'Must be a valid discord.com webhook URL' });
+    const { isValidDiscordWebhookUrl } = require('../services/notificationService');
+    if (!isValidDiscordWebhookUrl(webhookUrl)) {
+      return res.status(400).json({ status: 'error', message: 'Must be a valid https://discord.com/api/webhooks/ URL' });
     }
 
     const embed = {
@@ -1950,7 +2017,7 @@ router.post('/discord/test', requireAdmin, async (req, res) => {
       footer: { text: 'Atlas Media Manager' }
     };
 
-    const response = await axios.post(webhookUrl, { embeds: [embed] }, { timeout: 10000 });
+    const response = await axios.post(webhookUrl, { embeds: [embed] }, { timeout: 10000, maxRedirects: 0 });
     if (response.status === 200 || response.status === 204) {
       return res.json({ status: 'success', message: 'Test notification sent to Discord successfully' });
     }

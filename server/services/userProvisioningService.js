@@ -29,7 +29,8 @@ class UserProvisioningService {
           headers: {
             'Authorization': `MediaBrowser Token="${jellyfinApiKey}"`,
             'X-Emby-Token': jellyfinApiKey
-          }
+          },
+          timeout: 10000
         });
         results.jellyfin = 'success';
         console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Jellyfin.`).replace(/\n|\r/g, ''));
@@ -45,7 +46,8 @@ class UserProvisioningService {
           Name: username,
           Password: password
         }, {
-          headers: { 'X-Emby-Token': embyApiKey }
+          headers: { 'X-Emby-Token': embyApiKey },
+          timeout: 10000
         });
         results.emby = 'success';
         console.log('%s', safeLogValue(`[UserProvisioning] Created user ${username} in Emby.`).replace(/\n|\r/g, ''));
@@ -62,7 +64,8 @@ class UserProvisioningService {
         try {
           // 1. Get machineIdentifier
           const identityRes = await axios.get(`${plexUrl}/identity`, {
-            headers: { 'Accept': 'application/json' }
+            headers: { 'Accept': 'application/json' },
+            timeout: 10000
           });
           const machineIdentifier = identityRes.data?.MediaContainer?.machineIdentifier;
 
@@ -70,7 +73,8 @@ class UserProvisioningService {
 
           // 2. Get all library sections
           const sectionsRes = await axios.get(`${plexUrl}/library/sections`, {
-            headers: { 'X-Plex-Token': plexToken, 'Accept': 'application/json' }
+            headers: { 'X-Plex-Token': plexToken, 'Accept': 'application/json' },
+            timeout: 10000
           });
           const directories = sectionsRes.data?.MediaContainer?.Directory || [];
           const sectionIds = directories.map(d => d.key || d.ratingKey).filter(Boolean);
@@ -87,7 +91,8 @@ class UserProvisioningService {
               'X-Plex-Token': plexToken,
               'Accept': 'application/json',
               'Content-Type': 'application/json'
-            }
+            },
+            timeout: 10000
           });
 
           results.plex = 'success';

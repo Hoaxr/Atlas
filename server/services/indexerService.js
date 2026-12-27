@@ -373,11 +373,12 @@ const fetchProwlarrResults = async (query, type = 'search') => {
       let link = item.magnetUrl;
       if (!link && item.downloadUrl) {
         link = item.downloadUrl;
-        if (link.includes('?')) {
-          link += `&apikey=${prowlarrApiKey}`;
-        } else {
-          link += `?apikey=${prowlarrApiKey}`;
-        }
+        // Only attach the Prowlarr API key when downloadUrl shares Prowlarr's origin
+        try {
+          if (new URL(link).origin === new URL(prowlarrUrl).origin) {
+            link += `${link.includes('?') ? '&' : '?'}apikey=${encodeURIComponent(prowlarrApiKey)}`;
+          }
+        } catch { /* leave link unchanged if malformed */ }
       }
       if (!link) link = item.infoUrl;
 

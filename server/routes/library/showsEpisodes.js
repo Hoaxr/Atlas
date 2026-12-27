@@ -601,7 +601,10 @@ router.post('/episodes/:id/download-subs', async (req, res, _next) => {
       if (!subsourceApiKeyRow?.value) {
         return res.status(400).json({ status: 'error', message: 'SubSource API key not set' });
       }
-      const dlRes = await axios.get(`https://api.subsource.net/api/v1/subtitles/${req.body.subId}/download`,
+      if (!/^\d+$/.test(String(req.body.subId))) {
+        return res.status(400).json({ status: 'error', message: 'Invalid subtitle ID' });
+      }
+      const dlRes = await axios.get(`https://api.subsource.net/api/v1/subtitles/${encodeURIComponent(req.body.subId)}/download`,
         { params: { api_key: subsourceApiKeyRow.value }, responseType: 'arraybuffer', validateStatus: () => true, timeout: 30000 });
       if (dlRes.status !== 200) {
         return res.status(dlRes.status || 502).json({ status: 'error', message: `SubSource download failed (HTTP ${dlRes.status})` });
@@ -1416,7 +1419,7 @@ router.post('/episodes/:id/watched', async (req, res, next) => {
           db.prepare(`
             INSERT INTO watch_history (tmdb_id, type, season_number, episode_number, watched_at, runtime, user_id)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(tmdb_id, type, season_number, episode_number) DO UPDATE SET
+            ON CONFLICT(tmdb_id, type, season_number, episode_number) WHERE type = 'episode' DO UPDATE SET
               watched_at = excluded.watched_at,
               runtime = COALESCE(excluded.runtime, watch_history.runtime),
               user_id = COALESCE(excluded.user_id, watch_history.user_id)

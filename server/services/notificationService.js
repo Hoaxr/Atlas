@@ -240,9 +240,13 @@ class NotificationService {
   async sendNotification(title, message, metadata = {}, overrides = {}) {
     const isMasked = (val) => typeof val === 'string' && /^\*+$/.test(val);
     
-    const discordUrl = (overrides.discordWebhookUrl !== undefined && !isMasked(overrides.discordWebhookUrl)) 
+    const rawDiscordUrl = (overrides.discordWebhookUrl !== undefined && !isMasked(overrides.discordWebhookUrl)) 
       ? overrides.discordWebhookUrl 
       : getSetting('discordWebhookUrl');
+    const discordUrl = isValidDiscordWebhookUrl(rawDiscordUrl) ? rawDiscordUrl : null;
+    if (rawDiscordUrl && !discordUrl) {
+      console.warn('[NotificationService] Blocked invalid or non-Discord webhook URL');
+    }
       
     const telegramToken = (overrides.telegramBotToken !== undefined && !isMasked(overrides.telegramBotToken)) 
       ? overrides.telegramBotToken 
@@ -326,7 +330,8 @@ class NotificationService {
               const body = Buffer.concat(parts);
               await axios.post(discordUrl, body, {
                 headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
-                timeout: 10000
+                timeout: 10000,
+                maxRedirects: 0
               });
               discordSent = true; // Sent with attachment, skip plain JSON post below
             }
@@ -354,7 +359,8 @@ class NotificationService {
               const body = Buffer.concat(parts);
               await axios.post(discordUrl, body, {
                 headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
-                timeout: 10000
+                timeout: 10000,
+                maxRedirects: 0
               });
               discordSent = true;
             }
@@ -365,7 +371,7 @@ class NotificationService {
 
         // Fallback: send without poster attachment
         if (!discordSent) {
-          await axios.post(discordUrl, { embeds: [embed] }, { timeout: 10000 });
+          await axios.post(discordUrl, { embeds: [embed] }, { timeout: 10000, maxRedirects: 0 });
         }
       } catch (err) {
         console.error('[NotificationService] Discord error:', err.message);
@@ -638,7 +644,23 @@ class NotificationService {
   }
 }
 
+const isValidDiscordWebhookUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (!['discord.com', 'discordapp.com'].includes(parsed.hostname.toLowerCase())) return false;
+  if (!parsed.pathname.startsWith('/api/webhooks/')) return false;
+  return true;
+};
+
 const notificationService = new NotificationService();
 notificationService.stripEpisodeSuffix = stripEpisodeSuffix;
+notificationService.isValidDiscordWebhookUrl = isValidDiscordWebhookUrl;
 
 module.exports = notificationService;

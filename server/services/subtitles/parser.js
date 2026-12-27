@@ -21,8 +21,11 @@ const MAX_SUBTITLE_FILE_BYTES = 5 * 1024 * 1024;
  * @param {Buffer|string} input 
  * @returns {string}
  */
-function decodeSubtitleBuffer(input, options = {}) {
+function decodeSubtitleBuffer(input, options = {}, _depth = 0) {
   if (!input) return '';
+  if (_depth > 2) {
+    throw new Error('Subtitle archive nesting depth exceeded');
+  }
 
   let buf = input;
   if (typeof input === 'string') {
@@ -86,7 +89,10 @@ function decodeSubtitleBuffer(input, options = {}) {
           throw new Error(`Subtitle archive entry exceeds 15MB safety limit (${subEntry.header.size} bytes)`);
         }
         const extractedBuf = subEntry.getData();
-        return decodeSubtitleBuffer(extractedBuf, options);
+        if (extractedBuf.length > 15 * 1024 * 1024) {
+          throw new Error(`Subtitle archive extracted data exceeds 15MB safety limit (${extractedBuf.length} bytes)`);
+        }
+        return decodeSubtitleBuffer(extractedBuf, options, _depth + 1);
       }
     } catch (err) {
       console.error('[SubtitleParser] Failed to unpack zip archive:', err.message);
@@ -96,8 +102,8 @@ function decodeSubtitleBuffer(input, options = {}) {
   // 2. Check for GZIP magic header: 0x1F 0x8B
   if (buf.length >= 2 && buf[0] === 0x1F && buf[1] === 0x8B) {
     try {
-      const gunzipped = zlib.gunzipSync(buf);
-      return decodeSubtitleBuffer(gunzipped, options);
+      const gunzipped = zlib.gunzipSync(buf, { maxOutputLength: 15 * 1024 * 1024 });
+      return decodeSubtitleBuffer(gunzipped, options, _depth + 1);
     } catch (err) {
       console.error('[SubtitleParser] Failed to decompress gzip:', err.message);
     }

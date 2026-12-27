@@ -356,8 +356,21 @@ let _cachedTorrents = [];
 let _cachedClientStats = { dl_info_speed: 0, up_info_speed: 0 };
 let _clientConnected = false;
 
+let _torrentsBroadcastInFlight = false;
+let _torrentsBroadcastQueued = false;
+const _pollTimers = new Set();
+
+const hasAuthenticatedWsClient = (adminOnly = false) => {
+  for (const ws of wss.clients) {
+    if (ws.readyState === 1 && ws._userId && (!adminOnly || ws._role === 'admin')) {
+      return true;
+    }
+  }
+  return false;
+};
+
 const broadcastTorrentsUpdate = async (targetWs = null) => {
-  if (wss.clients.size === 0 && !targetWs) return;
+  if (!targetWs && !hasAuthenticatedWsClient(true)) return;
   try {
     if (targetWs && _cachedTorrents && _cachedTorrents.length > 0) {
       const payload = {
@@ -379,6 +392,12 @@ const broadcastTorrentsUpdate = async (targetWs = null) => {
       }
       return;
     }
+
+    if (_torrentsBroadcastInFlight) {
+      _torrentsBroadcastQueued = true;
+      return;
+    }
+    _torrentsBroadcastInFlight = true;
 
     const [torrents, stats] = await Promise.allSettled([
       downloadClientService.getTorrents().catch(() => []),
@@ -429,7 +448,15 @@ const broadcastTorrentsUpdate = async (targetWs = null) => {
         try { ws.send(msg); } catch { /* ignore */ }
       }
     });
-  } catch { /* ignore */ }
+  } catch { /* ignore */ } finally {
+    if (!targetWs) {
+      _torrentsBroadcastInFlight = false;
+      if (_torrentsBroadcastQueued) {
+        _torrentsBroadcastQueued = false;
+        setImmediate(() => broadcastTorrentsUpdate());
+      }
+    }
+  }
 };
 
 // Immediate cache refresh + rebroadcast when a client mutation (pause/resume/delete) happens
@@ -437,16 +464,23 @@ eventBus.on('TORRENTS_MUTATED', () => {
   broadcastTorrentsUpdate();
 });
 
-const startPolling = (fn, interval) => {
+let _pollingStopped = false;
+const startPolling = (fn, interval, adminOnly = false) => {
   const poll = async () => {
+    if (_pollingStopped) return;
     try {
-      if (wss.clients.size > 0) {
+      if (hasAuthenticatedWsClient(adminOnly)) {
         await fn();
       }
     } catch { /* ignore */ }
-    setTimeout(poll, wss.clients.size > 0 ? interval : 10000);
+    if (_pollingStopped) return;
+    const t = setTimeout(poll, hasAuthenticatedWsClient(adminOnly) ? interval : 10000);
+    t.unref?.();
+    _pollTimers.add(t);
   };
-  setTimeout(poll, interval);
+  const initial = setTimeout(poll, interval);
+  initial.unref?.();
+  _pollTimers.add(initial);
 };
 
 // Event-driven broadcast triggers on library/request updates
@@ -462,9 +496,11 @@ eventBus.on('event', (data) => {
   }
 });
 
-startPolling(broadcastLayoutUpdate, LAYOUT_PUSH_INTERVAL);
-startPolling(broadcastTorrentsUpdate, TORRENTS_PUSH_INTERVAL);
-setTimeout(broadcastTorrentsUpdate, 1000);
+startPolling(broadcastLayoutUpdate, LAYOUT_PUSH_INTERVAL, false);
+startPolling(broadcastTorrentsUpdate, TORRENTS_PUSH_INTERVAL, true);
+const _bootTorrentTimer = setTimeout(broadcastTorrentsUpdate, 1000);
+_bootTorrentTimer.unref?.();
+_pollTimers.add(_bootTorrentTimer);
 
 app.use(compression());
 app.use(helmet({
@@ -590,6 +626,7 @@ const settingsAdminWrapper = (req, res, next) => {
 // Safe routes wrapper for library (only standard library browsing is safe for non-admin users;
 // administrative data, filesystem info, torrent queues, health, and manual indexer searches require admin)
 const libraryAdminWrapper = (req, res, next) => {
+  const reqPath = (req.path || '/').toLowerCase().replace(/\/+$/, '') || '/';
   const adminOnlyPaths = [
     '/filesystem/browse',
     '/export',
@@ -602,17 +639,17 @@ const libraryAdminWrapper = (req, res, next) => {
     '/missing-subs'
   ];
 
-  if (adminOnlyPaths.some(p => req.path === p || req.path.startsWith(p + '/'))) {
+  if (adminOnlyPaths.some(p => reqPath === p || reqPath.startsWith(p + '/'))) {
     return requireAdmin(req, res, next);
   }
 
   // Manual indexer search endpoints trigger external queries and must be admin-only
-  if (req.path.endsWith('/search') || req.path.includes('/search/') || req.path.endsWith('/search-subs')) {
+  if (reqPath.endsWith('/search') || reqPath.includes('/search/') || reqPath.endsWith('/search-subs')) {
     return requireAdmin(req, res, next);
   }
 
   // Authenticated users can save or reset their own per-user book reading/audiobook progress
-  if ((req.method === 'PUT' || req.method === 'DELETE') && /^\/books\/\d+\/progress$/.test(req.path)) {
+  if ((req.method === 'PUT' || req.method === 'DELETE') && /^\/books\/\d+\/progress$/.test(reqPath)) {
     return next();
   }
 
@@ -672,7 +709,7 @@ app.get('/api/images/:type/:tmdbId/poster', async (req, res) => {
 
     if (!tmdbPath) {
       // Check requests table
-      const reqRow = db.prepare('SELECT poster_path FROM requests WHERE tmdb_id = ? AND type = ?').get(tmdbId, type === 'movies' ? 'movie' : 'show');
+      const reqRow = db.prepare('SELECT poster_path FROM requests WHERE tmdb_id = ? AND type = ?').get(tmdbId, type === 'movies' ? 'movie' : 'tv');
       tmdbPath = reqRow?.poster_path;
     }
 
@@ -807,7 +844,10 @@ const shutdown = (signal) => {
   // Stop all cron jobs to prevent new task executions
   stopAllCronJobs();
 
-  // Stop the watcher polling
+  // Stop the watcher polling and WS broadcast loops
+  _pollingStopped = true;
+  for (const t of _pollTimers) clearTimeout(t);
+  _pollTimers.clear();
   watcherService.stopPolling();
   cleanupWorker.stop();
 

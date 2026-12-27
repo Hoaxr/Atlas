@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, Search, Bookmark, BookmarkMinus, Trash2, Download, Headphones, Play, Pause, ExternalLink, RotateCcw, ChevronLeft, ChevronRight, Folder, CheckCircle2 } from 'lucide-react';
@@ -36,7 +36,7 @@ const formatBookOverview = (raw) => {
 import { bookCoverUrl, bookFileStreamUrl } from '../lib/posterUrl';
 import { useAudioPlayer } from '../context/AudioPlayerContext';
 import ManualSearchModal from '../components/ManualSearchModal';
-import BookReaderModal from '../components/books/BookReaderModal';
+const BookReaderModal = lazy(() => import('../components/books/BookReaderModal'));
 
 export default function BookDetails() {
   const { id } = useParams();
@@ -776,14 +776,18 @@ export default function BookDetails() {
         confirmLabel="Delete File"
         deleting={deletingFile}
       />
-      <BookReaderModal
-        open={!!readerFile}
-        onClose={() => setReaderFile(null)}
-        book={book}
-        file={readerFile}
-        initialProgress={readerFile ? progressByFileId[readerFile.id] : null}
-        onProgressSaved={(prog) => setBook((prev) => (prev ? { ...prev, progress: prog } : prev))}
-      />
+      {readerFile && (
+        <Suspense fallback={null}>
+          <BookReaderModal
+            open={!!readerFile}
+            onClose={() => setReaderFile(null)}
+            book={book}
+            file={readerFile}
+            initialProgress={progressByFileId[readerFile.id] || null}
+            onProgressSaved={(prog) => setBook((prev) => (prev ? { ...prev, progress: prog } : prev))}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

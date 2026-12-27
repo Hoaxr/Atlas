@@ -231,7 +231,7 @@ router.post('/cleanup-candidates', async (req, res, next) => {
           } catch (e) {
             console.error(`Failed to delete file ${movie.file_path}`, e);
           }
-          db.prepare("UPDATE movies SET status = 'unmonitored', file_path = NULL, file_size = 0, search_state = 'PENDING' WHERE id = ?").run(item.id);
+          db.prepare("UPDATE movies SET status = 'unmonitored', monitored = 0, file_path = NULL, file_size = 0, search_state = 'PENDING' WHERE id = ?").run(item.id);
           freedSpace += movie.file_size || 0;
           cleanupWorker.removeItem(item.id);
         }
@@ -243,7 +243,7 @@ router.post('/cleanup-candidates', async (req, res, next) => {
           } catch (e) {
             console.error(`Failed to delete file ${ep.file_path}`, e);
           }
-          db.prepare("UPDATE episodes SET status = 'unmonitored', file_path = NULL, file_size = 0, search_state = 'PENDING' WHERE id = ?").run(item.id);
+          db.prepare("UPDATE episodes SET status = 'unmonitored', monitored = 0, file_path = NULL, file_size = 0, search_state = 'PENDING' WHERE id = ?").run(item.id);
           freedSpace += ep.file_size || 0;
         }
       }
@@ -404,13 +404,16 @@ router.get('/stats', (req, res, next) => {
     } catch { /* tables might not exist yet */ }
 
     let booksCount = 0;
+    let bookSize = 0;
     try {
       booksCount = db.prepare('SELECT COUNT(*) as c FROM books').get()?.c || 0;
+      bookSize = db.prepare('SELECT COALESCE(SUM(file_size), 0) as s FROM book_files').get()?.s || 0;
     } catch { /* tables might not exist yet */ }
 
     const moviesCount = movieAgg.total;
     const showsCount = showAgg.total;
-    const totalFileSize = movieAgg.totalSize + showAgg.totalSize + epAgg.totalSize + musicSize;
+    // Do not add showAgg.totalSize: shows.folder_size already sums its episodes' file_size.
+    const totalFileSize = movieAgg.totalSize + epAgg.totalSize + musicSize + bookSize;
     const totalDownloaded = movieAgg.downloaded + showAgg.downloaded;
     const totalItems = moviesCount + showsCount;
 
@@ -848,7 +851,13 @@ router.post('/bulk/status', (req, res, next) => {
     
     const table = type === 'shows' ? 'shows' : 'movies';
     const placeholders = ids.map(() => '?').join(',');
-    db.prepare(`UPDATE ${table} SET status = ? WHERE id IN (${placeholders})`).run(status, ...ids);
+    if (status === 'unmonitored') {
+      db.prepare(`UPDATE ${table} SET status = ?, monitored = 0 WHERE id IN (${placeholders})`).run(status, ...ids);
+    } else if (status === 'monitored') {
+      db.prepare(`UPDATE ${table} SET status = ?, monitored = 1 WHERE id IN (${placeholders})`).run(status, ...ids);
+    } else {
+      db.prepare(`UPDATE ${table} SET status = ? WHERE id IN (${placeholders})`).run(status, ...ids);
+    }
     
     res.json({ status: 'success', message: `Updated ${ids.length} item(s)` });
   } catch (err) {

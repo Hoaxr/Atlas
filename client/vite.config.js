@@ -92,13 +92,13 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('react-dom') || id.includes('react-router-dom')) {
+            if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) {
               return 'vendor';
             }
-            if (id.includes('axios')) {
+            if (id.includes('/node_modules/axios/')) {
               return 'axios';
             }
-            if (id.includes('lucide-react')) {
+            if (id.includes('/node_modules/lucide-react/')) {
               return 'icons';
             }
           }

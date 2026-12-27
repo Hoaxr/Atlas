@@ -32,6 +32,7 @@ const parseEpisodeCode = (value) => {
 
 const _simklSeasonCache = new Map();
 const SIMKL_SEASON_CACHE_TTL = 30 * 60_000;
+const MAX_SIMKL_SEASON_CACHE = 300;
 
 const getSeasonEpisodesCached = async (tmdbId, seasonNumber) => {
   const key = `${tmdbId}:${seasonNumber}`;
@@ -40,7 +41,16 @@ const getSeasonEpisodesCached = async (tmdbId, seasonNumber) => {
   const season = await tmdbService.getSeasonById(tmdbId, seasonNumber);
   const episodes = Array.isArray(season?.episodes) ? season.episodes : [];
   if (episodes.length > 0) {
-    _simklSeasonCache.set(key, { episodes, timestamp: Date.now() });
+    const now = Date.now();
+    _simklSeasonCache.set(key, { episodes, timestamp: now });
+    if (_simklSeasonCache.size > MAX_SIMKL_SEASON_CACHE) {
+      for (const [k, v] of _simklSeasonCache) {
+        if (now - v.timestamp >= SIMKL_SEASON_CACHE_TTL) _simklSeasonCache.delete(k);
+      }
+      while (_simklSeasonCache.size > MAX_SIMKL_SEASON_CACHE) {
+        _simklSeasonCache.delete(_simklSeasonCache.keys().next().value);
+      }
+    }
   }
   return episodes;
 };
@@ -337,9 +347,10 @@ const fetchNowWatching = async () => {
 
 router.get('/stats', async (req, res) => {
   const full = req.query.full === '1';
+  const isAdmin = req.user?.role === 'admin';
   try {
     if (_statsCache && _statsCache.full === full && Date.now() - _statsCacheTimestamp < STATS_CACHE_TTL) {
-      const freshNowWatching = await fetchNowWatching();
+      const freshNowWatching = isAdmin ? await fetchNowWatching() : null;
       return res.json({ success: true, stats: { ..._statsCache.stats, now_watching: freshNowWatching } });
     }
 
@@ -407,14 +418,6 @@ router.get('/stats', async (req, res) => {
       SELECT COUNT(*) as count FROM shows WHERE watched = 1
     `).get() || { count: 0 };
 
-    const finishedSeasonsFromHistory = db.prepare(`
-      SELECT COUNT(*) as count FROM (
-        SELECT DISTINCT tmdb_id, season_number
-        FROM watch_history
-        WHERE type = 'episode' AND season_number > 0
-      )
-    `).get() || { count: 0 };
-
     const finishedSeasonsFromLibrary = db.prepare(`
       SELECT COUNT(*) as count FROM (
         SELECT show_id, season_number
@@ -427,7 +430,7 @@ router.get('/stats', async (req, res) => {
     `).get() || { count: 0 };
 
     const finishedSeasons = {
-      count: Math.max(finishedSeasonsFromHistory.count, finishedSeasonsFromLibrary.count)
+      count: finishedSeasonsFromLibrary.count
     };
 
     // Live Active Watching Session for Tracked User
@@ -720,10 +723,10 @@ router.get('/stats', async (req, res) => {
       simkl_username: simklStats?.username || null
     };
 
-    _statsCache = { full, stats };
+    _statsCache = { full, stats: { ...stats, now_watching: null } };
     _statsCacheTimestamp = Date.now();
 
-    res.json({ success: true, stats });
+    res.json({ success: true, stats: { ...stats, now_watching: isAdmin ? nowWatching : null } });
   } catch (error) {
     console.error('[Tracker] /stats error:', error);
     res.status(500).json({ error: 'Failed to fetch stats' });
@@ -734,6 +737,9 @@ router.get('/history', async (req, res) => {
   try {
     const limit = parseInt(req.query.limit, 10) || 50;
     const offset = parseInt(req.query.offset, 10) || 0;
+    const isAdmin = req.user?.role === 'admin';
+    const whereClause = isAdmin ? '' : 'WHERE w.user_id = ?';
+    const params = isAdmin ? [limit, offset] : [req.user?.id ?? -1, limit, offset];
 
     const history = db.prepare(`
       SELECT 
@@ -745,9 +751,10 @@ router.get('/history', async (req, res) => {
       LEFT JOIN movies m ON (w.type = 'movie') AND w.tmdb_id = m.tmdb_id
       LEFT JOIN shows s ON (w.type = 'episode' OR w.type = 'show') AND w.tmdb_id = s.tmdb_id
       LEFT JOIN episodes e ON w.type = 'episode' AND s.id = e.show_id AND w.season_number = e.season_number AND w.episode_number = e.episode_number
+      ${whereClause}
       ORDER BY w.watched_at DESC
       LIMIT ? OFFSET ?
-    `).all(limit, offset);
+    `).all(...params);
 
     // Resolve missing titles/posters asynchronously for external watch history items with request-level deduplication
     const tmdbService = require('../services/tmdbService');
@@ -983,6 +990,9 @@ router.post('/dismiss', async (req, res) => {
   const { id, tmdbId, type, season, episode } = req.body;
   if (!type && !id && !tmdbId) return res.status(400).json({ error: 'Missing parameters' });
 
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Forbidden: Admins only' });
+  }
   try {
     if (type === 'movie') {
       if (id) {
@@ -1095,6 +1105,9 @@ router.delete('/history/:id', (req, res) => {
 // Mark an item as watched directly from the tracker (e.g., Up Next section)
 router.post('/mark-watched', async (req, res) => {
   const { tmdbId, type, season, episode } = req.body;
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Forbidden: Admins only' });
+  }
   if (!tmdbId || !type) return res.status(400).json({ error: 'Missing parameters' });
 
   try {
@@ -1205,6 +1218,9 @@ router.post('/mark-watched', async (req, res) => {
 
 // Mark an item as unwatched — removes from history and resets watched flag
 router.post('/mark-unwatched', async (req, res) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({ error: 'Forbidden: Admins only' });
+  }
   const { tmdbId, type, season, episode } = req.body;
   if (!tmdbId || !type) return res.status(400).json({ error: 'Missing parameters' });
 

@@ -228,8 +228,10 @@ function App() {
                   <Route path="watcher" element={<LazyPage><Watcher /></LazyPage>} />
                   <Route path="tracker" element={<LazyPage><Tracker /></LazyPage>} />
                   <Route path="person/:id" element={<LazyPage><PersonDetails /></LazyPage>} />
+                  <Route path="*" element={<Navigate to={getDefaultLandingPage()} replace />} />
                 </Route>
                 <Route path="/portal" element={<LazyPage><UserPortal /></LazyPage>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
           </BrowserRouter>

@@ -637,7 +637,10 @@ router.post('/:id/download-subs', async (req, res, _next) => {
       if (!subsourceApiKeyRow?.value) {
         return res.status(400).json({ status: 'error', message: 'SubSource API key not set' });
       }
-      const dlRes = await axios.get(`https://api.subsource.net/api/v1/subtitles/${subId}/download`,
+      if (!/^\d+$/.test(String(subId))) {
+        return res.status(400).json({ status: 'error', message: 'Invalid subtitle ID' });
+      }
+      const dlRes = await axios.get(`https://api.subsource.net/api/v1/subtitles/${encodeURIComponent(subId)}/download`,
         { params: { api_key: subsourceApiKeyRow.value }, responseType: 'arraybuffer', validateStatus: () => true, timeout: 30000 });
       if (dlRes.status !== 200) {
         return res.status(dlRes.status || 502).json({ status: 'error', message: `SubSource download failed (HTTP ${dlRes.status})` });

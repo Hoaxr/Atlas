@@ -297,12 +297,22 @@ export default function Dashboard() {
       const res = await api.get(endpoint);
       if (res.data.status === 'success') {
         const data = res.data.data;
+        const isSameList = (prev, next) => {
+          if (prev.length !== next.length) return false;
+          for (let i = 0; i < prev.length; i++) {
+            const a = prev[i], b = next[i];
+            if (a.id !== b.id || a.status !== b.status || a.watched !== b.watched || a.monitored !== b.monitored || a.poster_path !== b.poster_path || a.missing_episodes !== b.missing_episodes) {
+              return false;
+            }
+          }
+          return true;
+        };
         if (mode === 'movies') {
           setCachedMovies(data);
-          setMovies(prev => (isBackground && prev.length === data.length && JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
+          setMovies(prev => (isBackground && isSameList(prev, data) ? prev : data));
         } else {
           setCachedShows(data);
-          setShows(prev => (isBackground && prev.length === data.length && JSON.stringify(prev) === JSON.stringify(data) ? prev : data));
+          setShows(prev => (isBackground && isSameList(prev, data) ? prev : data));
         }
         if (!isBackground && activeViewModeRef.current === mode) setError(null);
 
@@ -613,34 +623,9 @@ export default function Dashboard() {
   useEffect(() => {
     if (!displayItems || displayItems.length === 0) return;
 
-    let cancelled = false;
-    // Prefetch next ~100 items into the browser cache
-    const urls = displayItems
-      .slice(0, 100)
-      .map(item => posterUrl(viewMode, item.tmdb_id, item.poster_path))
-      .filter(Boolean);
-
-    const scheduleChunk = (startIdx) => {
-      if (cancelled || startIdx >= urls.length) return;
-      const chunk = urls.slice(startIdx, startIdx + 3);
-      chunk.forEach(url => {
-        if (typeof window !== 'undefined') {
-          const img = new window.Image();
-          img.src = url;
-        }
-      });
-      if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
-        window.requestIdleCallback(() => scheduleChunk(startIdx + 3), { timeout: 1500 });
-      } else {
-        setTimeout(() => scheduleChunk(startIdx + 3), 300);
-      }
-    };
-
-    const timer = setTimeout(() => scheduleChunk(0), 1000);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
+    // Prefetch top 24 visible posters into the browser cache (warmTopPosters deduplicates URLs)
+    const timer = setTimeout(() => warmTopPosters(viewMode, displayItems, 24), 500);
+    return () => clearTimeout(timer);
   }, [displayItems, viewMode]);
 
   const gridComponents = useMemo(() => ({
@@ -1116,7 +1101,7 @@ export default function Dashboard() {
               scrollElement ? (
                 <VirtuosoGrid
                   customScrollParent={scrollElement}
-                  overscan={4000}
+                  overscan={800}
                   initialItemCount={Math.min(40, displayItems.length)}
                   data={displayItems}
                   components={gridComponents}

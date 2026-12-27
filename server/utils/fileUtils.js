@@ -110,12 +110,19 @@ const findDangerousFiles = async (dirOrPath) => {
  */
 const isPathContainedInLibrary = (targetPath) => {
   try {
+    const fs = require('fs');
     const db = require('../config/database');
     const paths = db.prepare('SELECT path FROM library_paths').all();
-    const resolvedTarget = path.resolve(targetPath);
+    let resolvedTarget = path.resolve(targetPath);
+    try {
+      resolvedTarget = fs.realpathSync(resolvedTarget);
+    } catch { /* target may not exist yet */ }
 
     return paths.some(p => {
-      const resolvedRoot = path.resolve(p.path);
+      let resolvedRoot = path.resolve(p.path);
+      try {
+        resolvedRoot = fs.realpathSync(resolvedRoot);
+      } catch { /* root may not exist */ }
       const rel = path.relative(resolvedRoot, resolvedTarget);
       // Contained if relative path exists, does not start with '..' and is not absolute
       return rel && !rel.startsWith('..') && !path.isAbsolute(rel);

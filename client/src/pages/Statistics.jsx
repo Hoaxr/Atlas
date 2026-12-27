@@ -71,7 +71,7 @@ export default function Statistics() {
   const [actionLoadingFile, setActionLoadingFile] = useState(null);
 
   const handleAutoRepair = async () => {
-    if (!await customConfirm('Automatically repair all high-confidence subtitle offsets and framerate drifts across your library? Safe .bak backups will be created.', 'Auto-Repair Subtitles')) {
+    if (!await customConfirm('Automatically repair all high-confidence subtitle offsets and framerate drifts across your library? Safe .bak backups will be created.', { title: 'Auto-Repair Subtitles' })) {
       return;
     }
     setAutoRepairLoading(true);
@@ -175,7 +175,7 @@ export default function Statistics() {
   const handleDeleteSub = async (sub) => {
     const confirmed = await customConfirm(
       `Are you sure you want to delete "${sub.filename}"? Atlas can re-download a fresh copy.`,
-      'Delete Subtitle'
+      { title: 'Delete Subtitle' }
     );
     if (!confirmed) return;
 
@@ -720,7 +720,7 @@ export default function Statistics() {
         </div>
       </div>
 
-      <ModalShell open={missingSubsModal} onClose={() => setMissingSubsModal(false)} title="Missing Subtitles" width="max-w-2xl">
+      <ModalShell open={missingSubsModal} onClose={() => setMissingSubsModal(false)} title="Missing Subtitles" size="2xl">
         {missingSubsLoading ? (
           <LoadingState className="py-12" />
         ) : !missingSubsData ? (
@@ -771,7 +771,7 @@ export default function Statistics() {
         )}
       </ModalShell>
 
-      <ModalShell open={syncIssuesModal} onClose={() => setSyncIssuesModal(false)} title="Subtitle Synchronization & Integrity" width="max-w-4xl">
+      <ModalShell open={syncIssuesModal} onClose={() => setSyncIssuesModal(false)} title="Subtitle Synchronization & Integrity" size="4xl">
         {syncIssuesLoading && !syncIssuesData ? (
           <LoadingState className="py-12" />
         ) : !syncIssuesData ? (

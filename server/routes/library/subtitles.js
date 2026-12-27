@@ -691,6 +691,11 @@ router.put('/content/:mediaType/:mediaId/:filename', async (req, res, next) => {
       return res.status(404).json({ status: 'error', message: `${mediaType} not found` });
     }
 
+    const ext = path.extname(filename || '').toLowerCase();
+    if (!SUBTITLE_EXTENSIONS.has(ext) || isBitmapSubtitleExt(filename)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid subtitle file extension' });
+    }
+
     const safePath = getSafeFilePath(resolved.dir, filename);
     if (!safePath) {
       return res.status(400).json({ status: 'error', message: 'Invalid subtitle filename' });
@@ -705,8 +710,8 @@ router.put('/content/:mediaType/:mediaId/:filename', async (req, res, next) => {
       return res.status(400).json({ status: 'error', message: 'Content or cues are required' });
     }
 
-    // Atomic write
-    const tmpPath = `${safePath}.tmp`;
+    // Atomic write with unique temp name
+    const tmpPath = `${safePath}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
     await fsp.writeFile(tmpPath, finalContent, 'utf8');
     await fsp.rename(tmpPath, safePath);
 
@@ -747,6 +752,11 @@ router.delete('/tracks/:mediaType/:mediaId/:filename', async (req, res, next) =>
     const resolved = resolveMedia(mediaType, mediaId);
     if (!resolved || !resolved.dir) {
       return res.status(404).json({ status: 'error', message: `${mediaType} not found` });
+    }
+
+    const ext = path.extname(filename || '').toLowerCase();
+    if (!SUBTITLE_EXTENSIONS.has(ext)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid subtitle file extension' });
     }
 
     const safePath = getSafeFilePath(resolved.dir, filename);

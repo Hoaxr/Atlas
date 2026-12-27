@@ -991,7 +991,7 @@ const autoTranslateExisting = async ({ signal = null } = {}) => {
  * Upgrades AI-translated subtitles to native human subtitles ONLY when the existing
  * track is recorded as 'translated' (never overwriting native or manually edited tracks).
  */
-const upgradeTranslatedToNative = async () => {
+const upgradeTranslatedToNative = async ({ signal = null } = {}) => {
   const preferNative = db.prepare("SELECT value FROM settings WHERE key = 'preferNativeBeforeTranslate'").get();
   if (!preferNative || preferNative.value !== 'true') return;
 
@@ -1006,6 +1006,7 @@ const upgradeTranslatedToNative = async () => {
   if (translatedTracks.length === 0) return;
 
   await runWithConcurrency(translatedTracks, 3, async (track) => {
+    if (signal?.aborted) return;
     try {
       if (!track.file_path || !fs.existsSync(track.file_path)) return;
       if (track.media_type === 'movie') {
@@ -1077,7 +1078,7 @@ const init = () => {
       if (signal?.aborted) return { aborted: true };
       await autoTranslateExisting({ signal });
       if (signal?.aborted) return { aborted: true };
-      await upgradeTranslatedToNative();
+      await upgradeTranslatedToNative({ signal });
     } finally {
       isRunAllActive = false;
     }
@@ -1087,9 +1088,10 @@ const init = () => {
   registerJob(job);
 
   // Auto-heal missing subtitles from disk 3 seconds after server startup
-  setTimeout(() => {
+  const bootHealTimer = setTimeout(() => {
     autoHealMissingSubtitles().catch(() => {});
   }, 3000);
+  bootHealTimer.unref?.();
 
   // Initialize subtitle sync verification scheduler and task
   subtitleSyncService.init();

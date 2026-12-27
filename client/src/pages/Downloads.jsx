@@ -357,7 +357,7 @@ export default function Downloads() {
         });
         setStats(data.data.clientStats || { dl_info_speed: 0, up_info_speed: 0 });
         setInitialLoading(false);
-        setClientError(data.clientConnected === false);
+        setClientError(data.data.clientConnected === false);
       }
     });
 

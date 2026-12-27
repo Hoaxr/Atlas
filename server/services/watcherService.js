@@ -225,7 +225,6 @@ class WatcherService {
     this.resolvePoster = resolvePoster;
     this.activeSessions = new Map(); // Track sessionId -> currentTitle to detect new sessions and autoplay title changes
     this.autoWatchedSet = new Set(); // Track sessions already auto-marked to avoid duplicate calls
-    this.recordedPlaySet = new Set(); // Legacy compatibility set
     this.recordedPlayMap = new Map(); // Cooldown map: key = `${user}:${title}`, value = timestamp
     this.recentPlaybackNotifications = new Map(); // Cooldown map: key = `${user}:${title}`, value = timestamp
     this.pollInterval = null;
@@ -829,6 +828,16 @@ class WatcherService {
   }
 
   async pollSessions() {
+    if (this._isPolling) return;
+    this._isPolling = true;
+    try {
+      await this._pollSessionsInner();
+    } finally {
+      this._isPolling = false;
+    }
+  }
+
+  async _pollSessionsInner() {
     const sessions = await this.getAllSessions();
     const currentSessionIds = new Set(sessions.map(s => s.id));
     const notifyOnPlayback = getSetting('notifyOnPlaybackStart') === 'true';
@@ -901,8 +910,6 @@ class WatcherService {
       }
 
       if (session.progress >= 80) {
-        const playKey = `${session.id}:${session.title}`;
-        this.recordedPlaySet.add(playKey);
         const playUserKey = `${session.user}:${session.title}`;
         const now = Date.now();
         const lastRecorded = this.recordedPlayMap.get(playUserKey);
@@ -1056,7 +1063,7 @@ class WatcherService {
       }
     }
 
-    // Clean up stale session keys from autoWatchedSet and recordedPlaySet
+    // Clean up stale session keys from autoWatchedSet
     // Keys are composite: `${sessionId}:${title}` — strip the title suffix to get the base session id
     for (const key of this.autoWatchedSet) {
       const baseId = key.split(':').slice(0, 1).join(':'); // 'plex_1' part

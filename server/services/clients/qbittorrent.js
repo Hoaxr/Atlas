@@ -59,6 +59,23 @@ const authedRequest = async (client, requestFn) => {
   }
 };
 
+const VALID_TORRENT_HASH = /^[a-fA-F0-9]{32,64}(?:\|[a-fA-F0-9]{32,64})*$/;
+const assertValidHash = (hash) => {
+  if (typeof hash !== 'string' || !VALID_TORRENT_HASH.test(hash)) {
+    throw new Error('Invalid torrent hash format');
+  }
+};
+
+const redactUrl = (raw) => {
+  if (!raw || typeof raw !== 'string') return '';
+  try {
+    const u = new URL(raw);
+    return `${u.origin}${u.pathname}`;
+  } catch {
+    return raw.split('?')[0];
+  }
+};
+
 const addTorrent = async (client, torrentUrl, type = 'movie') => {
   await authedRequest(client, async (cookie) => {
     const formData = new FormData();
@@ -70,26 +87,11 @@ const addTorrent = async (client, torrentUrl, type = 'movie') => {
           responseType: 'arraybuffer',
           timeout: 15000,
           maxRedirects: 0,
+          maxContentLength: 20 * 1024 * 1024,
           validateStatus: (status) => status >= 200 && status < 400
         });
         if (torrentRes.status >= 300 && torrentRes.status < 400 && torrentRes.headers.location) {
           finalUrl = torrentRes.headers.location;
-          if (/^https?:/i.test(finalUrl)) {
-            try {
-              const fileRes = await http.get(finalUrl, {
-                responseType: 'arraybuffer',
-                timeout: 15000,
-                maxRedirects: 5,
-                validateStatus: (s) => s === 200
-              });
-              if (fileRes.data && fileRes.data.length > 0) {
-                formData.append('torrents', Buffer.from(fileRes.data), 'download.torrent');
-                finalUrl = null;
-              }
-            } catch {
-              // fallback to passing finalUrl directly to client
-            }
-          }
         } else if (torrentRes.data && torrentRes.data.length > 0) {
           formData.append('torrents', Buffer.from(torrentRes.data), 'download.torrent');
           finalUrl = null;
@@ -112,7 +114,7 @@ const addTorrent = async (client, torrentUrl, type = 'movie') => {
     } catch (err) {
       // 409 Conflict means the torrent is already present in qBittorrent's download queue
       if (err.response?.status === 409 || err.response?.data === 'Conflict' || /already/i.test(err.response?.data || '')) {
-        console.log(`[qBittorrent] Torrent is already present in download client: ${finalUrl || torrentUrl}`);
+        console.log(`[qBittorrent] Torrent is already present in download client: ${redactUrl(finalUrl || torrentUrl)}`);
         return true;
       }
       throw err;
@@ -142,16 +144,18 @@ const getTransferInfo = async (client) => {
 };
 
 const pauseTorrent = async (client, hash) => {
+  assertValidHash(hash);
+  const body = new URLSearchParams({ hashes: hash }).toString();
   await authedRequest(client, async (cookie) => {
     try {
       await http.post(`${client.host}:${client.port}/api/v2/torrents/pause`,
-        `hashes=${hash}`,
+        body,
         { headers: { 'Cookie': cookie, 'Content-Type': 'application/x-www-form-urlencoded' } }
       );
     } catch (err) {
       if ([401, 403].includes(err.response?.status)) throw err;
       await http.post(`${client.host}:${client.port}/api/v2/torrents/stop`,
-        `hashes=${hash}`,
+        body,
         { headers: { 'Cookie': cookie, 'Content-Type': 'application/x-www-form-urlencoded' } }
       );
     }
@@ -160,16 +164,18 @@ const pauseTorrent = async (client, hash) => {
 };
 
 const resumeTorrent = async (client, hash) => {
+  assertValidHash(hash);
+  const body = new URLSearchParams({ hashes: hash }).toString();
   await authedRequest(client, async (cookie) => {
     try {
       await http.post(`${client.host}:${client.port}/api/v2/torrents/resume`,
-        `hashes=${hash}`,
+        body,
         { headers: { 'Cookie': cookie, 'Content-Type': 'application/x-www-form-urlencoded' } }
       );
     } catch (err) {
       if ([401, 403].includes(err.response?.status)) throw err;
       await http.post(`${client.host}:${client.port}/api/v2/torrents/start`,
-        `hashes=${hash}`,
+        body,
         { headers: { 'Cookie': cookie, 'Content-Type': 'application/x-www-form-urlencoded' } }
       );
     }
@@ -178,6 +184,7 @@ const resumeTorrent = async (client, hash) => {
 };
 
 const getTorrentFiles = async (client, hash) => {
+  assertValidHash(hash);
   const response = await authedRequest(client, (cookie) =>
     http.get(`${client.host}:${client.port}/api/v2/torrents/files`, {
       headers: { 'Cookie': cookie },
@@ -188,9 +195,11 @@ const getTorrentFiles = async (client, hash) => {
 };
 
 const deleteTorrent = async (client, hash, deleteFiles = false) => {
+  assertValidHash(hash);
+  const body = new URLSearchParams({ hashes: hash, deleteFiles: String(Boolean(deleteFiles)) }).toString();
   await authedRequest(client, (cookie) =>
     http.post(`${client.host}:${client.port}/api/v2/torrents/delete`,
-      `hashes=${hash}&deleteFiles=${deleteFiles}`,
+      body,
       { headers: { 'Cookie': cookie, 'Content-Type': 'application/x-www-form-urlencoded' } }
     )
   );

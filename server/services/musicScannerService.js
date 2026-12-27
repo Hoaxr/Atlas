@@ -1021,45 +1021,49 @@ const consolidateDuplicateArtists = (database) => {
  */
 const deduplicateAlbumTracks = (database) => {
   try {
-    const albumRows = database.prepare('SELECT DISTINCT album_id FROM music_tracks WHERE file_path IS NOT NULL').all();
-    const deleteTrack = database.prepare('DELETE FROM music_tracks WHERE id = ?');
-    const updateAlbumStats = database.prepare(`
-      UPDATE music_albums SET
-        track_count = (SELECT COUNT(*) FROM music_tracks WHERE album_id = ?),
-        file_size = (SELECT COALESCE(SUM(file_size), 0) FROM music_tracks WHERE album_id = ?)
-      WHERE id = ?
-    `);
+    const run = () => {
+      const albumRows = database.prepare('SELECT DISTINCT album_id FROM music_tracks WHERE file_path IS NOT NULL').all();
+      const deleteTrack = database.prepare('DELETE FROM music_tracks WHERE id = ?');
+      const updateAlbumStats = database.prepare(`
+        UPDATE music_albums SET
+          track_count = (SELECT COUNT(*) FROM music_tracks WHERE album_id = ?),
+          file_size = (SELECT COALESCE(SUM(file_size), 0) FROM music_tracks WHERE album_id = ?)
+        WHERE id = ?
+      `);
 
-    for (const { album_id } of albumRows) {
-      const tracks = database.prepare(`
-        SELECT id, disc_number, track_number, title, file_path, format, bitdepth, samplerate, bitrate, file_size
-        FROM music_tracks
-        WHERE album_id = ? AND file_path IS NOT NULL
-      `).all(album_id);
+      for (const { album_id } of albumRows) {
+        const tracks = database.prepare(`
+          SELECT id, disc_number, track_number, title, file_path, format, bitdepth, samplerate, bitrate, file_size
+          FROM music_tracks
+          WHERE album_id = ? AND file_path IS NOT NULL
+        `).all(album_id);
 
-      const groups = new Map();
-      for (const t of tracks) {
-        const norm = cleanTrackNorm(t.title);
-        if (!norm) continue;
-        const key = `${t.disc_number || 1}:${norm}`;
-        if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(t);
-      }
+        const groups = new Map();
+        for (const t of tracks) {
+          const norm = cleanTrackNorm(t.title);
+          if (!norm) continue;
+          const key = `${t.disc_number || 1}:${norm}`;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(t);
+        }
 
-      let removed = 0;
-      for (const group of groups.values()) {
-        if (group.length <= 1) continue;
-        group.sort((a, b) => audioQualityScore(b) - audioQualityScore(a));
-        for (let i = 1; i < group.length; i++) {
-          deleteTrack.run(group[i].id);
-          removed++;
+        let removed = 0;
+        for (const group of groups.values()) {
+          if (group.length <= 1) continue;
+          group.sort((a, b) => audioQualityScore(b) - audioQualityScore(a));
+          for (let i = 1; i < group.length; i++) {
+            deleteTrack.run(group[i].id);
+            removed++;
+          }
+        }
+
+        if (removed > 0) {
+          updateAlbumStats.run(album_id, album_id, album_id);
         }
       }
-
-      if (removed > 0) {
-        updateAlbumStats.run(album_id, album_id, album_id);
-      }
-    }
+    };
+    if (typeof database.transaction === 'function') database.transaction(run)();
+    else run();
   } catch (err) {
     console.error('[MusicScanner] deduplicateAlbumTracks error:', err.message);
   }

@@ -362,7 +362,7 @@ class SubtitleTranslationQueue {
       const serialized = serializeSubtitles(translatedCues, 'srt');
 
       // Atomic write: .tmp -> .srt
-      const tmpPath = `${job.targetFile}.tmp`;
+      const tmpPath = `${job.targetFile}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
       await fsp.writeFile(tmpPath, serialized, 'utf8');
       await fsp.rename(tmpPath, job.targetFile);
 

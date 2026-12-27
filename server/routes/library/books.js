@@ -42,13 +42,35 @@ router.get('/cover-proxy', async (req, res) => {
       return res.status(400).end();
     }
 
-    const upstream = await axios.get(`${origin}${safePath}`, {
-      responseType: 'arraybuffer',
-      timeout: 8000,
-      maxRedirects: 4,
-      headers: { 'User-Agent': 'Atlas/1.0 (book cover proxy)' },
-      validateStatus: (s) => s >= 200 && s < 400,
-    });
+    let targetUrl = `${origin}${safePath}`;
+    let upstream = null;
+    for (let hop = 0; hop < 3; hop++) {
+      upstream = await axios.get(targetUrl, {
+        responseType: 'arraybuffer',
+        timeout: 8000,
+        maxRedirects: 0,
+        maxContentLength: 10 * 1024 * 1024,
+        headers: { 'User-Agent': 'Atlas/1.0 (book cover proxy)' },
+        validateStatus: (s) => s >= 200 && s < 400,
+      });
+      if (upstream.status >= 300 && upstream.status < 400 && upstream.headers.location) {
+        const nextParsed = new URL(upstream.headers.location, targetUrl);
+        const nextOrigin = COVER_ORIGIN_MAP.get(String(nextParsed.hostname || '').toLowerCase());
+        if (!nextOrigin || (nextParsed.protocol !== 'https:' && nextParsed.protocol !== 'http:')) {
+          return res.status(403).end();
+        }
+        const nextSafePath = `${nextParsed.pathname}${nextParsed.search}`;
+        if (!nextSafePath.startsWith('/') || nextSafePath.startsWith('//') || nextSafePath.includes('..')) {
+          return res.status(400).end();
+        }
+        targetUrl = `${nextOrigin}${nextSafePath}`;
+        continue;
+      }
+      break;
+    }
+    if (!upstream || upstream.status >= 300) {
+      return res.status(404).end();
+    }
 
     const contentType = String(upstream.headers['content-type'] || '').toLowerCase();
     const buf = Buffer.from(upstream.data || '');
@@ -300,6 +322,54 @@ router.post('/', async (req, res, next) => {
   }
 });
 
+// ── Quality Profiles (must be registered before /:id so GET /quality-profiles is not shadowed) ──
+router.get('/quality-profiles', (req, res, next) => {
+  try {
+    const profiles = db.prepare('SELECT * FROM book_quality_profiles ORDER BY id ASC').all();
+    res.json({ status: 'success', data: profiles });
+  } catch (err) { next(err); }
+});
+
+router.post('/quality-profiles', (req, res, next) => {
+  try {
+    const { name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed } = req.body;
+    if (!name) return res.status(400).json({ status: 'error', message: 'name is required' });
+    const result = db.prepare(`
+      INSERT INTO book_quality_profiles (name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(
+      name,
+      preferred_format || 'EPUB',
+      JSON.stringify(accepted_formats || ['EPUB']),
+      cutoff_format || preferred_format || 'EPUB',
+      upgrade_allowed !== false ? 1 : 0
+    );
+    const profile = db.prepare('SELECT * FROM book_quality_profiles WHERE id = ?').get(result.lastInsertRowid);
+    res.json({ status: 'success', data: profile });
+  } catch (err) { next(err); }
+});
+
+router.put('/quality-profiles/:id', (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed } = req.body;
+    db.prepare(`
+      UPDATE book_quality_profiles
+      SET name = ?, preferred_format = ?, accepted_formats = ?, cutoff_format = ?, upgrade_allowed = ?
+      WHERE id = ?
+    `).run(name, preferred_format, JSON.stringify(accepted_formats || []), cutoff_format, upgrade_allowed ? 1 : 0, id);
+    const profile = db.prepare('SELECT * FROM book_quality_profiles WHERE id = ?').get(id);
+    res.json({ status: 'success', data: profile });
+  } catch (err) { next(err); }
+});
+
+router.delete('/quality-profiles/:id', (req, res, next) => {
+  try {
+    db.prepare('DELETE FROM book_quality_profiles WHERE id = ?').run(req.params.id);
+    res.json({ status: 'success' });
+  } catch (err) { next(err); }
+});
+
 router.get('/:id', (req, res, next) => {
   try {
     const book = bookLibraryService.getBookById(req.params.id, req.user?.id || 0);
@@ -443,58 +513,10 @@ router.post('/:id/import', async (req, res, next) => {
   }
 });
 
-// ── Quality Profiles ──────────────────────────────────────────────────────────
-router.get('/quality-profiles', (req, res, next) => {
-  try {
-    const profiles = db.prepare('SELECT * FROM book_quality_profiles ORDER BY id ASC').all();
-    res.json({ status: 'success', data: profiles });
-  } catch (err) { next(err); }
-});
-
-router.post('/quality-profiles', (req, res, next) => {
-  try {
-    const { name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed } = req.body;
-    if (!name) return res.status(400).json({ status: 'error', message: 'name is required' });
-    const result = db.prepare(`
-      INSERT INTO book_quality_profiles (name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed)
-      VALUES (?, ?, ?, ?, ?)
-    `).run(
-      name,
-      preferred_format || 'EPUB',
-      JSON.stringify(accepted_formats || ['EPUB']),
-      cutoff_format || preferred_format || 'EPUB',
-      upgrade_allowed !== false ? 1 : 0
-    );
-    const profile = db.prepare('SELECT * FROM book_quality_profiles WHERE id = ?').get(result.lastInsertRowid);
-    res.json({ status: 'success', data: profile });
-  } catch (err) { next(err); }
-});
-
-router.put('/quality-profiles/:id', (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { name, preferred_format, accepted_formats, cutoff_format, upgrade_allowed } = req.body;
-    db.prepare(`
-      UPDATE book_quality_profiles
-      SET name = ?, preferred_format = ?, accepted_formats = ?, cutoff_format = ?, upgrade_allowed = ?
-      WHERE id = ?
-    `).run(name, preferred_format, JSON.stringify(accepted_formats || []), cutoff_format, upgrade_allowed ? 1 : 0, id);
-    const profile = db.prepare('SELECT * FROM book_quality_profiles WHERE id = ?').get(id);
-    res.json({ status: 'success', data: profile });
-  } catch (err) { next(err); }
-});
-
 router.post('/rename', (req, res, next) => {
   try {
     const result = bookImportService.renameBookFiles(req.body?.bookId ? parseInt(req.body.bookId, 10) : null);
     res.json({ status: 'success', data: result });
-  } catch (err) { next(err); }
-});
-
-router.delete('/quality-profiles/:id', (req, res, next) => {
-  try {
-    db.prepare('DELETE FROM book_quality_profiles WHERE id = ?').run(req.params.id);
-    res.json({ status: 'success' });
   } catch (err) { next(err); }
 });
 

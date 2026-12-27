@@ -988,17 +988,6 @@ export default function ShowDetails() {
           }}
         />
       )}
-      <DeleteMediaModal
-        open={deleteModalOpen}
-        onClose={() => setDeleteModalOpen(false)}
-        onConfirm={handleDeleteShow}
-        title={`Delete ${show?.title || 'Show'}`}
-        itemName={show?.title || 'this show'}
-        description="This will remove the show, all episodes, and metadata from your library."
-        deleteFilesLabel="Also delete all episode files from disk"
-        confirmLabel="Delete Show"
-        deleting={deleting}
-      />
     </motion.div>
     </div>
   );

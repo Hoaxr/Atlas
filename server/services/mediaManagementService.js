@@ -1459,7 +1459,15 @@ const importEpisode = async (torrent, episode) => {
       await ensureEmbeddedSubtitlesExtracted(destFile);
     } catch { /* ignore */ }
 
-    // Remove torrent from client first (if enabled and has a hash — skip for season pack sub-imports)
+    // Persist DB state before removing the torrent so a download-client failure never leaves
+    // the database pointing at a stale or already-replaced file.
+    db.prepare("UPDATE episodes SET status = 'downloaded', file_path = ?, scene_name = ? WHERE id = ?").run(destFile, torrent.name, episode.id);
+    db.prepare("UPDATE shows SET folder_path = COALESCE(NULLIF(folder_path, ''), ?) WHERE id = ?").run(path.dirname(destFolder), episode.show_id);
+    console.log(`[MediaManagement] Episode marked as downloaded.`);
+    const formattedSE = `S${String(episode.season_number).padStart(2, '0')}E${String(episode.episode_number).padStart(2, '0')}`;
+    eventBus.success('Download complete', { title: `${episode.show_title} ${formattedSE}`, type: 'episode', destinationPath: destFile });
+
+    // Remove torrent from client (best-effort; skipped for season pack sub-imports which omit hash)
     const removeSettingEp = db.prepare('SELECT value FROM settings WHERE key = ?').get('removeCompletedDownloads');
     const deleteFilesSettingEp = db.prepare('SELECT value FROM settings WHERE key = ?').get('deleteTorrentFiles');
     if (torrent.hash && removeSettingEp && removeSettingEp.value === 'true') {
@@ -1469,16 +1477,9 @@ const importEpisode = async (torrent, episode) => {
         await downloadClientService.deleteTorrent(torrent.hash, deleteFiles);
         console.log(`[MediaManagement] Torrent ${torrent.name} removed successfully.`);
       } catch (delErr) {
-        console.error(`[MediaManagement] Failed to remove torrent ${torrent.name}, will retry next cycle:`, delErr.message);
-        return; // Keep status as 'downloading' so it retries next cycle
+        console.error(`[MediaManagement] Failed to remove torrent ${torrent.name} (episode already imported):`, delErr.message);
       }
     }
-
-    db.prepare("UPDATE episodes SET status = 'downloaded', file_path = ?, scene_name = ? WHERE id = ?").run(destFile, torrent.name, episode.id);
-    db.prepare("UPDATE shows SET folder_path = COALESCE(NULLIF(folder_path, ''), ?) WHERE id = ?").run(path.dirname(destFolder), episode.show_id);
-    console.log(`[MediaManagement] Episode marked as downloaded.`);
-    const formattedSE = `S${String(episode.season_number).padStart(2, '0')}E${String(episode.episode_number).padStart(2, '0')}`;
-    eventBus.success('Download complete', { title: `${episode.show_title} ${formattedSE}`, type: 'episode', destinationPath: destFile });
 
     // Immediately search for subtitles without waiting for the scheduler
     try {
@@ -1592,15 +1593,6 @@ const importEpisode = async (torrent, episode) => {
       subtitleSyncService.verifyAllSubtitlesForMedia('episode', episode.id).catch(() => {});
     } catch { /* ignore */ }
 
-    // Auto-download missing subtitles if enabled in settings
-    try {
-      const fullEp = db.prepare('SELECT * FROM episodes WHERE id = ?').get(episode.id);
-      const show = db.prepare('SELECT * FROM shows WHERE id = ?').get(episode.show_id);
-      if (fullEp && show) {
-        subtitleService.downloadSubtitlesForEpisode(fullEp, show, null, { force: isRedownload }).catch(() => {});
-      }
-    } catch { /* ignore */ }
-
     return true;
 
   } catch (err) {
@@ -1672,8 +1664,8 @@ const importSeasonPack = async (torrent, { showId, showTitle, seasonNumber }) =>
         };
 
         try {
-          await importEpisode(fakeTorrent, episode);
-          importedCount++;
+          const imported = await importEpisode(fakeTorrent, episode);
+          if (imported) importedCount++;
         } catch (epErr) {
           console.error(`[MediaManagement] Failed to import episode S${parsed.season}E${epNum}:`, epErr.message);
         }

@@ -184,7 +184,7 @@ const translateSubtitles = async () => {
 
     // Atomic write: temp file + rename so a crash never leaves a torn/partial subtitle
     // that would block future retries (existing files are skipped).
-    const tmpPath = `${targetSub}.tmp`;
+    const tmpPath = `${targetSub}.tmp.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
     fs.writeFileSync(tmpPath, translatedText);
     fs.renameSync(tmpPath, targetSub);
     console.log(`[AITranslator] Successfully translated and saved ${targetSub}`);

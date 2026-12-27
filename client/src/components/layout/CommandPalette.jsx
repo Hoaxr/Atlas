@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   Compass,
   Music,
+  BookOpen,
   CalendarDays,
   DownloadCloud,
   Inbox,
@@ -45,6 +46,7 @@ const QUICK_LINKS = [
   { label: 'Movies', hint: 'Your collection', route: '/movies', icon: Film },
   { label: 'TV Shows', hint: 'Your collection', route: '/shows', icon: Tv },
   { label: 'Music', hint: 'Artists & albums', route: '/music', icon: Music },
+  { label: 'Books', hint: 'eBooks & audiobooks', route: '/books', icon: BookOpen },
   { label: 'Watcher', hint: 'Active sessions', route: '/watcher', icon: Eye },
   { label: 'Calendar', hint: 'Upcoming releases', route: '/calendar', icon: CalendarDays },
   { label: 'Downloads', hint: 'Active transfers', route: '/downloads', icon: DownloadCloud },
@@ -270,18 +272,26 @@ export default function CommandPalette({ open, onClose }) {
     if (allLibraryItems.length) {
       built.push({
         key: 'library',
-        items: allLibraryItems.map((item) => ({
-          key: `lib-${item.kind}-${item.id}`,
-          title: item.title,
-          subtitle: [item.kind === 'movie' ? 'Movie' : 'TV Show', item.meta].filter(Boolean).join(' · '),
-          year: item.year,
-          thumb: {
-            src: item.tmdbId ? posterUrl(item.kind === 'movie' ? 'movies' : 'shows', item.tmdbId, item.posterPath) : null,
-            icon: item.kind === 'movie' ? Film : Tv,
-          },
-          badge: 'In library',
-          run: () => go(item.route),
-        })),
+        items: allLibraryItems.map((item) => {
+          const kindMeta = {
+            movie: { label: 'Movie', icon: Film, bucket: 'movies' },
+            show: { label: 'TV Show', icon: Tv, bucket: 'shows' },
+            music: { label: 'Music', icon: Music, bucket: null },
+            book: { label: 'Book', icon: BookOpen, bucket: null },
+          }[item.kind] || { label: 'Library', icon: Film, bucket: null };
+          return {
+            key: `lib-${item.kind}-${item.id}`,
+            title: item.title,
+            subtitle: [kindMeta.label, item.meta].filter(Boolean).join(' · '),
+            year: item.year,
+            thumb: {
+              src: item.posterUrl || (kindMeta.bucket && item.tmdbId ? posterUrl(kindMeta.bucket, item.tmdbId, item.posterPath) : null),
+              icon: kindMeta.icon,
+            },
+            badge: 'In library',
+            run: () => go(item.route),
+          };
+        }),
       });
     }
 

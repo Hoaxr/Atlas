@@ -174,7 +174,7 @@ router.get('/test', async (req, res) => {
     if (!apiKey) {
       return res.status(400).json({ status: 'error', message: 'TMDB API key not configured' });
     }
-    const response = await axios.get(`https://api.themoviedb.org/3/movie/550?api_key=${apiKey}`);
+    const response = await axios.get(`https://api.themoviedb.org/3/movie/550?api_key=${encodeURIComponent(apiKey)}`, { timeout: 10000 });
     if (response.data) {
       return res.json({ status: 'success', message: 'TMDB API key is valid and working' });
     }

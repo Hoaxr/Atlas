@@ -143,19 +143,40 @@ const addTorrent = async (torrentUrl, type = 'movie', clientId = null) => {
   return getAdapter(client).addTorrent(client, torrentUrl, type);
 };
 
+let _enrichNamesCache = null;
+let _enrichNamesCacheAt = 0;
+const ENRICH_CACHE_TTL_MS = 30_000;
+
+eventBus.on('event', (data) => {
+  if ([
+    'MUSIC_ARTIST_ADDED', 'MUSIC_ARTIST_DELETED',
+    'MEDIA_DELETED', 'BOOK_ADDED', 'BOOK_DELETED',
+  ].includes(data?.type)) {
+    _enrichNamesCache = null;
+    _enrichNamesCacheAt = 0;
+  }
+});
+
+const getEnrichLookupNames = () => {
+  if (_enrichNamesCache && Date.now() - _enrichNamesCacheAt < ENRICH_CACHE_TTL_MS) {
+    return _enrichNamesCache;
+  }
+  const cache = { knownArtists: [], knownAlbums: [], knownBooks: [], knownBookAuthors: [] };
+  try {
+    cache.knownArtists = db.prepare('SELECT name FROM music_artists').all().map(a => a.name.toLowerCase()).filter(Boolean);
+    cache.knownAlbums = db.prepare('SELECT title FROM music_albums').all().map(a => a.title.toLowerCase()).filter(t => t && t.length > 4);
+    cache.knownBooks = db.prepare('SELECT title FROM books').all().map(b => b.title.toLowerCase()).filter(t => t && t.length > 3);
+    cache.knownBookAuthors = db.prepare('SELECT name FROM book_authors').all().map(a => a.name.toLowerCase()).filter(n => n && n.length > 3);
+  } catch { /* proceed */ }
+  _enrichNamesCache = cache;
+  _enrichNamesCacheAt = Date.now();
+  return cache;
+};
+
 const enrichTorrents = (torrents) => {
   if (!torrents || torrents.length === 0) return [];
 
-  let knownArtists = [];
-  let knownAlbums = [];
-  let knownBooks = [];
-  let knownBookAuthors = [];
-  try {
-    knownArtists = db.prepare('SELECT name FROM music_artists').all().map(a => a.name.toLowerCase()).filter(Boolean);
-    knownAlbums = db.prepare('SELECT title FROM music_albums').all().map(a => a.title.toLowerCase()).filter(t => t && t.length > 4);
-    knownBooks = db.prepare('SELECT title FROM books').all().map(b => b.title.toLowerCase()).filter(t => t && t.length > 3);
-    knownBookAuthors = db.prepare('SELECT name FROM book_authors').all().map(a => a.name.toLowerCase()).filter(n => n && n.length > 3);
-  } catch { /* proceed */ }
+  const { knownArtists, knownAlbums, knownBooks, knownBookAuthors } = getEnrichLookupNames();
 
   return torrents.map(t => {
     let mediaType = t.mediaType || null;
