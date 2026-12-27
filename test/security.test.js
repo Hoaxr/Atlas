@@ -283,6 +283,9 @@ test('Executable Payload Blocking & Quarantine Security', async (t) => {
       'The Further Mis-Adventures of Cliff Booth'
     );
     assert.strictEqual(normalizeMediaTitle('THE LAST OF US PART II'), 'The Last of Us Part II');
+    assert.strictEqual(normalizeMediaTitle('FIRST PERIOD'), 'First Period');
+    assert.strictEqual(normalizeMediaTitle('FOREIGN LANGUAGE'), 'Foreign Language');
+    assert.strictEqual(normalizeMediaTitle('SOCIAL STUDIES'), 'Social Studies');
     assert.strictEqual(normalizeMediaTitle('CSI'), 'CSI');
     assert.strictEqual(normalizeMediaTitle('NCIS'), 'NCIS');
     assert.strictEqual(normalizeMediaTitle('After the Silence'), 'After the Silence');

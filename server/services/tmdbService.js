@@ -65,6 +65,10 @@ tmdbApi.interceptors.response.use((response) => {
     normalizeTmdbObjectTitles(data);
     if (Array.isArray(data.results)) data.results.forEach(normalizeTmdbObjectTitles);
     if (Array.isArray(data.similar?.results)) data.similar.results.forEach(normalizeTmdbObjectTitles);
+    if (Array.isArray(data.episodes)) data.episodes.forEach(normalizeTmdbObjectTitles);
+    if (Array.isArray(data.seasons)) data.seasons.forEach(normalizeTmdbObjectTitles);
+    normalizeTmdbObjectTitles(data.last_episode_to_air);
+    normalizeTmdbObjectTitles(data.next_episode_to_air);
   }
   return response;
 });

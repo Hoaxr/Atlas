@@ -2119,6 +2119,18 @@ const MIGRATIONS = [
         db.exec(`DROP INDEX IF EXISTS ${idx};`);
       }
     }
+  },
+  {
+    id: 74,
+    name: 'normalize_all_caps_episode_titles',
+    run: (db) => {
+      const { normalizeMediaTitle } = require('../utils/mediaParsing');
+      const updateEpisode = db.prepare('UPDATE episodes SET title = ? WHERE id = ?');
+      for (const row of db.prepare('SELECT id, title FROM episodes WHERE title IS NOT NULL').all()) {
+        const normalized = normalizeMediaTitle(row.title);
+        if (normalized && normalized !== row.title) updateEpisode.run(normalized, row.id);
+      }
+    }
   }
 ];
 
