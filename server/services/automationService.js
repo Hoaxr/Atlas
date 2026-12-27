@@ -787,8 +787,7 @@ const runDatabaseBackup = async () => {
   console.log('[Automation] Running retention pruning and database backup...');
   try {
     require('./retentionService').pruneOldRows();
-    // __dirname = server/services — database is at server/data/database.sqlite
-    const dbPath = path.join(__dirname, '../data/database.sqlite');
+    // __dirname = server/services — backups live at server/data/backups
     const backupDir = path.join(__dirname, '../data/backups');
     
     await fsp.mkdir(backupDir, { recursive: true });

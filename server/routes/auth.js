@@ -100,10 +100,6 @@ router.post('/login', loginLimiter, async (req, res) => {
     // Verify code against TOTP or single-use backup codes
     const isTotpValid = verifyTOTP(totp_code, user.totp_secret);
     let isBackupValid = false;
-    let backupCodes = [];
-    try {
-      backupCodes = user.totp_backup_codes ? JSON.parse(user.totp_backup_codes) : [];
-    } catch { /* ignore */ }
 
     if (!isTotpValid) {
       isBackupValid = db.transaction(() => {
@@ -586,10 +582,6 @@ router.post('/2fa/verify-login', totpLimiter, async (req, res) => {
 
     const isTotpValid = verifyTOTP(totp_code, user.totp_secret);
     let isBackupValid = false;
-    let backupCodes = [];
-    try {
-      backupCodes = user.totp_backup_codes ? JSON.parse(user.totp_backup_codes) : [];
-    } catch { /* ignore */ }
 
     if (!isTotpValid) {
       isBackupValid = db.transaction(() => {
@@ -668,7 +660,7 @@ router.post('/2fa/setup', authMiddleware, async (req, res) => {
         try {
           const codes = JSON.parse(user.totp_backup_codes);
           if (Array.isArray(codes)) {
-            backupOk = codes.some((h) => verifyBackupCode(currentCode, h));
+            backupOk = findMatchingBackupCodeIndex(currentCode, codes) !== -1;
           }
         } catch { /* ignore malformed codes */ }
       }
