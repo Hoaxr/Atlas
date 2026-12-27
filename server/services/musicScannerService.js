@@ -16,6 +16,7 @@ const musicLibraryService = require('./musicLibraryService');
 const musicMetadataService = require('./musicMetadataService');
 const imageService = require('./imageService');
 const { safeLogValue } = require('../utils/safeLog');
+const { isInsideRoot } = require('../utils/fileUtils');
 
 const MAX_CUE_CACHE = 200;
 const cueFolderCache = new Map();
@@ -88,11 +89,6 @@ const audioQualityScore = ({ format, bitdepth, samplerate, bitrate, file_size })
   const fmt = String(format || '').toUpperCase();
   const tier = LOSSLESS_FORMATS.has(fmt) ? 1e12 : 0;
   return tier + ((Number(bitdepth) || 0) * 1e8) + ((Number(samplerate) || 0) * 1e3) + ((Number(bitrate) || 0) * 10) + Math.min(Number(file_size) || 0, 1e9) / 1e9;
-};
-
-const isInsideRoot = (root, p) => {
-  const rel = path.relative(path.resolve(root), path.resolve(p));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
 };
 
 const scanMusicLibrary = async (onProgress = null, checkCancelled = null, options = {}) => {

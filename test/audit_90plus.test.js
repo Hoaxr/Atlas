@@ -40,6 +40,11 @@ describe('90%+ Reliability Upgrade Verification Suite', () => {
     fs.writeFileSync(epubPath, 'epub-data-123');
     fs.writeFileSync(m4bPath, 'm4b-data-456789');
 
+    const savedBookPaths = db.prepare("SELECT * FROM library_paths WHERE type = 'books'").all();
+    db.prepare("DELETE FROM library_paths WHERE type = 'books'").run();
+    for (const a of db.prepare("SELECT id FROM book_authors WHERE name = 'Scan Test Author'").all()) {
+      bookLibraryService.deleteAuthor(a.id, false);
+    }
     const insertedPath = db.prepare("INSERT INTO library_paths (path, type) VALUES (?, 'books')").run(bookRoot);
     const libPathId = insertedPath.lastInsertRowid;
 
@@ -88,6 +93,8 @@ describe('90%+ Reliability Upgrade Verification Suite', () => {
         bookLibraryService.deleteAuthor(scannedAuthorId, false);
       }
       db.prepare('DELETE FROM library_paths WHERE id = ?').run(libPathId);
+      const restorePath = db.prepare("INSERT INTO library_paths (id, path, type) VALUES (?, ?, 'books')");
+      for (const p of savedBookPaths) restorePath.run(p.id, p.path);
     }
   });
 

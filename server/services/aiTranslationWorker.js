@@ -1,8 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const cron = require('node-cron');
-const axios = require('axios');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
 const db = require('../config/database');
 const taskRegistry = require('./taskRegistry');
 const eventBus = require('./eventBus');
@@ -32,132 +30,6 @@ const cleanSrtContent = (text) => {
   }
 
   return cleaned.trim() + '\n';
-};
-
-const translateWithGemini = async (text, targetLang, apiKey) => {
-  const modelName = db.prepare("SELECT value FROM settings WHERE key = 'geminiModel'").get()?.value || 'gemini-2.5-flash';
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({ model: modelName });
-  const prompt = `You are a professional subtitle translator. Translate the following SRT file from English to ${targetLang}. 
-Keep the SRT formatting exactly the same (timestamps and sequence numbers). Do not add any extra text or conversational response, output ONLY the translated SRT content.
-
-${text}`;
-  const result = await model.generateContent(prompt);
-  return cleanSrtContent(result.response.text());
-};
-
-const translateWithGoogleTranslate = async (text, targetLang) => {
-  const target = LANG_CODE[targetLang] || (typeof targetLang === 'string' && targetLang.length === 2 ? targetLang.toLowerCase() : 'nl');
-
-  // Split SRT into lines
-  const lines = text.split('\n');
-  const translatedLines = [];
-
-  // Collect text lines with their indices for batch translation
-  const textIndices = [];
-  const textContents = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/^\d+$/.test(line.trim()) || /^\d{2}:\d{2}:\d{2}/.test(line.trim()) || line.trim() === '') {
-      translatedLines[i] = line;
-    } else {
-      textIndices.push(i);
-      textContents.push(line);
-    }
-  }
-
-  // Translate lines using GET. Uses recursive halving: if a batch gets a 400
-  // (too long/malformed) it splits in half and retries, eventually falling
-  // back to one line at a time. Retries on 429 with exponential backoff.
-  const gtxTranslate = async (lines, targetCode, retries = 4) => {
-    if (lines.length === 0) return [];
-    const q = lines.join('\n');
-    for (let attempt = 0; attempt < retries; attempt++) {
-      try {
-        const res = await axios.get('https://translate.googleapis.com/translate_a/single', {
-          params: { client: 'gtx', sl: 'en', tl: targetCode, dt: 't', q },
-          timeout: 12000
-        });
-        const segments = res.data?.[0] || [];
-        let fullText = '';
-        for (const seg of segments) fullText += (seg?.[0] || '');
-        // Split translated text back into lines — Google preserves \n
-        const parts = fullText.split('\n');
-        return lines.map((orig, i) => parts[i]?.trim() || orig);
-      } catch (err) {
-        const status = err?.response?.status;
-        if (status === 429) {
-          if (attempt < retries - 1) {
-            const wait = 3000 * Math.pow(2, attempt);
-            console.warn(`[GoogleTranslate] Rate limit (429) encountered, retrying in ${wait}ms...`);
-            await new Promise(r => setTimeout(r, wait));
-            continue;
-          }
-          throw new Error('Google Translate rate limit exceeded (429). Please wait or use an AI translation provider.', { cause: err });
-        }
-        // 400/413/other: if more than one line, split in half and retry each half
-        if (lines.length > 1) {
-          const mid = Math.ceil(lines.length / 2);
-          await new Promise(r => setTimeout(r, 400));
-          const left = await gtxTranslate(lines.slice(0, mid), targetCode, retries);
-          await new Promise(r => setTimeout(r, 400));
-          const right = await gtxTranslate(lines.slice(mid), targetCode, retries);
-          return [...left, ...right];
-        }
-        // Single line still failing — keep the original
-        console.warn(`[GoogleTranslate] Failed to translate line, keeping original: ${err?.message}`);
-        return lines;
-      }
-    }
-    return lines; // fallback: return originals if all retries exhausted
-  };
-
-  const BATCH_SIZE = 5;
-  for (let b = 0; b < textContents.length; b += BATCH_SIZE) {
-    const batch = textContents.slice(b, b + BATCH_SIZE);
-    const translated = await gtxTranslate(batch, target);
-    for (let j = 0; j < batch.length; j++) {
-      translatedLines[textIndices[b + j]] = translated[j] ?? batch[j];
-    }
-    if (b + BATCH_SIZE < textContents.length) {
-      await new Promise(r => setTimeout(r, 300));
-    }
-  }
-
-  return translatedLines.join('\n');
-};
-
-const translateWithDeepSeek = async (text, targetLang, apiKey) => {
-  const prompt = `You are a professional subtitle translator. Translate the following SRT file from English to ${targetLang}. 
-Keep the SRT formatting exactly the same (timestamps and sequence numbers). Do not add any extra text or conversational response, output ONLY the translated SRT content.
-
-${text}`;
-  const res = await axios.post('https://api.deepseek.com/v1/chat/completions', {
-    model: 'deepseek-chat',
-    messages: [{ role: 'user', content: prompt }]
-  }, {
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-    timeout: 60000
-  });
-  return cleanSrtContent(res.data.choices[0].message.content);
-};
-
-const translateWithClaude = async (text, targetLang, apiKey) => {
-  const modelName = db.prepare("SELECT value FROM settings WHERE key = 'claudeModel'").get()?.value || 'claude-3-haiku-20240307';
-  const prompt = `You are a professional subtitle translator. Translate the following SRT file from English to ${targetLang}. 
-Keep the SRT formatting exactly the same (timestamps and sequence numbers). Do not add any extra text or conversational response, output ONLY the translated SRT content.
-
-${text}`;
-  const res = await axios.post('https://api.anthropic.com/v1/messages', {
-    model: modelName,
-    max_tokens: 4096,
-    messages: [{ role: 'user', content: prompt }]
-  }, {
-    headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'Content-Type': 'application/json' },
-    timeout: 60000
-  });
-  return cleanSrtContent(res.data.content[0].text);
 };
 
 const { parseSubtitles, serializeSubtitles } = require('./subtitles/parser');
@@ -211,6 +83,18 @@ const translateWithProvider = async (srtContent, targetLang, overrides = {}) => 
 
   return serialized;
 };
+
+const translateWithGemini = (text, targetLang, apiKey) =>
+  translateWithProvider(text, targetLang, { provider: 'gemini', geminiApiKey: apiKey });
+
+const translateWithGoogleTranslate = (text, targetLang) =>
+  translateWithProvider(text, targetLang, { provider: 'googleTranslate' });
+
+const translateWithDeepSeek = (text, targetLang, apiKey) =>
+  translateWithProvider(text, targetLang, { provider: 'deepseek', deepseekApiKey: apiKey });
+
+const translateWithClaude = (text, targetLang, apiKey) =>
+  translateWithProvider(text, targetLang, { provider: 'claude', claudeApiKey: apiKey });
 
 const translateSubtitles = async () => {
   const provider = db.prepare("SELECT value FROM settings WHERE key = 'translationProvider'").get();

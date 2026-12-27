@@ -44,6 +44,8 @@ describe('Full System Audit E2E & Regression Suite', () => {
     const libRoot = makeTempDir('atlas-audit-books-lib-');
     const dlDir = makeTempDir('atlas-audit-books-dl-');
 
+    const savedBookPaths = db.prepare("SELECT * FROM library_paths WHERE type = 'books'").all();
+    db.prepare("DELETE FROM library_paths WHERE type = 'books'").run();
     const insertedPath = db.prepare("INSERT INTO library_paths (path, type) VALUES (?, 'books')").run(libRoot);
     const libPathId = insertedPath.lastInsertRowid;
 
@@ -119,6 +121,8 @@ describe('Full System Audit E2E & Regression Suite', () => {
         bookLibraryService.deleteAuthor(book.author_id, true);
       }
       db.prepare('DELETE FROM library_paths WHERE id = ?').run(libPathId);
+      const restorePath = db.prepare("INSERT INTO library_paths (id, path, type) VALUES (?, ?, 'books')");
+      for (const p of savedBookPaths) restorePath.run(p.id, p.path);
     }
   });
 

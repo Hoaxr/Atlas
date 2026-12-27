@@ -66,7 +66,7 @@ export default function BookCard({
             onError={() => setImgFailed(true)}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover relative z-10 transition-transform duration-500 ease-out group-hover:scale-105"
+            className="absolute inset-0 w-full h-full object-cover z-10 transition-transform duration-500 ease-out group-hover:scale-105"
           />
         )}
 

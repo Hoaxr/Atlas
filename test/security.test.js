@@ -284,6 +284,29 @@ test('Executable Payload Blocking & Quarantine Security', async (t) => {
     assert.strictEqual(normalizeMediaTitle('CSI'), 'CSI');
     assert.strictEqual(normalizeMediaTitle('NCIS'), 'NCIS');
     assert.strictEqual(normalizeMediaTitle('After the Silence'), 'After the Silence');
+
+    // Enforce 150 MB minimum size for 'movies' (not just singular 'movie') during automated search
+    const db = require('../server/config/database');
+    const enabledProfiles = db.prepare('SELECT id FROM release_profiles WHERE enabled = 1').all().map(r => r.id);
+    if (enabledProfiles.length > 0) {
+      db.prepare('UPDATE release_profiles SET enabled = 0 WHERE enabled = 1').run();
+    }
+    try {
+      const movieResults = [
+        { title: 'Example.Movie.2026.1080p.WEB-DL', seeders: 25, size: 50 * 1024 * 1024 },
+        { title: 'Example.Movie.2026.1080p.BluRay', seeders: 15, size: 500 * 1024 * 1024 },
+      ];
+      const filteredMovies = filterAndSortResults(movieResults, null, 'movies', null, false, 'Example Movie', 2026);
+      assert.deepStrictEqual(
+        filteredMovies.map(r => r.title),
+        ['Example.Movie.2026.1080p.BluRay']
+      );
+    } finally {
+      if (enabledProfiles.length > 0) {
+        const reEnable = db.prepare('UPDATE release_profiles SET enabled = 1 WHERE id = ?');
+        for (const id of enabledProfiles) reEnable.run(id);
+      }
+    }
   });
 
   await t.test('imageService sanitizes IDs to prevent path traversal in cache paths', () => {

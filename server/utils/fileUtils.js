@@ -335,6 +335,15 @@ const safelyDeleteMovieFiles = async (movie) => {
   }
 };
 
+/**
+ * Checks whether path `p` is contained within `root` using path.relative()
+ * (unlike startsWith(), it won't match sibling directories like /data/movies-backup).
+ */
+const isInsideRoot = (root, p) => {
+  const rel = path.relative(path.resolve(root), path.resolve(p));
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+};
+
 module.exports = {
   VIDEO_EXTENSIONS,
   AUDIO_EXTENSIONS,
@@ -349,6 +358,7 @@ module.exports = {
   findDangerousFiles,
   deleteFolderRecursive,
   isRootLibraryPath,
+  isInsideRoot,
   isPathContainedInLibrary,
   findMatchingMovieFolders,
   findLargestVideoFile,

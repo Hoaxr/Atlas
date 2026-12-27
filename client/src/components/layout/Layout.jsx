@@ -921,7 +921,7 @@ export default function Layout() {
                         </NavLink>
 
                         {isSettingsItem && settingsExpanded && (
-                          <div className={clsx("hidden lg:block ml-5 pl-3 border-l border-[#1c2d46] space-y-0.5 py-0.5", desktopCollapsed && "lg:hidden")}>
+                          <div className={clsx("hidden lg:block ml-6 space-y-0.5 py-0.5", desktopCollapsed && "lg:hidden")}>
                             {SETTINGS_SUB_ITEMS.map((sub) => {
                               const SubIcon = sub.icon;
                               const isSubActive = Boolean(activeSettingsTab && sub.tabs.includes(activeSettingsTab));
@@ -969,7 +969,7 @@ export default function Layout() {
                                   </NavLink>
 
                                   {hasChildren && isGroupOpen && (
-                                    <div className="ml-3.5 pl-2.5 border-l border-[#1c2d46]/80 space-y-0.5 py-0.5">
+                                    <div className="ml-5 space-y-0.5 py-0.5">
                                       {sub.children.map((child) => {
                                         const ChildIcon = child.icon;
                                         const isChildActive = activeSettingsTab === child.tab;

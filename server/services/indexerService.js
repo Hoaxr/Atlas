@@ -545,7 +545,7 @@ const filterAndSortResults = (results, profile, type, currentQuality = null, isM
 
     // Block suspiciously small fake torrents during automated background searches
     if (!isManualSearch && r.size && r.size > 0) {
-      const minSizeBytes = type === 'movie' ? 150 * 1024 * 1024 : 35 * 1024 * 1024;
+      const minSizeBytes = (type === 'movie' || type === 'movies') ? 150 * 1024 * 1024 : 35 * 1024 * 1024;
       if (r.size < minSizeBytes) return false;
     }
 

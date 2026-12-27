@@ -94,10 +94,24 @@ console.log('✓ ZIP subtitle buffer & season pack extraction passed');
 
 // Test 7: Translation Provider Factory
 console.log('Test 7: Translation Provider Factory');
-const gem = getTranslationProvider('gemini');
-assert(gem.name === 'gemini');
-const def = getTranslationProvider();
-assert(def.name === 'gemini');
+const db = require('../server/config/database');
+const { invalidateSettingsCache } = require('../server/utils/settings');
+const prevProvider = db.prepare("SELECT value FROM settings WHERE key = 'translationProvider'").get()?.value ?? null;
+try {
+  db.prepare("DELETE FROM settings WHERE key = 'translationProvider'").run();
+  invalidateSettingsCache();
+  const gem = getTranslationProvider('gemini');
+  assert(gem.name === 'gemini');
+  const def = getTranslationProvider();
+  assert(def.name === 'gemini');
+} finally {
+  if (prevProvider !== null) {
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('translationProvider', ?)").run(prevProvider);
+  } else {
+    db.prepare("DELETE FROM settings WHERE key = 'translationProvider'").run();
+  }
+  invalidateSettingsCache();
+}
 console.log('✓ Provider factory passed');
 
 console.log('\n=== All Tests Passed Successfully! ===');

@@ -311,12 +311,12 @@ export default function UserPortal() {
           )}
         </div>
 
-        <div className="aspect-[2/3] relative bg-slate-800">
+        <div className="aspect-[2/3] relative bg-slate-800 overflow-hidden">
           {item.poster_path ? (
             <img 
               src={tmdbId ? posterUrl(isMovie ? 'movies' : 'shows', tmdbId, item.poster_path) : tmdbImgUrl(item.poster_path)} 
               alt={title}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+              className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
               loading="lazy"
               onError={(e) => {
                 const target = e.currentTarget;

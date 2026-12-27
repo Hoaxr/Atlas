@@ -441,7 +441,7 @@ export default function PersonDetails() {
                           }
                           target.style.display = 'none';
                         }}
-                        className="w-full h-full object-cover relative z-10"
+                        className="absolute inset-0 w-full h-full object-cover z-10"
                       />
                     )}
 

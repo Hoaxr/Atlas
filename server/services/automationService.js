@@ -14,7 +14,7 @@ const musicScannerService = require('./musicScannerService');
 const eventBus = require('./eventBus');
 const { runWithConcurrency } = require('../utils/concurrency');
 const { registerJob } = require('../utils/cronRegistry');
-const { isVideoFile, safelyDeleteMovieFiles } = require('../utils/fileUtils');
+const { isVideoFile, isInsideRoot, safelyDeleteMovieFiles } = require('../utils/fileUtils');
 const { calculateNextSearchAt, calculatePriority } = require('./schedulerLogic');
 const { parseResolution, isCutoffMet } = require('../utils/mediaParsing');
 
@@ -44,13 +44,6 @@ const getSchedule = (taskId) => {
 const getProfile = (id) => {
   if (!id) return null;
   return db.prepare('SELECT * FROM quality_profiles WHERE id = ?').get(id);
-};
-
-// Proper path-relative containment check — unlike startsWith(), it won't match sibling
-// directories like /data/movies-backup under root /data/movies.
-const isInsideRoot = (root, p) => {
-  const rel = path.relative(path.resolve(root), path.resolve(p));
-  return !rel.startsWith('..') && !path.isAbsolute(rel);
 };
 
 let isSearchCycleRunning = false;
