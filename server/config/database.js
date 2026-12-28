@@ -2131,6 +2131,15 @@ const MIGRATIONS = [
         if (normalized && normalized !== row.title) updateEpisode.run(normalized, row.id);
       }
     }
+  },
+  {
+    id: 75,
+    name: 'add_totp_last_used_step',
+    run: (db) => {
+      if (!hasColumn('users', 'totp_last_used_step')) {
+        db.exec('ALTER TABLE users ADD COLUMN totp_last_used_step INTEGER;');
+      }
+    }
   }
 ];
 

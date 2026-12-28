@@ -19,13 +19,42 @@ const authMiddleware = require('../middleware/authMiddleware');
 const requireAdmin = require('../middleware/requireAdmin');
 const {
   generateSecret,
-  verifyTOTP,
+  verifyTOTPWithStep,
   generateOtpAuthUri,
   generateQRCodeDataUrl,
   generateBackupCodes,
   hashBackupCode,
   findMatchingBackupCodeIndex
 } = require('../utils/totp');
+
+const verifyAndConsumeTotp = (userId, code, secret) => {
+  const { valid, step } = verifyTOTPWithStep(code, secret);
+  if (!valid) return false;
+  return db.transaction(() => {
+    const result = db.prepare(
+      'UPDATE users SET totp_last_used_step = ? WHERE id = ? AND (totp_last_used_step IS NULL OR totp_last_used_step < ?)'
+    ).run(step, userId, step);
+    return result.changes > 0;
+  })();
+};
+
+const consumeBackupCode = (userId, code) => {
+  return db.transaction(() => {
+    const fresh = db.prepare('SELECT totp_backup_codes FROM users WHERE id = ?').get(userId);
+    let freshCodes = [];
+    try {
+      freshCodes = fresh?.totp_backup_codes ? JSON.parse(fresh.totp_backup_codes) : [];
+    } catch { /* ignore */ }
+    const matchIdx = findMatchingBackupCodeIndex(code, freshCodes);
+    if (matchIdx === -1) return false;
+    freshCodes.splice(matchIdx, 1);
+    db.prepare('UPDATE users SET totp_backup_codes = ? WHERE id = ?').run(
+      JSON.stringify(freshCodes),
+      userId
+    );
+    return true;
+  })();
+};
 
 // Rate limiter: max 5 attempts per 15 minutes per IP (skipped in test environment)
 const loginLimiter = rateLimit({
@@ -76,7 +105,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   const passwordMatches = await bcrypt.compare(password, user?.password || DUMMY_HASH);
 
   if (!user || !passwordMatches) {
-    const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || 'unknown';
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
     eventBus.warn('Failed login attempt', { username, ip: clientIp, reason: 'Invalid credentials' });
     return res.status(401).json({ status: 'error', message: 'Invalid credentials' });
   }
@@ -97,30 +126,12 @@ router.post('/login', loginLimiter, async (req, res) => {
       });
     }
 
-    // Verify code against TOTP or single-use backup codes
-    const isTotpValid = verifyTOTP(totp_code, user.totp_secret);
-    let isBackupValid = false;
-
-    if (!isTotpValid) {
-      isBackupValid = db.transaction(() => {
-        const fresh = db.prepare('SELECT totp_backup_codes FROM users WHERE id = ?').get(user.id);
-        let freshCodes = [];
-        try {
-          freshCodes = fresh?.totp_backup_codes ? JSON.parse(fresh.totp_backup_codes) : [];
-        } catch { /* ignore */ }
-        const matchIdx = findMatchingBackupCodeIndex(totp_code, freshCodes);
-        if (matchIdx === -1) return false;
-        freshCodes.splice(matchIdx, 1);
-        db.prepare('UPDATE users SET totp_backup_codes = ? WHERE id = ?').run(
-          JSON.stringify(freshCodes),
-          user.id
-        );
-        return true;
-      })();
-    }
+    // Verify code against TOTP (rejecting replayed steps) or single-use backup codes
+    const isTotpValid = verifyAndConsumeTotp(user.id, totp_code, user.totp_secret);
+    const isBackupValid = !isTotpValid && consumeBackupCode(user.id, totp_code);
 
     if (!isTotpValid && !isBackupValid) {
-      const clientIp = req.headers['x-forwarded-for'] || req.socket?.remoteAddress || req.ip || 'unknown';
+      const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
       eventBus.warn('Failed login attempt', { username: user.username, ip: clientIp, reason: 'Invalid 2FA code' });
       return res.status(401).json({ status: 'error', message: 'Invalid two-factor authentication code or backup code' });
     }
@@ -580,26 +591,8 @@ router.post('/2fa/verify-login', totpLimiter, async (req, res) => {
       return res.status(400).json({ status: 'error', message: '2FA is not enabled for this user' });
     }
 
-    const isTotpValid = verifyTOTP(totp_code, user.totp_secret);
-    let isBackupValid = false;
-
-    if (!isTotpValid) {
-      isBackupValid = db.transaction(() => {
-        const fresh = db.prepare('SELECT totp_backup_codes FROM users WHERE id = ?').get(user.id);
-        let freshCodes = [];
-        try {
-          freshCodes = fresh?.totp_backup_codes ? JSON.parse(fresh.totp_backup_codes) : [];
-        } catch { /* ignore */ }
-        const matchIdx = findMatchingBackupCodeIndex(totp_code, freshCodes);
-        if (matchIdx === -1) return false;
-        freshCodes.splice(matchIdx, 1);
-        db.prepare('UPDATE users SET totp_backup_codes = ? WHERE id = ?').run(
-          JSON.stringify(freshCodes),
-          user.id
-        );
-        return true;
-      })();
-    }
+    const isTotpValid = verifyAndConsumeTotp(user.id, totp_code, user.totp_secret);
+    const isBackupValid = !isTotpValid && consumeBackupCode(user.id, totp_code);
 
     if (!isTotpValid && !isBackupValid) {
       return res.status(401).json({ status: 'error', message: 'Invalid two-factor authentication code or backup code' });
@@ -654,16 +647,8 @@ router.post('/2fa/setup', authMiddleware, async (req, res) => {
       if (!currentCode) {
         return res.status(400).json({ status: 'error', message: 'Current 2FA code is required to reconfigure 2FA' });
       }
-      const totpOk = user.totp_secret ? verifyTOTP(currentCode, user.totp_secret) : false;
-      let backupOk = false;
-      if (!totpOk && user.totp_backup_codes) {
-        try {
-          const codes = JSON.parse(user.totp_backup_codes);
-          if (Array.isArray(codes)) {
-            backupOk = findMatchingBackupCodeIndex(currentCode, codes) !== -1;
-          }
-        } catch { /* ignore malformed codes */ }
-      }
+      const totpOk = user.totp_secret ? verifyAndConsumeTotp(user.id, currentCode, user.totp_secret) : false;
+      const backupOk = !totpOk && consumeBackupCode(user.id, currentCode);
       if (!totpOk && !backupOk) {
         return res.status(401).json({ status: 'error', message: 'Invalid current 2FA verification code' });
       }
@@ -707,7 +692,7 @@ router.post('/2fa/enable', authMiddleware, (req, res) => {
     return res.status(400).json({ status: 'error', message: '2FA setup was not initiated. Please start setup again.' });
   }
 
-  const isValid = verifyTOTP(code, candidateSecret);
+  const { valid: isValid, step: verifiedStep } = verifyTOTPWithStep(code, candidateSecret);
   if (!isValid) {
     return res.status(400).json({ status: 'error', message: 'Invalid verification code. Please check your authenticator app and try again.' });
   }
@@ -716,9 +701,10 @@ router.post('/2fa/enable', authMiddleware, (req, res) => {
   const rawBackupCodes = generateBackupCodes(8);
   const hashedBackupCodes = rawBackupCodes.map(hashBackupCode);
 
-  db.prepare('UPDATE users SET totp_secret = ?, totp_pending_secret = NULL, totp_enabled = 1, totp_backup_codes = ? WHERE id = ?').run(
+  db.prepare('UPDATE users SET totp_secret = ?, totp_pending_secret = NULL, totp_enabled = 1, totp_backup_codes = ?, totp_last_used_step = ? WHERE id = ?').run(
     candidateSecret,
     JSON.stringify(hashedBackupCodes),
+    verifiedStep,
     user.id
   );
 
@@ -748,25 +734,14 @@ router.post('/2fa/disable', authMiddleware, async (req, res) => {
     return res.status(400).json({ status: 'error', message: 'Incorrect current password' });
   }
 
-  const isTotpValid = verifyTOTP(code, user.totp_secret);
-  let isBackupValid = false;
-  let backupCodes = [];
-  try {
-    backupCodes = user.totp_backup_codes ? JSON.parse(user.totp_backup_codes) : [];
-  } catch { /* ignore */ }
-
-  if (!isTotpValid) {
-    const matchIdx = findMatchingBackupCodeIndex(code, backupCodes);
-    if (matchIdx !== -1) {
-      isBackupValid = true;
-    }
-  }
+  const isTotpValid = verifyAndConsumeTotp(user.id, code, user.totp_secret);
+  const isBackupValid = !isTotpValid && consumeBackupCode(user.id, code);
 
   if (!isTotpValid && !isBackupValid) {
     return res.status(400).json({ status: 'error', message: 'Invalid verification code or backup code' });
   }
 
-  db.prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_backup_codes = NULL WHERE id = ?').run(user.id);
+  db.prepare('UPDATE users SET totp_secret = NULL, totp_enabled = 0, totp_backup_codes = NULL, totp_last_used_step = NULL WHERE id = ?').run(user.id);
 
   res.json({
     status: 'success',

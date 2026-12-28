@@ -96,21 +96,34 @@ function generateTOTP(secret, counter) {
  * @param {number} step Step length in seconds (default: 30)
  * @returns {boolean}
  */
-function verifyTOTP(token, secret, window = 1, step = 30) {
-  if (!token || !secret) return false;
+function verifyTOTPWithStep(token, secret, window = 1, step = 30) {
+  if (!token || !secret) return { valid: false, step: null };
   const cleanToken = String(token).replace(/\s+/g, '');
-  if (!/^\d{6}$/.test(cleanToken)) return false;
+  if (!/^\d{6}$/.test(cleanToken)) return { valid: false, step: null };
 
   const currentCounter = Math.floor(Date.now() / 1000 / step);
 
   for (let i = -window; i <= window; i++) {
-    const expected = generateTOTP(secret, currentCounter + i);
+    const candidateStep = currentCounter + i;
+    const expected = generateTOTP(secret, candidateStep);
     if (crypto.timingSafeEqual(Buffer.from(cleanToken), Buffer.from(expected))) {
-      return true;
+      return { valid: true, step: candidateStep };
     }
   }
 
-  return false;
+  return { valid: false, step: null };
+}
+
+/**
+ * Verifies a 6-digit TOTP code against a secret within an allowed time window.
+ * @param {string} token 6-digit token to verify
+ * @param {string} secret Base32 secret
+ * @param {number} window Time steps allowed before and after current (default: 1)
+ * @param {number} step Step length in seconds (default: 30)
+ * @returns {boolean}
+ */
+function verifyTOTP(token, secret, window = 1, step = 30) {
+  return verifyTOTPWithStep(token, secret, window, step).valid;
 }
 
 /**
@@ -197,6 +210,7 @@ module.exports = {
   generateSecret,
   generateTOTP,
   verifyTOTP,
+  verifyTOTPWithStep,
   generateOtpAuthUri,
   generateQRCodeDataUrl,
   generateBackupCodes,

@@ -450,9 +450,9 @@ test('Two-Factor Authentication (2FA / TOTP) Engine & Flow', async (t) => {
       assert.ok(setupData.data.qr_code.startsWith('data:image/png;base64,'), 'Must return QR code data URL');
       const secret = setupData.data.secret;
 
-      // 3. Enable 2FA with current valid TOTP token
+      // 3. Enable 2FA with previous-window TOTP token (within +/-1 step) so subsequent steps remain testable without waiting 30s
       const currentCounter = Math.floor(Date.now() / 1000 / 30);
-      const validCode = totp.generateTOTP(secret, currentCounter);
+      const validCode = totp.generateTOTP(secret, currentCounter - 1);
 
       const enableRes = await fetch(`${baseUrl}/2fa/enable`, {
         method: 'POST',
@@ -508,6 +508,20 @@ test('Two-Factor Authentication (2FA / TOTP) Engine & Flow', async (t) => {
       assert.strictEqual(goodVerifyData.status, 'success');
       assert.ok(goodVerifyData.data.token, 'Must return authenticated session JWT');
 
+      // 7b. Replaying the exact same TOTP code must be rejected
+      const replayChallengeRes = await fetch(`${baseUrl}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: testUsername, password: testPassword })
+      });
+      const replayChallengeData = await replayChallengeRes.json();
+      const replayVerifyRes = await fetch(`${baseUrl}/2fa/verify-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ temp_token: replayChallengeData.data.temp_token, totp_code: nextValidCode })
+      });
+      assert.strictEqual(replayVerifyRes.status, 401, 'Replayed TOTP code must be rejected');
+
       // 8. Single-use backup code recovery
       const challenge2Res = await fetch(`${baseUrl}/login`, {
         method: 'POST',
@@ -543,9 +557,9 @@ test('Two-Factor Authentication (2FA / TOTP) Engine & Flow', async (t) => {
       });
       assert.strictEqual(reuseBackupRes.status, 401, 'Reused backup code must be rejected');
 
-      // 9. Disable 2FA
+      // 9. Disable 2FA using next step (+1, still within +/-1 window)
       const activeSessionToken = backupVerifyData.data.token;
-      const disableCounter = Math.floor(Date.now() / 1000 / 30);
+      const disableCounter = Math.floor(Date.now() / 1000 / 30) + 1;
       const disableCode = totp.generateTOTP(secret, disableCounter);
 
       const disableRes = await fetch(`${baseUrl}/2fa/disable`, {
