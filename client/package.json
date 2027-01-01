@@ -13,7 +13,7 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.1.0",
     "@capacitor/ios": "^9.2.0",
-    "axios": "^1.20.0",
+    "axios": "^1.23.0",
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "framer-motion": "^15.0.2",
