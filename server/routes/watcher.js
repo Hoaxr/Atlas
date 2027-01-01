@@ -47,6 +47,19 @@ router.get('/image', async (req, res) => {
     let url = '';
     const headers = {};
 
+    const buildSafeTargetUrl = (baseUrlStr, relativePath) => {
+      const baseParsed = new URL(baseUrlStr);
+      if (baseParsed.protocol !== 'http:' && baseParsed.protocol !== 'https:') {
+        throw new Error('Invalid media server protocol');
+      }
+      const basePath = baseParsed.pathname.replace(/\/+$/, '');
+      const targetParsed = new URL(`${basePath}${relativePath}`, baseParsed.origin);
+      if (targetParsed.origin !== baseParsed.origin) {
+        throw new Error('Origin mismatch');
+      }
+      return targetParsed.toString();
+    };
+
     if (server === 'plex') {
       const rawPath = req.query.path;
       let decodedPath;
@@ -68,35 +81,35 @@ router.get('/image', async (req, res) => {
       ) {
         return res.status(400).send('Invalid path');
       }
-      const plexUrl = getSetting('plexUrl')?.replace(/\/$/, '');
+      const plexUrl = getSetting('plexUrl');
       const plexToken = getSetting('plexToken');
       if (!plexUrl || !plexToken) return res.status(404).send('Not configured');
-      url = `${plexUrl}${decodedPath}`;
+      url = buildSafeTargetUrl(plexUrl, decodedPath);
       headers['X-Plex-Token'] = plexToken;
     } else if (server === 'jellyfin') {
       if (!id || typeof id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(id)) {
         return res.status(400).send('Invalid ID');
       }
-      const jfUrl = getSetting('jellyfinUrl')?.replace(/\/$/, '');
+      const jfUrl = getSetting('jellyfinUrl');
       const jfToken = getSetting('jellyfinApiKey');
       if (!jfUrl || !jfToken) return res.status(404).send('Not configured');
-      url = `${jfUrl}/Items/${id}/Images/Primary`;
+      url = buildSafeTargetUrl(jfUrl, `/Items/${encodeURIComponent(id)}/Images/Primary`);
       headers['Authorization'] = `MediaBrowser Token="${jfToken}"`;
       headers['X-Emby-Token'] = jfToken;
     } else if (server === 'emby') {
       if (!id || typeof id !== 'string' || !/^[a-zA-Z0-9-]+$/.test(id)) {
         return res.status(400).send('Invalid ID');
       }
-      const embyUrl = getSetting('embyUrl')?.replace(/\/$/, '');
+      const embyUrl = getSetting('embyUrl');
       const embyToken = getSetting('embyApiKey');
       if (!embyUrl || !embyToken) return res.status(404).send('Not configured');
-      url = `${embyUrl}/Items/${id}/Images/Primary`;
+      url = buildSafeTargetUrl(embyUrl, `/Items/${encodeURIComponent(id)}/Images/Primary`);
       headers['X-Emby-Token'] = embyToken;
     } else {
       return res.status(400).send('Invalid server');
     }
 
-    const response = await axios.get(url, { headers, responseType: 'stream', timeout: 10000 });
+    const response = await axios.get(url, { headers, responseType: 'stream', timeout: 10000, maxRedirects: 0 });
     const ct = response.headers['content-type'];
     if (ct && /^image\//i.test(ct)) {
       res.setHeader('Content-Type', ct);

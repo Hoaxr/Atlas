@@ -483,8 +483,9 @@ router.post('/prowlarr/test', requireAdmin, async (req, res) => {
       return res.status(400).json({ status: 'error', message: safeCheck.message });
     }
 
-    const base = url.replace(/\/$/, '');
-    const result = await axios.get(`${base}/api/v1/system/status`, {
+    const basePath = safeCheck.parsed.pathname.replace(/\/+$/, '');
+    const targetUrl = new URL(`${basePath}/api/v1/system/status`, safeCheck.parsed.origin).toString();
+    const result = await axios.get(targetUrl, {
       headers: { 'X-Api-Key': finalApiKey },
       maxRedirects: 0,
       signal: AbortSignal.timeout(5000)
@@ -2004,8 +2005,9 @@ router.post('/discord/test', requireAdmin, async (req, res) => {
       });
     }
 
-    const { isValidDiscordWebhookUrl } = require('../services/notificationService');
-    if (!isValidDiscordWebhookUrl(webhookUrl)) {
+    const { normalizeDiscordWebhookUrl } = require('../services/notificationService');
+    const safeWebhookUrl = normalizeDiscordWebhookUrl(webhookUrl);
+    if (!safeWebhookUrl) {
       return res.status(400).json({ status: 'error', message: 'Must be a valid https://discord.com/api/webhooks/ URL' });
     }
 
@@ -2017,7 +2019,7 @@ router.post('/discord/test', requireAdmin, async (req, res) => {
       footer: { text: 'Atlas Media Manager' }
     };
 
-    const response = await axios.post(webhookUrl, { embeds: [embed] }, { timeout: 10000, maxRedirects: 0 });
+    const response = await axios.post(safeWebhookUrl, { embeds: [embed] }, { timeout: 10000, maxRedirects: 0 });
     if (response.status === 200 || response.status === 204) {
       return res.json({ status: 'success', message: 'Test notification sent to Discord successfully' });
     }

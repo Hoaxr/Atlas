@@ -62,19 +62,27 @@ class UserProvisioningService {
         results.plex = 'failed (email required)';
       } else {
         try {
+          const parsedPlex = new URL(plexUrl);
+          if (parsedPlex.protocol !== 'http:' && parsedPlex.protocol !== 'https:') {
+            throw new Error('Invalid Plex server protocol');
+          }
+          const plexBasePath = parsedPlex.pathname.replace(/\/+$/, '');
+
           // 1. Get machineIdentifier
-          const identityRes = await axios.get(`${plexUrl}/identity`, {
+          const identityRes = await axios.get(new URL(`${plexBasePath}/identity`, parsedPlex.origin).toString(), {
             headers: { 'Accept': 'application/json' },
-            timeout: 10000
+            timeout: 10000,
+            maxRedirects: 0
           });
           const machineIdentifier = identityRes.data?.MediaContainer?.machineIdentifier;
 
           if (!machineIdentifier) throw new Error('Could not retrieve machineIdentifier from Plex');
 
           // 2. Get all library sections
-          const sectionsRes = await axios.get(`${plexUrl}/library/sections`, {
+          const sectionsRes = await axios.get(new URL(`${plexBasePath}/library/sections`, parsedPlex.origin).toString(), {
             headers: { 'X-Plex-Token': plexToken, 'Accept': 'application/json' },
-            timeout: 10000
+            timeout: 10000,
+            maxRedirects: 0
           });
           const directories = sectionsRes.data?.MediaContainer?.Directory || [];
           const sectionIds = directories.map(d => d.key || d.ratingKey).filter(Boolean);

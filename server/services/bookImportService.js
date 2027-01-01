@@ -79,20 +79,34 @@ const collectBookFiles = (targetPath, maxFiles = Infinity) => {
   return results;
 };
 
-const moveOrCopyFile = (src, dest) => {
+const moveOrCopyFile = (src, dest, allowedDestRoot = null) => {
+  const safeSrc = path.resolve(src);
+  const safeDest = path.resolve(dest);
+  if (!isAllowedBookImportSource(safeSrc)) {
+    throw new Error('Refusing to move book file from unconfigured source path');
+  }
+  if (allowedDestRoot) {
+    const safeRoot = path.resolve(allowedDestRoot);
+    if (!safeDest.startsWith(safeRoot + path.sep)) {
+      throw new Error('Refusing to write book file outside target directory');
+    }
+  } else if (!isAllowedBookImportSource(path.dirname(safeDest))) {
+    throw new Error('Refusing to write book file outside configured books library');
+  }
+
   try {
-    fs.renameSync(src, dest);
+    fs.renameSync(safeSrc, safeDest);
   } catch (err) {
     if (err.code === 'EXDEV') {
-      const partial = `${dest}.partial.${process.pid}.${Date.now()}`;
+      const partial = `${safeDest}.partial.${process.pid}.${Date.now()}`;
       try {
-        fs.copyFileSync(src, partial);
-        fs.renameSync(partial, dest);
+        fs.copyFileSync(safeSrc, partial);
+        fs.renameSync(partial, safeDest);
       } catch (copyErr) {
         try { if (fs.existsSync(partial)) fs.unlinkSync(partial); } catch { /* ignore */ }
         throw copyErr;
       }
-      try { fs.unlinkSync(src); } catch { /* ignore */ }
+      try { fs.unlinkSync(safeSrc); } catch { /* ignore */ }
     } else {
       throw err;
     }
@@ -208,7 +222,7 @@ const importBookDownload = async (bookId, sourcePath) => {
     const destPath = path.join(destDir, destName);
 
     if (path.resolve(src) !== path.resolve(destPath)) {
-      moveOrCopyFile(src, destPath);
+      moveOrCopyFile(src, destPath, destDir);
     }
 
     const stat = fs.statSync(destPath);

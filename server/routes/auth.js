@@ -512,7 +512,10 @@ router.post('/jellyfin/quickconnect/status', generalLimiter, async (req, res) =>
   if (typeof secret !== 'string' || !secret) return res.status(400).json({ status: 'error', message: 'Secret is required' });
 
   try {
-    const statusRes = await axios.get(`${jellyfinUrl}/QuickConnect/Connect?Secret=${encodeURIComponent(secret)}`, { timeout: 10000 });
+    const statusRes = await axios.get(`${jellyfinUrl.replace(/\/+$/, '')}/QuickConnect/Connect`, {
+      params: { Secret: secret },
+      timeout: 10000
+    });
     // returns { Authenticated: true/false }
     res.json({ status: 'success', data: statusRes.data });
   } catch (err) {
@@ -635,7 +638,8 @@ router.post('/2fa/setup', authMiddleware, async (req, res) => {
     // Require re-authentication before rotating an already-enabled 2FA secret
     if (user.totp_enabled === 1) {
       const { currentPassword, currentCode } = req.body || {};
-      if (user.password) {
+      const hasLocalPassword = typeof user.password === 'string' && user.password.length > 0;
+      if (hasLocalPassword) {
         if (typeof currentPassword !== 'string' || !currentPassword) {
           return res.status(400).json({ status: 'error', message: 'Current password is required to reconfigure 2FA' });
         }
@@ -644,7 +648,7 @@ router.post('/2fa/setup', authMiddleware, async (req, res) => {
           return res.status(401).json({ status: 'error', message: 'Current password is incorrect' });
         }
       }
-      if (!currentCode) {
+      if (typeof currentCode !== 'string' || !currentCode.trim()) {
         return res.status(400).json({ status: 'error', message: 'Current 2FA code is required to reconfigure 2FA' });
       }
       const totpOk = user.totp_secret ? verifyAndConsumeTotp(user.id, currentCode, user.totp_secret) : false;

@@ -243,7 +243,7 @@ class NotificationService {
     const rawDiscordUrl = (overrides.discordWebhookUrl !== undefined && !isMasked(overrides.discordWebhookUrl)) 
       ? overrides.discordWebhookUrl 
       : getSetting('discordWebhookUrl');
-    const discordUrl = isValidDiscordWebhookUrl(rawDiscordUrl) ? rawDiscordUrl : null;
+    const discordUrl = normalizeDiscordWebhookUrl(rawDiscordUrl);
     if (rawDiscordUrl && !discordUrl) {
       console.warn('[NotificationService] Blocked invalid or non-Discord webhook URL');
     }
@@ -644,23 +644,31 @@ class NotificationService {
   }
 }
 
-const isValidDiscordWebhookUrl = (rawUrl) => {
-  if (!rawUrl || typeof rawUrl !== 'string') return false;
+const DISCORD_WEBHOOK_PATH_RE = /^\/api\/webhooks\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+const normalizeDiscordWebhookUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
   let parsed;
   try {
-    parsed = new URL(rawUrl);
+    parsed = new URL(rawUrl.trim());
   } catch {
-    return false;
+    return null;
   }
-  if (parsed.protocol !== 'https:') return false;
-  if (parsed.username || parsed.password) return false;
-  if (!['discord.com', 'discordapp.com'].includes(parsed.hostname.toLowerCase())) return false;
-  if (!parsed.pathname.startsWith('/api/webhooks/')) return false;
-  return true;
+  if (parsed.protocol !== 'https:') return null;
+  if (parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'discord.com' && host !== 'discordapp.com') return null;
+  const pathMatch = parsed.pathname.match(DISCORD_WEBHOOK_PATH_RE);
+  if (!pathMatch) return null;
+  const safeHost = host === 'discordapp.com' ? 'discordapp.com' : 'discord.com';
+  return `https://${safeHost}${pathMatch[0]}`;
 };
+
+const isValidDiscordWebhookUrl = (rawUrl) => normalizeDiscordWebhookUrl(rawUrl) !== null;
 
 const notificationService = new NotificationService();
 notificationService.stripEpisodeSuffix = stripEpisodeSuffix;
 notificationService.isValidDiscordWebhookUrl = isValidDiscordWebhookUrl;
+notificationService.normalizeDiscordWebhookUrl = normalizeDiscordWebhookUrl;
 
 module.exports = notificationService;
