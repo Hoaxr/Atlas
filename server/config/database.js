@@ -2140,6 +2140,15 @@ const MIGRATIONS = [
         db.exec('ALTER TABLE users ADD COLUMN totp_last_used_step INTEGER;');
       }
     }
+  },
+  {
+    id: 76,
+    name: 'add_subtitle_last_repair_attempt_at',
+    run: (db) => {
+      if (!hasColumn('subtitle_tracks', 'last_repair_attempt_at')) {
+        db.exec('ALTER TABLE subtitle_tracks ADD COLUMN last_repair_attempt_at DATETIME;');
+      }
+    }
   }
 ];
 

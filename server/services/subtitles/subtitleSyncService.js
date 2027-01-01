@@ -988,17 +988,33 @@ const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}
   let cachedCount = 0;
   let issuesFound = 0;
 
-  // 1. Check movies with downloaded status and subtitles
+  // Fetch downloaded movies and episodes with subtitles, ordered newest-added first so
+  // newly added media is always verified before older library backlog.
   const movies = db.prepare(`
-    SELECT id, title, file_path FROM movies 
+    SELECT id, title, file_path, added_at FROM movies 
     WHERE status = 'downloaded' AND file_path IS NOT NULL AND subtitles IS NOT NULL AND subtitles != '[]'
-  `).all();
+    ORDER BY added_at DESC, id DESC
+  `).all().map(m => ({ ...m, mediaType: 'movie' }));
 
-  await runWithConcurrency(movies, 1, async (movie) => {
+  const episodes = db.prepare(`
+    SELECT e.id, e.title, e.file_path, s.title as show_title, e.season_number, e.episode_number,
+           COALESCE(e.added_at, s.added_at) as added_at
+    FROM episodes e
+    JOIN shows s ON e.show_id = s.id
+    WHERE e.status = 'downloaded' AND e.file_path IS NOT NULL AND e.subtitles IS NOT NULL AND e.subtitles != '[]'
+    ORDER BY COALESCE(e.added_at, s.added_at) DESC, e.id DESC
+  `).all().map(e => ({ ...e, mediaType: 'episode' }));
+
+  const mediaItems = [...movies, ...episodes].sort((a, b) => {
+    const timeDiff = (Date.parse(b.added_at || 0) || 0) - (Date.parse(a.added_at || 0) || 0);
+    return timeDiff !== 0 ? timeDiff : (b.id - a.id);
+  });
+
+  await runWithConcurrency(mediaItems, 1, async (item) => {
     if (signal?.aborted) return;
     try {
-      if (!await fsp.access(movie.file_path).then(() => true, () => false)) return;
-      const res = await verifyAllSubtitlesForMedia('movie', movie.id, { force });
+      if (!await fsp.access(item.file_path).then(() => true, () => false)) return;
+      const res = await verifyAllSubtitlesForMedia(item.mediaType, item.id, { force });
       let didWork = false;
       for (const r of res) {
         if (r.cached) {
@@ -1009,7 +1025,10 @@ const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}
         }
         if (!r.synced && r.status !== 'unknown') {
           issuesFound++;
-          console.warn(`[SubtitleSyncService] Sync issue in movie "${movie.title}" (${r.filename}): ${r.message}`);
+          const label = item.mediaType === 'movie'
+            ? `movie "${item.title}"`
+            : `episode "${item.show_title} S${String(item.season_number).padStart(2, '0')}E${String(item.episode_number).padStart(2, '0')}"`;
+          console.warn(`[SubtitleSyncService] Sync issue in ${label} (${r.filename}): ${r.message}`);
         }
       }
       if (didWork) await new Promise(r => setTimeout(r, 200));
@@ -1019,37 +1038,6 @@ const runLibrarySubtitleSyncCheck = async ({ force = false, signal = null } = {}
   if (signal?.aborted) {
     return { totalChecked, cachedCount, issuesFound, aborted: true };
   }
-
-  // 2. Check episodes with downloaded status and subtitles
-  const episodes = db.prepare(`
-    SELECT e.id, e.title, e.file_path, s.title as show_title, e.season_number, e.episode_number
-    FROM episodes e
-    JOIN shows s ON e.show_id = s.id
-    WHERE e.status = 'downloaded' AND e.file_path IS NOT NULL AND e.subtitles IS NOT NULL AND e.subtitles != '[]'
-  `).all();
-
-  await runWithConcurrency(episodes, 1, async (ep) => {
-    if (signal?.aborted) return;
-    try {
-      if (!await fsp.access(ep.file_path).then(() => true, () => false)) return;
-      const res = await verifyAllSubtitlesForMedia('episode', ep.id, { force });
-      let didWork = false;
-      for (const r of res) {
-        if (r.cached) {
-          cachedCount++;
-        } else {
-          totalChecked++;
-          didWork = true;
-        }
-        if (!r.synced && r.status !== 'unknown') {
-          issuesFound++;
-          const label = `${ep.show_title} S${String(ep.season_number).padStart(2, '0')}E${String(ep.episode_number).padStart(2, '0')}`;
-          console.warn(`[SubtitleSyncService] Sync issue in episode "${label}" (${r.filename}): ${r.message}`);
-        }
-      }
-      if (didWork) await new Promise(r => setTimeout(r, 200));
-    } catch { /* ignore */ }
-  });
 
   const msg = `Subtitle sync check completed: checked ${totalChecked} track(s), ${cachedCount} skipped (already in sync), ${issuesFound} issue(s) detected.`;
   console.log(`[SubtitleSyncService] ${msg}`);
@@ -1653,9 +1641,10 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
       AND abs(sync_offset) >= 0.2
       AND abs(sync_offset) <= 300
       AND sync_confidence >= ?
+    ORDER BY created_at DESC, id DESC
   `).all(minConfidence);
 
-  // Step 3: Fetch repairable drift candidates
+  // Step 3: Fetch repairable drift candidates (newest first)
   const driftCandidates = db.prepare(`
     SELECT id, media_type, media_id, filename, file_path, sync_offset, sync_drift, sync_confidence
     FROM subtitle_tracks
@@ -1665,6 +1654,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
       AND abs(sync_drift) >= 0.0002
       AND abs(sync_drift) <= 0.15
       AND sync_confidence >= ?
+    ORDER BY created_at DESC, id DESC
   `).all(minConfidence);
 
   let offsetRepaired = 0;
@@ -1713,6 +1703,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
   }
 
   // Step 4: Replace unfixable sync/cut/invalid tracks via forced re-download (capped per run for provider rate limits)
+  // Never-attempted (newly added) tracks always come first newest-first; previously attempted old tracks rotate fairly after.
   const unfixableCandidates = db.prepare(`
     SELECT id, media_type, media_id, filename, file_path, lang_code, sync_status, track_type, cue_count
     FROM subtitle_tracks
@@ -1720,7 +1711,12 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
       AND (is_forced IS NULL OR is_forced = 0)
       AND (track_type IS NULL OR track_type != 'embedded')
       AND (sync_status != 'duration_mismatch' OR cue_count IS NULL OR cue_count >= 65 OR cue_count = 0)
-    ORDER BY updated_at ASC NULLS FIRST, id ASC
+    ORDER BY
+      (last_repair_attempt_at IS NULL) DESC,
+      CASE WHEN last_repair_attempt_at IS NULL THEN created_at END DESC,
+      last_repair_attempt_at ASC,
+      created_at DESC,
+      id DESC
     LIMIT ?
   `).all(maxRedownloads);
 
@@ -1774,7 +1770,7 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
           } else {
             db.prepare(`
               UPDATE subtitle_tracks
-              SET sync_status = 'unknown', updated_at = CURRENT_TIMESTAMP
+              SET sync_status = 'unknown', last_repair_attempt_at = NULL, updated_at = CURRENT_TIMESTAMP
               WHERE id = ? AND sync_status IN ('desynced', 'duration_mismatch', 'invalid_timing')
             `).run(track.id);
           }
@@ -1786,8 +1782,8 @@ const autoRepairSubtitles = async ({ minConfidence = 0.70, dryRun = false, maxRe
           db.prepare('DELETE FROM subtitle_tracks WHERE id = ?').run(track.id);
           cleanedInvalid++;
         } else {
-          // Rotate updated_at so subsequent runs progress through remaining backlog
-          db.prepare("UPDATE subtitle_tracks SET updated_at = datetime('now') WHERE id = ?").run(track.id);
+          // Mark attempt timestamp so newly added tracks stay prioritized while old backlog still rotates
+          db.prepare("UPDATE subtitle_tracks SET last_repair_attempt_at = datetime('now'), updated_at = datetime('now') WHERE id = ?").run(track.id);
         }
       } catch (err) {
         errors.push(`${track.filename}: ${err.message}`);

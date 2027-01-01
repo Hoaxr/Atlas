@@ -506,5 +506,44 @@ test('Subtitle download sync gate validates timing before adding subtitles', asy
     const leftovers = fs.readdirSync(tempDir).filter((f) => f.includes('sync-check'));
     assert.deepStrictEqual(leftovers, []);
   });
+
+  await t.test('autoRepairSubtitles prioritizes newly added tracks before older backlog', async () => {
+    const db = require('../server/config/database');
+    const { autoRepairSubtitles } = require('../server/services/subtitles/subtitleSyncService');
+    const oldPath = path.join(tempDir, 'old-movie.en.srt');
+    const newPath = path.join(tempDir, 'new-movie.en.srt');
+    const oldVideo = path.join(tempDir, 'old-movie.mkv');
+    const newVideo = path.join(tempDir, 'new-movie.mkv');
+    fs.writeFileSync(oldVideo, '');
+    fs.writeFileSync(newVideo, '');
+    fs.writeFileSync(oldPath, '1\n00:00:01,000 --> 00:00:02,000\nOld\n');
+    fs.writeFileSync(newPath, '1\n00:00:01,000 --> 00:00:02,000\nNew\n');
+
+    db.prepare(`
+      INSERT INTO movies (id, tmdb_id, title, status, file_path)
+      VALUES
+        (999901, 99990101, 'Old Test Movie', 'downloaded', ?),
+        (999902, 99990202, 'New Test Movie', 'downloaded', ?)
+    `).run(oldVideo, newVideo);
+
+    db.prepare(`
+      INSERT INTO subtitle_tracks (media_type, media_id, filename, file_path, lang_code, sync_status, created_at, updated_at, last_repair_attempt_at)
+      VALUES
+        ('movie', 999901, 'old-movie.en.srt', ?, 'en', 'desynced', '2025-01-01 00:00:00', '2025-01-01 00:00:00', '2025-01-02 00:00:00'),
+        ('movie', 999902, 'new-movie.en.srt', ?, 'en', 'desynced', '2026-12-28 00:00:00', '2026-12-28 00:00:00', NULL)
+    `).run(oldPath, newPath);
+
+    try {
+      const res = await autoRepairSubtitles({ maxRedownloads: 1 });
+      assert.strictEqual(res.redownloaded, 0);
+      const newTrack = db.prepare('SELECT last_repair_attempt_at FROM subtitle_tracks WHERE media_id = 999902').get();
+      const oldTrack = db.prepare('SELECT last_repair_attempt_at FROM subtitle_tracks WHERE media_id = 999901').get();
+      assert.ok(newTrack.last_repair_attempt_at, 'Newly added track should have been attempted first');
+      assert.strictEqual(oldTrack.last_repair_attempt_at, '2025-01-02 00:00:00', 'Older track should wait when maxRedownloads=1');
+    } finally {
+      db.prepare('DELETE FROM subtitle_tracks WHERE media_id IN (999901, 999902)').run();
+      db.prepare('DELETE FROM movies WHERE id IN (999901, 999902)').run();
+    }
+  });
 });
 })();
